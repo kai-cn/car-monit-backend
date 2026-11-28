@@ -27,7 +27,7 @@ public enum TrafficDataTable
 /// 时间字符串保留 API 的 yyyy-MM-dd HH:mm:ss / yyyy-MM-dd 兼容语义；
 /// 维度名称由 API 侧 Redis 小码表解析为编码，事实表不执行五个名称字段的 ngram 模糊检索。
 /// </remarks>
-public sealed class TrafficDataQuery
+public sealed record TrafficDataQuery
 {
     /// <summary>查询开始时间。</summary>
     /// <value>必填；按 Asia/Shanghai 解释无时区的日期时间。</value>
