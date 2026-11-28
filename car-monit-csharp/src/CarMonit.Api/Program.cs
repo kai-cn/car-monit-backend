@@ -144,7 +144,9 @@ builder.Services.AddHttpClient<ITrafficDataApiClient, TrafficApiClient>((service
 });
 
 builder.Services.AddScoped<IFullExportApprovalPolicy, DenyUnapprovedFullExportPolicy>();
+builder.Services.AddMemoryCache();
 builder.Services.AddScoped<TrafficDataQueryService>();
+builder.Services.AddScoped<BigScreenDataService>();
 
 builder.Services.AddHealthChecks().AddCheck<DatabaseConnectivityHealthCheck>(
     "database-connectivity", failureStatus: HealthStatus.Unhealthy, tags: ["ready"]);
