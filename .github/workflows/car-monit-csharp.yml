@@ -1,0 +1,22 @@
+name: car-monit-csharp
+on:
+  push:
+    branches: [backend-csharp]
+    paths: ["car-monit-csharp/**", ".github/workflows/car-monit-csharp.yml"]
+  pull_request:
+    branches: [backend-csharp]
+    paths: ["car-monit-csharp/**", ".github/workflows/car-monit-csharp.yml"]
+permissions:
+  contents: read
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "10.0.x"
+      - run: dotnet restore car-monit-csharp/CarMonit.sln
+      - run: dotnet build car-monit-csharp/CarMonit.sln --configuration Release --no-restore
+      - run: dotnet test car-monit-csharp/CarMonit.sln --configuration Release --no-build
+      - run: dotnet list car-monit-csharp/CarMonit.sln package --vulnerable --include-transitive
