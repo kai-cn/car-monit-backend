@@ -9,6 +9,9 @@ using CarMonit.Api.Health;
 using CarMonit.Api.Middleware;
 using CarMonit.Application.Abstractions;
 using CarMonit.Infrastructure.Persistence;
+using CarMonit.Infrastructure.Traffic;
+using CarMonit.Application.Traffic;
+using System.Net;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
 
@@ -26,6 +29,34 @@ builder.Services.AddSingleton<IDbConnectionFactory>(services =>
     return new DbConnectionFactory(
         config["Database:ProviderInvariantName"],
         config.GetConnectionString("Primary"));
+});
+
+builder.Services.AddOptions<TrafficApiOptions>()
+    .Bind(builder.Configuration.GetSection(TrafficApiOptions.SectionName))
+    .Validate(options =>
+        Uri.TryCreate(options.BaseUrl, UriKind.Absolute, out var baseAddress) &&
+        (baseAddress.IsLoopback || !string.IsNullOrWhiteSpace(options.InternalToken)),
+        "远程 car-monit-api 必须配置 TrafficApi:InternalToken。")
+    .Validate(options =>
+        options.ConnectTimeoutMs > 0 && options.ListReadTimeoutMs > 0 &&
+        options.TrailReadTimeoutMs > 0 && options.MaxPageSize is > 0 and <= 100 &&
+        options.MaxDays is > 0 and <= 365 && options.RetryCount is >= 0 and <= 3,
+        "TrafficApi 的超时、重试或分页配置超出允许范围。")
+    .ValidateOnStart();
+
+builder.Services.AddHttpClient<ITrafficDataApiClient, TrafficApiClient>((services, client) =>
+{
+    var options = services.GetRequiredService<Microsoft.Extensions.Options.IOptions<TrafficApiOptions>>().Value;
+    client.BaseAddress = new Uri(options.BaseUrl, UriKind.Absolute);
+    client.Timeout = Timeout.InfiniteTimeSpan;
+}).ConfigurePrimaryHttpMessageHandler(services =>
+{
+    var options = services.GetRequiredService<Microsoft.Extensions.Options.IOptions<TrafficApiOptions>>().Value;
+    return new SocketsHttpHandler
+    {
+        ConnectTimeout = TimeSpan.FromMilliseconds(options.ConnectTimeoutMs),
+        PooledConnectionLifetime = TimeSpan.FromMinutes(5)
+    };
 });
 
 builder.Services.AddHealthChecks().AddCheck<DatabaseConnectivityHealthCheck>(

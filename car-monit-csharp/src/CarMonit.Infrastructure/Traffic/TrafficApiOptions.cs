@@ -1,0 +1,73 @@
+/**
+ * @description 管理后台调用 car-monit-api 的地址、服务间凭据、超时和分页边界。
+ * @author GPT-6
+ * @date 2026-11-29 03:48:23
+ */
+namespace CarMonit.Infrastructure.Traffic;
+
+/// <summary>数据层 API 的运行期客户端配置。</summary>
+public sealed class TrafficApiOptions
+{
+    /// <summary>配置节名称。</summary>
+    public const string SectionName = "TrafficApi";
+
+    /// <summary>car-monit-api 根地址。</summary>
+    /// <value>默认回环地址用于本地开发；生产必须通过配置覆盖。</value>
+    public string BaseUrl { get; set; } = "http://127.0.0.1:9902";
+
+    /// <summary>API 服务间令牌。</summary>
+    /// <value>允许本机开发环境为空；非回环地址必须设置。</value>
+    public string? InternalToken { get; set; }
+
+    /// <summary>建立 TCP 连接的超时毫秒数。</summary>
+    /// <value>默认 1000 毫秒。</value>
+    public int ConnectTimeoutMs { get; set; } = 1000;
+
+    /// <summary>列表查询的读取超时毫秒数。</summary>
+    /// <value>默认 2500 毫秒。</value>
+    public int ListReadTimeoutMs { get; set; } = 2500;
+
+    /// <summary>轨迹查询的读取超时毫秒数。</summary>
+    /// <value>默认 6000 毫秒。</value>
+    public int TrailReadTimeoutMs { get; set; } = 6000;
+
+    /// <summary>幂等只读查询允许的最大重试次数。</summary>
+    /// <value>默认 1；导出提交等有副作用的 POST 不在此客户端中自动重试。</value>
+    public int RetryCount { get; set; } = 1;
+
+    /// <summary>重试之间的等待毫秒数。</summary>
+    /// <value>默认 200 毫秒。</value>
+    public int RetryBackoffMs { get; set; } = 200;
+
+    /// <summary>API 允许的最大页大小。</summary>
+    /// <value>默认 100。</value>
+    public int MaxPageSize { get; set; } = 100;
+
+    /// <summary>普通 from/size 分页允许的最大偏移窗口。</summary>
+    /// <value>默认 10000，超过后必须切换 PIT/search_after。</value>
+    public int MaxWindow { get; set; } = 10000;
+
+    /// <summary>单次查询最大时间范围天数。</summary>
+    /// <value>默认 365 天。</value>
+    public int MaxDays { get; set; } = 365;
+
+    /// <summary>门架抓拍分页接口路径。</summary>
+    /// <value>默认 /base/snapshotflow/list。</value>
+    public string SnapshotListPath { get; set; } = "/base/snapshotflow/list";
+
+    /// <summary>收费流水分页接口路径。</summary>
+    /// <value>默认 /base/feerecords/list。</value>
+    public string FeeListPath { get; set; } = "/base/feerecords/list";
+
+    /// <summary>按车牌查询历史轨迹的优化接口路径。</summary>
+    /// <value>默认 /api/v1/large/carTrackQueryByCarNo。</value>
+    public string TrailByCarNoPath { get; set; } = "/api/v1/large/carTrackQueryByCarNo";
+
+    /// <summary>支持轨迹维度筛选的统一列表接口路径。</summary>
+    /// <value>默认 /api/v1/unified/trail/list。</value>
+    public string UnifiedTrailListPath { get; set; } = "/api/v1/unified/trail/list";
+
+    /// <summary>支持 PIT/search_after 的 V3 查询接口路径。</summary>
+    /// <value>默认 /api/v3/traffic/list。</value>
+    public string V3TrafficPath { get; set; } = "/api/v3/traffic/list";
+}
