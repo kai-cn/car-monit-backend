@@ -1,0 +1,1 @@
+<Project Sdk="Microsoft.NET.Sdk.Web"><ItemGroup><ProjectReference Include="../CarMonit.Application/CarMonit.Application.csproj" /><ProjectReference Include="../CarMonit.Infrastructure/CarMonit.Infrastructure.csproj" /></ItemGroup></Project>
