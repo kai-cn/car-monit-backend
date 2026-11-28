@@ -12,7 +12,6 @@ using CarMonit.Application.Abstractions;
 using CarMonit.Infrastructure.Persistence;
 using CarMonit.Infrastructure.Traffic;
 using CarMonit.Infrastructure.Redis;
-using CarMonit.Application.Abstractions;
 using StackExchange.Redis;
 using CarMonit.Application.Traffic;
 using System.Net;
