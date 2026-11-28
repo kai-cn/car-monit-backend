@@ -1,4 +1,4 @@
-/**
+/*
  * @description 映射 Java BasePlusEntityInputNew 的公共审计字段，供迁移 DTO 复用。
  * @author GPT-6
  * @date 2026-11-29 03:48:23

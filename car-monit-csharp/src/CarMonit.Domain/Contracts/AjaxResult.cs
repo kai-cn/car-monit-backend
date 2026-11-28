@@ -1,4 +1,4 @@
-/**
+/*
  * @description 保持 RuoYi AjaxResult 的 HTTP 业务响应字段与状态码约定。
  * @author GPT-6
  * @date 2026-11-29 03:48:23
@@ -15,11 +15,14 @@ namespace CarMonit.Domain.Contracts;
 public sealed class AjaxResult : Dictionary<string, object?>
 {
     /// <summary>成功业务状态码。</summary>
+    /// <summary>成功业务状态码。</summary>
     public const int SuccessCode = 200;
 
     /// <summary>失败业务状态码。</summary>
+    /// <summary>失败业务状态码。</summary>
     public const int ErrorCode = 500;
 
+    /// <summary>警告业务状态码。</summary>
     /// <summary>警告业务状态码。</summary>
     public const int WarningCode = 601;
 

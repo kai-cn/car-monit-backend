@@ -1,4 +1,4 @@
-/**
+/*
  * @description 车辆档案查询 DTO，保留 Java CarInfo 的业务筛选字段与对外 JSON 契约。
  * @author GPT-6
  * @date 2026-11-29 03:48:23

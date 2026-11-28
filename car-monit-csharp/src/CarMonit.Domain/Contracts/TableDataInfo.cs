@@ -1,4 +1,4 @@
-/**
+/*
  * @description 定义 RuoYi 表格分页响应，供后台管理列表复用。
  * @author GPT-6
  * @date 2026-11-29 03:48:23

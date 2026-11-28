@@ -1,4 +1,4 @@
-/**
+/*
  * @description 复现 Java 基础实体 yyyy-MM-dd HH:mm:ss 的 JSON 时间字符串格式。
  * @author GPT-6
  * @date 2026-11-29 03:48:23
