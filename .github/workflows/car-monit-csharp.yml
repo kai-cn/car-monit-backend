@@ -16,7 +16,11 @@ jobs:
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: "10.0.x"
-      - run: dotnet restore car-monit-csharp/CarMonit.sln
-      - run: dotnet build car-monit-csharp/CarMonit.sln --configuration Release --no-restore
-      - run: dotnet test car-monit-csharp/CarMonit.sln --configuration Release --no-build
-      - run: dotnet list car-monit-csharp/CarMonit.sln package --vulnerable --include-transitive
+      - name: Restore all solution projects
+        run: dotnet restore car-monit-csharp/CarMonit.sln
+      - name: Build all solution projects
+        run: dotnet build car-monit-csharp/CarMonit.sln --configuration Release --no-restore
+      - name: Run contract tests
+        run: dotnet test car-monit-csharp/CarMonit.sln --configuration Release --no-build --logger "trx;LogFileName=contract-tests.trx"
+      - name: Audit test and runtime dependencies
+        run: dotnet list car-monit-csharp/CarMonit.sln package --vulnerable --include-transitive
