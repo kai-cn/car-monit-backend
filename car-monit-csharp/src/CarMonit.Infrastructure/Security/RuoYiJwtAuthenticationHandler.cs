@@ -4,7 +4,7 @@
  * @date 2026-11-29 03:48:23
  */
 using System.Security.Claims;
-using System.Text;
+using System.Text.Encodings.Web;
 using System.Text.Json;
 using CarMonit.Application.Abstractions;
 using CarMonit.Domain.Contracts;
@@ -22,13 +22,17 @@ namespace CarMonit.Infrastructure.Security;
 public sealed class RuoYiJwtAuthenticationHandler(
     IOptionsMonitor<AuthenticationSchemeOptions> options,
     ILoggerFactory logger,
-    System.Text.Encodings.Web.UrlEncoder encoder,
+    UrlEncoder encoder,
     IOptions<RuoYiAuthenticationOptions> authenticationOptions,
     IRuoYiSessionStore sessionStore)
     : AuthenticationHandler<AuthenticationSchemeOptions>(options, logger, encoder)
 {
     private const string PermissionClaim = "ruoyi:permission";
     private const string SessionClaim = "ruoyi:session_uuid";
+    private static readonly JsonSerializerOptions ErrorJsonOptions = new()
+    {
+        Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping
+    };
     private readonly RuoYiAuthenticationOptions _authentication = authenticationOptions.Value;
 
     /// <inheritdoc/>
@@ -44,7 +48,8 @@ public sealed class RuoYiJwtAuthenticationHandler(
             ? header["Bearer ".Length..].Trim()
             : header.Trim();
 
-        if (!RuoYiJwtTokenValidator.TryValidate(token, _authentication.JwtSecret, out var sessionUuid))
+        if (!RuoYiJwtTokenValidator.TryValidate(
+                token, _authentication.JwtSecret, out var sessionUuid))
         {
             Logger.LogWarning("拒绝无效 RuoYi JWT：请求路径 {RequestPath}", Request.Path);
             return AuthenticateResult.Fail("JWT 签名或 login_user_key 无效。");
@@ -52,7 +57,8 @@ public sealed class RuoYiJwtAuthenticationHandler(
 
         try
         {
-            var json = await sessionStore.GetAsync(sessionUuid, Context.RequestAborted).ConfigureAwait(false);
+            var json = await sessionStore.GetAsync(sessionUuid, Context.RequestAborted)
+                .ConfigureAwait(false);
             if (json is null || !RuoYiLoginSessionReader.TryRead(
                     json, sessionUuid, DateTimeOffset.UtcNow, out var session) || session is null)
             {
@@ -79,7 +85,8 @@ public sealed class RuoYiJwtAuthenticationHandler(
                 if (!refreshed)
                 {
                     // NOTE: 并发请求可能已完成续期；重新读取以区分并发刷新与已注销。
-                    json = await sessionStore.GetAsync(sessionUuid, Context.RequestAborted).ConfigureAwait(false);
+                    json = await sessionStore.GetAsync(sessionUuid, Context.RequestAborted)
+                        .ConfigureAwait(false);
                     if (json is null || !RuoYiLoginSessionReader.TryRead(
                             json, sessionUuid, DateTimeOffset.UtcNow, out session) || session is null)
                     {
@@ -98,15 +105,13 @@ public sealed class RuoYiJwtAuthenticationHandler(
             AddClaim(claims, "ruoyi:dept_id", session.DepartmentId);
             AddClaim(claims, "ruoyi:tenant_id", session.TenantId);
             AddClaim(claims, "ruoyi:eps_id", session.EpsId);
-
             foreach (var permission in session.Permissions)
             {
                 claims.Add(new Claim(PermissionClaim, permission));
             }
 
             var identity = new ClaimsIdentity(claims, Scheme.Name, ClaimTypes.Name, ClaimTypes.Role);
-            var principal = new ClaimsPrincipal(identity);
-            var ticket = new AuthenticationTicket(principal, Scheme.Name);
+            var ticket = new AuthenticationTicket(new ClaimsPrincipal(identity), Scheme.Name);
             return AuthenticateResult.Success(ticket);
         }
         catch (OperationCanceledException) when (Context.RequestAborted.IsCancellationRequested)
@@ -115,10 +120,7 @@ public sealed class RuoYiJwtAuthenticationHandler(
         }
         catch (Exception exception)
         {
-            Logger.LogError(
-                exception,
-                "RuoYi 会话存储不可用，拒绝请求：请求路径 {RequestPath}",
-                Request.Path);
+            Logger.LogError(exception, "RuoYi 会话存储不可用，拒绝请求：请求路径 {RequestPath}", Request.Path);
             return AuthenticateResult.Fail("会话服务暂不可用。");
         }
     }
@@ -131,7 +133,8 @@ public sealed class RuoYiJwtAuthenticationHandler(
         await JsonSerializer.SerializeAsync(
             Response.Body,
             AjaxResult.Error(StatusCodes.Status401Unauthorized, "身份认证失败，请重新登录。"),
-            cancellationToken: Context.RequestAborted).ConfigureAwait(false);
+            ErrorJsonOptions,
+            Context.RequestAborted).ConfigureAwait(false);
     }
 
     /// <inheritdoc/>
@@ -142,7 +145,8 @@ public sealed class RuoYiJwtAuthenticationHandler(
         await JsonSerializer.SerializeAsync(
             Response.Body,
             AjaxResult.Error(StatusCodes.Status403Forbidden, "没有访问该资源的权限。"),
-            cancellationToken: Context.RequestAborted).ConfigureAwait(false);
+            ErrorJsonOptions,
+            Context.RequestAborted).ConfigureAwait(false);
     }
 
     private static void AddClaim(ICollection<Claim> claims, string type, string? value)

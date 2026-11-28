@@ -3,8 +3,6 @@
  * @author GPT-6
  * @date 2026-11-29 03:48:23
  */
-
-using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
 
 namespace CarMonit.Infrastructure.Security;
@@ -24,7 +22,6 @@ public sealed class RuoYiPermissionAuthorizationHandler
     {
         var allowed = context.User.FindAll("ruoyi:permission")
             .Any(claim => claim.Value == requirement.Permission || claim.Value == "*:*:*");
-
         if (allowed)
         {
             context.Succeed(requirement);

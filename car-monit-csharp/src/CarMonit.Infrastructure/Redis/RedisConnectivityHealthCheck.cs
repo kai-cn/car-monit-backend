@@ -3,7 +3,6 @@
  * @author GPT-6
  * @date 2026-11-29 03:48:23
  */
-
 using Microsoft.Extensions.Diagnostics.HealthChecks;
 using StackExchange.Redis;
 
@@ -15,13 +14,12 @@ public sealed class RedisConnectivityHealthCheck(IConnectionMultiplexer multiple
 {
     /// <inheritdoc/>
     public async Task<HealthCheckResult> CheckHealthAsync(
-        HealthCheckContext context,
-        CancellationToken cancellationToken = default)
+        HealthCheckContext context, CancellationToken cancellationToken = default)
     {
         try
         {
-            var database = multiplexer.GetDatabase();
-            await database.PingAsync().WaitAsync(cancellationToken).ConfigureAwait(false);
+            await multiplexer.GetDatabase().PingAsync()
+                .WaitAsync(cancellationToken).ConfigureAwait(false);
             return HealthCheckResult.Healthy("Redis session/cache connection succeeded.");
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)

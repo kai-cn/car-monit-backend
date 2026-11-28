@@ -3,7 +3,6 @@
  * @author GPT-6
  * @date 2026-11-29 03:48:23
  */
-
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.Extensions.Options;
 
@@ -33,7 +32,6 @@ public sealed class RuoYiPermissionPolicyProvider(
             .RequireAuthenticatedUser()
             .AddRequirements(new RuoYiPermissionRequirement(permission))
             .Build();
-
         return Task.FromResult<AuthorizationPolicy?>(policy);
     }
 }
