@@ -128,6 +128,7 @@ builder.Services.AddHttpClient<ITrafficDataApiClient, TrafficApiClient>((service
     };
 });
 
+builder.Services.AddScoped<IFullExportApprovalPolicy, DenyUnapprovedFullExportPolicy>();
 builder.Services.AddScoped<TrafficDataQueryService>();
 
 builder.Services.AddHealthChecks().AddCheck<DatabaseConnectivityHealthCheck>(

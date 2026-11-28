@@ -13,7 +13,8 @@ namespace CarMonit.Application.Traffic;
 public sealed class TrafficDataQueryService(
     ITrafficDataApiClient queryClient,
     ITrafficAggregationApiClient aggregationClient,
-    ITrafficExportApiClient exportClient)
+    ITrafficExportApiClient exportClient,
+    IFullExportApprovalPolicy fullExportApprovalPolicy)
 {
     /// <summary>获取门架抓拍流水列表。</summary>
     /// <param name="query">带必填时间范围的抓拍筛选条件。</param>
@@ -69,10 +70,18 @@ public sealed class TrafficDataQueryService(
     /// <param name="cancellationToken">提交请求取消信号。</param>
     /// <returns>API 创建的任务标识。</returns>
     /// <remarks>全字段导出必须先经业务审批与权限校验；API 提交 POST 不自动重试。</remarks>
-    public Task<TrafficExportTask> SubmitExportAsync(
+    public async Task<TrafficExportTask> SubmitExportAsync(
         TrafficExportRequest request,
-        CancellationToken cancellationToken = default) =>
-        exportClient.SubmitAsync(request, cancellationToken);
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        if (request.Mode.Equals("full", StringComparison.OrdinalIgnoreCase))
+        {
+            await fullExportApprovalPolicy.EnsureApprovedAsync(request, cancellationToken);
+        }
+
+        return await exportClient.SubmitAsync(request, cancellationToken);
+    }
 
     /// <summary>查询异步导出任务状态。</summary>
     /// <param name="taskId">API 返回的任务 ID。</param>

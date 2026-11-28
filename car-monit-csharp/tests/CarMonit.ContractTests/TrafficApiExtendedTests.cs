@@ -147,20 +147,36 @@ public sealed class TrafficApiExtendedTests
         Assert.That(download.ContentLength, Is.EqualTo(16));
     }
 
+    /// <summary>验证未授权时 full 导出被默认拒绝。</summary>
+    [Test]
+    public void FullExport_IsDeniedUntilApprovalPolicyIsMigrated()
+    {
+        var policy = new DenyUnapprovedFullExportPolicy();
+        var request = new TrafficExportRequest
+        {
+            Table = TrafficDataTable.Trail,
+            StartTime = "2026-01-01 00:00:00",
+            EndTime = "2026-01-02 23:59:59",
+            Mode = "full"
+        };
+
+        Assert.Throws<UnauthorizedAccessException>(() => policy.EnsureApprovedAsync(request));
+    }
+
     /// <summary>验证 full 导出模式和任务 ID 中不允许包含任意路径内容。</summary>
     [Test]
     public void ExportClient_RejectsInvalidTaskIdAndUnsupportedMode()
     {
         var client = CreateExportClient(new FakeMessageHandler((_, _) =>
             Task.FromResult(JsonResponse("{\"code\":200}"))));
-        Assert.That(() => client.GetStatusAsync("../secret"), Throws.TypeOf<ArgumentException>());
-        Assert.That(() => client.SubmitAsync(new TrafficExportRequest
+        Assert.ThrowsAsync<ArgumentException>(async () => await client.GetStatusAsync("../secret"));
+        Assert.ThrowsAsync<ArgumentException>(async () => await client.SubmitAsync(new TrafficExportRequest
         {
             Table = TrafficDataTable.Snapshot,
             StartTime = "2026-01-01 00:00:00",
             EndTime = "2026-01-02 23:59:59",
             Mode = "wildcard"
-        }), Throws.TypeOf<ArgumentException>());
+        }));
     }
 
     private static TrafficAggregationApiClient CreateAggregationClient(FakeMessageHandler handler) =>
