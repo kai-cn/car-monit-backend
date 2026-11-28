@@ -128,6 +128,8 @@ builder.Services.AddHttpClient<ITrafficDataApiClient, TrafficApiClient>((service
     };
 });
 
+builder.Services.AddScoped<TrafficDataQueryService>();
+
 builder.Services.AddHealthChecks().AddCheck<DatabaseConnectivityHealthCheck>(
     "database-connectivity", failureStatus: HealthStatus.Unhealthy, tags: ["ready"]);
 builder.Services.AddTransient<CorrelationIdMiddleware>();

@@ -132,6 +132,7 @@ public sealed class TrafficExportDownload : IDisposable
     public long? ContentLength { get; }
 
     /// <summary>释放响应流和底层 HTTP 响应。</summary>
+    /// <inheritdoc/>
     public void Dispose()
     {
         if (_disposed)

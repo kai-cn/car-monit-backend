@@ -28,6 +28,14 @@ C# backend 是管理后台和大屏聚合层，不直接访问 GaussDB 或 Elast
 - 不在 backend 回退数据库；ES 故障的降级由 API 按架构治理，模糊查询不能回退到 8 亿行 GaussDB LIKE。
 - 只读 HTTP 查询允许有限重试（502/503/504、超时、连接错误）；导出提交等副作用 POST 不在这个只读客户端重试。
 
+## 统计和导出
+
+- Top-N 分组统计走 GET /api/v1/large/stats/group；backend 传 type、startTime、endTime、groupBy、countField、topN 和 fuzzyFields.*，由 API 决定 ES aggregation/预聚合路由。
+- 导出提交走 POST /api/v1/large/export/submit，mode=display 表示 ES PIT 展示字段，mode=full 表示 GaussDB 分区游标全字段。
+- 导出状态走 GET /api/v1/large/export/status/{taskId}；文件走 GET /api/v1/large/export/download/{taskId}，C# 返回未缓冲 Stream，调用方必须释放下载对象。
+- 提交导出任务的 POST 是有副作用的操作，不自动重试。full 模式只允许在后台的业务审批和权限校验通过后调用；当前 C# 尚未迁移完整认证/审批 Controller，因此不能直接开放给普通用户。
+- 导出文件经 API 对象/文件存储路径下载；backend 不把文件写入 Redis，也不将全文件加载到内存。
+
 ## 服务间认证和超时
 
 配置节：TrafficApi。生产必须配置 BaseUrl、InternalToken，客户端发送 X-Internal-Token 与 X-Trace-Id。内部 API 在未配置令牌时只允许 loopback 请求。
@@ -45,3 +53,4 @@ C# backend 是管理后台和大屏聚合层，不直接访问 GaussDB 或 Elast
 - car-monit-api/pro-business-api/.../LargeScaleQueryController.java
 - car-monit-api/pro-business-api/.../UnifiedQueryController.java
 - car-monit-api/pro-business-api/.../TrafficQueryV3Controller.java
+- car-monit-api/pro-business-api/.../LargeScaleQueryController.java（stats/group、export/submit、export/status、export/download）

@@ -1,6 +1,6 @@
 # 迁移状态
 
-更新时间：2026-11-29  
+更新时间：2026-11-29（API/Redis 适配阶段）  
 当前代码分支：backend-csharp
 
 | 领域 | 进度 | 状态/证据 |
@@ -15,8 +15,10 @@
 | base/flow/system/monitor | 业务域 | 未迁移 C3 |
 | framework/security | JWT/权限/filter/interceptor | 未迁移，生产阻塞 |
 | quartz/generator | 任务与代码生成 | 未迁移 |
-| Redis/Kafka/ES/OSS/SMS/HTTP | 外部集成 | 未迁移，启用状态待确认 |
+| Redis | 跨服务 JSON cache | 适配器已建立；未连接真实实例，键/库/TTL 对照待做 | 
+| Kafka/ES/OSS/SMS/HTTP | 外部集成 | 未迁移；Kafka/ES 为 API 数据层职责，backend 仅按 HTTP 访问 |
 | 数据库 driver/SQL/transaction/HA | MySQL vs openGauss 冲突 | 阻塞 |
+| car-monit-api 查询 | 三表列表、深分页、统计、导出客户端 | 初始适配及 HTTP 契约测试已写；真实 API 联调待执行 |
 | Java API golden/differential | 样本/差异 | 未采集/未执行 |
 | 性能/安全/HA/回滚 | 上线验收 | 未执行 |
 
