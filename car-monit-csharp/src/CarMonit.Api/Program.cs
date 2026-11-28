@@ -15,6 +15,9 @@ using CarMonit.Infrastructure.Redis;
 using StackExchange.Redis;
 using CarMonit.Application.Traffic;
 using System.Net;
+using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.Authorization;
+using CarMonit.Infrastructure.Security;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
 
@@ -61,12 +64,43 @@ if (redisOptions.Enabled)
         return ConnectionMultiplexer.Connect(redisConfiguration);
     });
     builder.Services.AddSingleton<ISharedJsonCache, SharedRedisJsonCache>();
+    builder.Services.AddSingleton<IRuoYiSessionStore, RuoYiRedisSessionStore>();
+    builder.Services.AddSingleton<Microsoft.Extensions.Diagnostics.HealthChecks.IHealthCheck, RedisConnectivityHealthCheck>();
 }
 else
 {
     builder.Services.AddSingleton<ISharedJsonCache, DisabledSharedJsonCache>();
+    builder.Services.AddSingleton<IRuoYiSessionStore, UnavailableRuoYiSessionStore>();
     builder.Logging.AddConsole();
 }
+
+builder.Services.AddOptions<RuoYiAuthenticationOptions>()
+    .Bind(builder.Configuration.GetSection(RuoYiAuthenticationOptions.SectionName))
+    .PostConfigure(options =>
+    {
+        if (string.IsNullOrWhiteSpace(options.JwtSecret))
+        {
+            options.JwtSecret = builder.Configuration["JWT_SECRET"] ?? "";
+        }
+    })
+    .Validate(options =>
+        System.Text.Encoding.UTF8.GetByteCount(options.JwtSecret) >= 32 &&
+        options.ExpireMinutes is > 0 and <= 1440 &&
+        options.RefreshThresholdMinutes is > 0 and < 120,
+        "必须通过 Authentication:JwtSecret 或 JWT_SECRET 提供至少 32 字节密钥，并配置有效会话期限。")
+    .ValidateOnStart();
+
+builder.Services.AddAuthentication("RuoYiJwt")
+    .AddScheme<AuthenticationSchemeOptions, RuoYiJwtAuthenticationHandler>("RuoYiJwt", _ => { });
+builder.Services.AddSingleton<IAuthorizationPolicyProvider, RuoYiPermissionPolicyProvider>();
+builder.Services.AddSingleton<IAuthorizationHandler, RuoYiPermissionAuthorizationHandler>();
+builder.Services.AddAuthorization(options =>
+{
+    // NOTE: 业务路由默认要求已验证的 Java 兼容会话；health endpoints 单独显式 AllowAnonymous。
+    options.FallbackPolicy = new AuthorizationPolicyBuilder()
+        .RequireAuthenticatedUser()
+        .Build();
+});
 
 builder.Services.AddOptions<TrafficApiOptions>()
     .Bind(builder.Configuration.GetSection(TrafficApiOptions.SectionName))
@@ -156,9 +190,11 @@ builder.Services.AddProblemDetails();
 var app = builder.Build();
 app.UseMiddleware<CorrelationIdMiddleware>();
 app.UseExceptionHandler();
+app.UseAuthentication();
+app.UseAuthorization();
 app.MapControllers();
-app.MapHealthChecks("/health/live", new HealthCheckOptions { Predicate = _ => false });
-app.MapHealthChecks("/health/ready", new HealthCheckOptions { Predicate = check => check.Tags.Contains("ready") });
+app.MapHealthChecks("/health/live", new HealthCheckOptions { Predicate = _ => false }).AllowAnonymous();
+app.MapHealthChecks("/health/ready", new HealthCheckOptions { Predicate = check => check.Tags.Contains("ready") }).AllowAnonymous();
 app.Run();
 
 /// <summary>供集成测试发现 ASP.NET Core Host 的入口类型。</summary>
