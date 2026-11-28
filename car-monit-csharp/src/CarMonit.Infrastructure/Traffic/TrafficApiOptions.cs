@@ -99,6 +99,17 @@ public sealed class TrafficApiOptions
     /// <value>默认 /api/v1/large/export/download/{taskId}。</value>
     public string ExportDownloadPath { get; set; } = "/api/v1/large/export/download";
 
+    /// <summary>大屏预聚合逃费统计接口。</summary>
+    public string BigScreenEscapePath { get; set; } = "/api/v1/bigscreen/stats/escape";
+    /// <summary>大屏追缴统计接口。</summary>
+    public string BigScreenAuditPath { get; set; } = "/api/v1/bigscreen/stats/audit";
+    /// <summary>大屏堵漏增收统计接口。</summary>
+    public string BigScreenIncomePath { get; set; } = "/api/v1/bigscreen/stats/income";
+    /// <summary>大屏路段预警 Top-N 接口。</summary>
+    public string BigScreenWarningTopPath { get; set; } = "/api/v1/bigscreen/stats/warning-top";
+    /// <summary>大屏实时预警列表接口。</summary>
+    public string BigScreenWarningListPath { get; set; } = "/api/v1/bigscreen/warning/list";
+
     /// <summary>支持 PIT/search_after 的 V3 查询接口路径。</summary>
     /// <value>默认 /api/v3/traffic/list。</value>
     public string V3TrafficPath { get; set; } = "/api/v3/traffic/list";
