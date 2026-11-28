@@ -67,6 +67,14 @@ public sealed class TrafficApiOptions
     /// <value>默认 /api/v1/unified/trail/list。</value>
     public string UnifiedTrailListPath { get; set; } = "/api/v1/unified/trail/list";
 
+    /// <summary>大屏分组统计接口读取超时毫秒数。</summary>
+    /// <value>默认 3000 毫秒；统计 GET 默认不自动重试。</value>
+    public int StatsReadTimeoutMs { get; set; } = 3000;
+
+    /// <summary>大屏分组统计接口路径。</summary>
+    /// <value>默认 /api/v1/large/stats/group。</value>
+    public string StatsGroupPath { get; set; } = "/api/v1/large/stats/group";
+
     /// <summary>支持 PIT/search_after 的 V3 查询接口路径。</summary>
     /// <value>默认 /api/v3/traffic/list。</value>
     public string V3TrafficPath { get; set; } = "/api/v3/traffic/list";
