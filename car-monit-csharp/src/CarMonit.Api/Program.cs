@@ -1,4 +1,4 @@
-/**
+/*
  * @description 组合 CarMonit backend 的 ASP.NET Core Host、中间件、依赖注入和健康检查。
  * @author GPT-6
  * @date 2026-11-29 03:48:23

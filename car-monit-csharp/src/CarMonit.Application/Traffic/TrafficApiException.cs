@@ -1,4 +1,4 @@
-/**
+/*
  * @description 表达后台调用 car-monit-api 时的网络、HTTP 和业务错误。
  * @author GPT-6
  * @date 2026-11-29 03:48:23

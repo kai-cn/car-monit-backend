@@ -1,4 +1,4 @@
-/**
+/*
  * @description 为 Kubernetes readiness 提供真实数据库连接检查，liveness 不受数据库故障影响。
  * @author GPT-6
  * @date 2026-11-29 03:48:23

@@ -1,4 +1,4 @@
-/**
+/*
  * @description 在 backend 请求链路中关联 Trace ID，并向调用端回传关联头。
  * @author GPT-6
  * @date 2026-11-29 03:48:23

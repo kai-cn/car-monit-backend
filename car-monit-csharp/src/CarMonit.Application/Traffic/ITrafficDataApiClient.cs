@@ -1,4 +1,4 @@
-/**
+/*
  * @description 定义后台到 car-monit-api 的只读查询边界，后台不直接连接三张事实大表。
  * @author GPT-6
  * @date 2026-11-29 03:48:23

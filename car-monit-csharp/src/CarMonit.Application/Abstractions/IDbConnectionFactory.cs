@@ -1,4 +1,4 @@
-/**
+/*
  * @description 为业务仓储提供与具体数据库 Provider 解耦的连接创建端口。
  * @author GPT-6
  * @date 2026-11-29 03:48:23
