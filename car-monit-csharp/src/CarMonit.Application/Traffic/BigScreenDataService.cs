@@ -155,8 +155,8 @@ public sealed class BigScreenDataService(
     {
         cancellationToken.ThrowIfCancellationRequested();
         var now = DateTimeOffset.UtcNow;
-        CacheEnvelope<T>? stale = null;
-        if (memoryCache.TryGetValue(cacheId, out CacheEnvelope<T>? local) && local is not null)
+        BigScreenCacheEnvelope<T>? stale = null;
+        if (memoryCache.TryGetValue(cacheId, out BigScreenCacheEnvelope<T>? local) && local is not null)
         {
             if (local.FreshUntilUtc > now)
             {
@@ -171,7 +171,7 @@ public sealed class BigScreenDataService(
 
         try
         {
-            var distributed = await sharedCache.GetAsync<CacheEnvelope<T>>(
+            var distributed = await sharedCache.GetAsync<BigScreenCacheEnvelope<T>>(
                 domain, cacheId, cancellationToken).ConfigureAwait(false);
             if (distributed is not null)
             {
@@ -201,7 +201,7 @@ public sealed class BigScreenDataService(
         {
             var value = await loader(cancellationToken).ConfigureAwait(false);
             var timestamp = DateTimeOffset.UtcNow;
-            var envelope = new CacheEnvelope<T>(
+            var envelope = new BigScreenCacheEnvelope<T>(
                 value, timestamp.Add(freshFor), timestamp.Add(staleFor));
             memoryCache.Set(cacheId, envelope, envelope.StaleUntilUtc);
             try
@@ -251,8 +251,4 @@ public sealed class BigScreenDataService(
         return Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(canonical))).ToLowerInvariant();
     }
 
-    private sealed record CacheEnvelope<T>(
-        T Value,
-        DateTimeOffset FreshUntilUtc,
-        DateTimeOffset StaleUntilUtc);
 }
