@@ -5,13 +5,17 @@
  */
 using System.Text;
 using System.Text.Json;
+using System.Text.Encodings.Web;
 
 namespace CarMonit.Infrastructure.Redis;
 
 /// <summary>Redis 共享 JSON 协议的序列化器。</summary>
 public static class SharedRedisJsonSerializer
 {
-    private static readonly JsonSerializerOptions Options = new(JsonSerializerDefaults.Web);
+    private static readonly JsonSerializerOptions Options = new(JsonSerializerDefaults.Web)
+    {
+        Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping
+    };
 
     /// <summary>序列化共享值并验证 UTF-8 字节数。</summary>
     /// <typeparam name="T">值类型。</typeparam>

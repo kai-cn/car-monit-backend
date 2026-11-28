@@ -10,10 +10,11 @@ namespace CarMonit.Infrastructure.Redis;
 
 /// <summary>Redis 未启用时的无状态实现。</summary>
 /// <remarks>仅用于本地开发/不需要共享缓存的测试环境；生产如需共享状态必须启用真实 Redis。</remarks>
-public sealed class DisabledSharedJsonCache(ILogger<DisabledSharedJsonCache> logger) : ISharedJsonCache
+public sealed class DisabledSharedJsonCache : ISharedJsonCache
 {
-    /// <summary>记录禁用状态并保留可诊断性。</summary>
-    public void LogDisabled()
+    /// <summary>创建禁用实现并明确记录共享缓存不可用状态。</summary>
+    /// <param name="logger">用于发出一次性配置告警的日志记录器。</param>
+    public DisabledSharedJsonCache(ILogger<DisabledSharedJsonCache> logger)
     {
         logger.LogWarning("RedisSharing:Enabled=false；跨进程缓存/共享状态当前不可用。");
     }

@@ -5,6 +5,7 @@
  * @dependencies .NET 10、ASP.NET Core
  */
 using System.Text.Json;
+using System.Text.Encodings.Web;
 using CarMonit.Api.Health;
 using CarMonit.Api.Middleware;
 using CarMonit.Application.Abstractions;
@@ -23,6 +24,7 @@ var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddControllers().AddJsonOptions(options =>
 {
     options.JsonSerializerOptions.PropertyNamingPolicy = JsonNamingPolicy.CamelCase;
+    options.JsonSerializerOptions.Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping;
     options.JsonSerializerOptions.DictionaryKeyPolicy = null;
 });
 

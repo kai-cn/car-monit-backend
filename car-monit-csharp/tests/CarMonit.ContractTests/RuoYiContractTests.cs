@@ -5,6 +5,7 @@
  * @dependencies NUnit 5、System.Text.Json
  */
 using System.Text.Json;
+using System.Text.Encodings.Web;
 using CarMonit.Domain.Contracts;
 using CarMonit.Domain.Vehicles;
 using NUnit.Framework;
@@ -15,7 +16,10 @@ namespace CarMonit.ContractTests;
 [TestFixture]
 public sealed class RuoYiContractTests
 {
-    private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
+    private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web)
+    {
+        Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping
+    };
 
     /// <summary>验证默认成功响应码、中文消息和 null data 缺失行为。</summary>
     [Test]
