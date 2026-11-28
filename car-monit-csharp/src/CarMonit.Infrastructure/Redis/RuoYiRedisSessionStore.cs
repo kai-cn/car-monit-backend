@@ -25,7 +25,6 @@ public sealed class RuoYiRedisSessionStore(
         end
         return 0
         """;
-
     private readonly IDatabase _database = multiplexer.GetDatabase(options.Value.Database);
 
     /// <inheritdoc/>
@@ -40,21 +39,15 @@ public sealed class RuoYiRedisSessionStore(
 
     /// <inheritdoc/>
     public async Task<bool> TryRefreshAsync(
-        string uuid,
-        string expectedJson,
-        string updatedJson,
-        TimeSpan ttl,
-        CancellationToken cancellationToken = default)
+        string uuid, string expectedJson, string updatedJson,
+        TimeSpan ttl, CancellationToken cancellationToken = default)
     {
         RuoYiJwtTokenValidator.ValidateSessionUuid(uuid);
         ArgumentNullException.ThrowIfNull(expectedJson);
         ArgumentNullException.ThrowIfNull(updatedJson);
-        if (ttl <= TimeSpan.Zero)
-        {
-            throw new ArgumentOutOfRangeException(nameof(ttl));
-        }
-
+        if (ttl <= TimeSpan.Zero) throw new ArgumentOutOfRangeException(nameof(ttl));
         cancellationToken.ThrowIfCancellationRequested();
+
         var result = await _database.ScriptEvaluateAsync(
             RefreshScript,
             [new RedisKey($"login_tokens:{uuid}")],
@@ -63,7 +56,6 @@ public sealed class RuoYiRedisSessionStore(
                 new RedisValue(updatedJson),
                 new RedisValue(Math.Max(1L, (long)ttl.TotalMilliseconds))
             ]).WaitAsync(cancellationToken).ConfigureAwait(false);
-
         return (long)result == 1L;
     }
 }

@@ -18,98 +18,56 @@ public static class RuoYiJwtTokenValidator
     /// <param name="sessionUuid">验证成功后输出的 UUID。</param>
     /// <param name="now">当前时间；仅用于存在 exp claim 的非标准 token。</param>
     /// <returns>JWT 可信且包含合法 login_user_key 时 true。</returns>
-    /// <remarks>不会验证 Redis 会话是否有效；调用方必须再查 login_tokens:{uuid} 和 expireTime。</remarks>
-    public static bool TryValidate(
-        string token,
-        string secret,
-        out string sessionUuid,
-        DateTimeOffset? now = null)
+    /// <remarks>不证明 Redis 会话仍有效；调用方还必须校验 login_tokens:{uuid} 和 expireTime。</remarks>
+    public static bool TryValidate(string token, string secret, out string sessionUuid, DateTimeOffset? now = null)
     {
         sessionUuid = "";
-        if (string.IsNullOrWhiteSpace(token) || string.IsNullOrEmpty(secret))
-        {
-            return false;
-        }
-
+        if (string.IsNullOrWhiteSpace(token) || string.IsNullOrEmpty(secret)) return false;
         var parts = token.Split('.');
-        if (parts.Length != 3 || parts.Any(string.IsNullOrEmpty))
-        {
-            return false;
-        }
+        if (parts.Length != 3 || parts.Any(string.IsNullOrEmpty)) return false;
 
         try
         {
             using var header = JsonDocument.Parse(DecodeBase64Url(parts[0]));
             if (!header.RootElement.TryGetProperty("alg", out var algorithm) ||
-                algorithm.GetString() != "HS512")
-            {
+                algorithm.ValueKind != JsonValueKind.String || algorithm.GetString() != "HS512")
                 return false;
-            }
 
             var signingInput = Encoding.ASCII.GetBytes(parts[0] + "." + parts[1]);
-            var key = Encoding.UTF8.GetBytes(secret);
-            var expectedSignature = HMACSHA512.HashData(key, signingInput);
-            var actualSignature = DecodeBase64Url(parts[2]);
-            if (actualSignature.Length != expectedSignature.Length ||
-                !CryptographicOperations.FixedTimeEquals(expectedSignature, actualSignature))
-            {
-                return false;
-            }
+            var expected = HMACSHA512.HashData(Encoding.UTF8.GetBytes(secret), signingInput);
+            var actual = DecodeBase64Url(parts[2]);
+            if (actual.Length != expected.Length ||
+                !CryptographicOperations.FixedTimeEquals(expected, actual)) return false;
 
             using var payload = JsonDocument.Parse(DecodeBase64Url(parts[1]));
             if (!payload.RootElement.TryGetProperty("login_user_key", out var uuidValue) ||
-                uuidValue.ValueKind != JsonValueKind.String)
-            {
-                return false;
-            }
-
+                uuidValue.ValueKind != JsonValueKind.String) return false;
             var candidate = uuidValue.GetString();
-            if (string.IsNullOrWhiteSpace(candidate))
-            {
-                return false;
-            }
-
+            if (string.IsNullOrWhiteSpace(candidate)) return false;
             ValidateSessionUuid(candidate);
-            if (payload.RootElement.TryGetProperty("exp", out var expiry))
-            {
-                if (!expiry.TryGetInt64(out var unixSeconds) ||
-                    DateTimeOffset.FromUnixTimeSeconds(unixSeconds) <= (now ?? DateTimeOffset.UtcNow))
-                {
-                    return false;
-                }
-            }
+
+            if (payload.RootElement.TryGetProperty("exp", out var exp) &&
+                (!exp.TryGetInt64(out var unixSeconds) ||
+                 DateTimeOffset.FromUnixTimeSeconds(unixSeconds) <= (now ?? DateTimeOffset.UtcNow)))
+                return false;
 
             sessionUuid = candidate;
             return true;
         }
-        catch (FormatException)
-        {
-            return false;
-        }
-        catch (JsonException)
-        {
-            return false;
-        }
-        catch (ArgumentException)
-        {
-            return false;
-        }
-        catch (ArgumentOutOfRangeException)
+        catch (Exception exception) when (exception is FormatException or JsonException or ArgumentException)
         {
             return false;
         }
     }
 
-    /// <summary>校验 Java fastUUID / UUID 两种会话 ID 形式。</summary>
-    /// <param name="uuid">32 位十六进制 fastUUID，或带连字符的标准 UUID。</param>
+    /// <summary>校验 Java fastUUID 或标准 UUID。</summary>
+    /// <param name="uuid">32 位十六进制或带连字符的 UUID。</param>
     /// <exception cref="ArgumentException">UUID 格式无效时抛出。</exception>
     public static void ValidateSessionUuid(string uuid)
     {
         if (!Guid.TryParse(uuid, out _) &&
             !(uuid.Length == 32 && uuid.All(Uri.IsHexDigit)))
-        {
             throw new ArgumentException("RuoYi 登录会话 UUID 格式无效。", nameof(uuid));
-        }
     }
 
     private static byte[] DecodeBase64Url(string value)
