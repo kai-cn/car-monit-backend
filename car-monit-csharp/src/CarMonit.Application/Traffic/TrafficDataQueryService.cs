@@ -10,6 +10,7 @@ namespace CarMonit.Application.Traffic;
 /// <param name="queryClient">car-monit-api 列表/游标查询客户端。</param>
 /// <param name="aggregationClient">car-monit-api 分组统计客户端。</param>
 /// <param name="exportClient">car-monit-api 异步导出客户端。</param>
+/// <param name="fullExportApprovalPolicy">全字段导出审批策略，默认策略在安全门禁迁移前拒绝 full 请求。</param>
 public sealed class TrafficDataQueryService(
     ITrafficDataApiClient queryClient,
     ITrafficAggregationApiClient aggregationClient,
