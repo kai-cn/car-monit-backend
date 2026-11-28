@@ -137,8 +137,7 @@ public sealed class TrafficExportApiClient(
         var path = $"{_options.ExportDownloadPath.TrimEnd('/')}/{Uri.EscapeDataString(taskId)}";
         using var request = new HttpRequestMessage(HttpMethod.Get, BuildRelativeUri(path, query: null));
         AddInternalHeaders(request);
-        using var timeout = CreateTimeout(cancellationToken, _options.ExportDownloadTimeoutMs);
-
+        var timeout = CreateTimeout(cancellationToken, _options.ExportDownloadTimeoutMs);
         HttpResponseMessage? response = null;
         try
         {
@@ -157,20 +156,22 @@ public sealed class TrafficExportApiClient(
             var fileName = GetSafeFileName(response.Content.Headers.ContentDisposition, taskId);
             var contentType = response.Content.Headers.ContentType?.ToString() ?? "application/gzip";
             var length = response.Content.Headers.ContentLength;
-            var download = new TrafficExportDownload(stream, fileName, contentType, length, response);
-            response = null; // 下载对象接管响应生命周期。
+            var download = new TrafficExportDownload(stream, fileName, contentType, length, response, timeout);
+            response = null; // 下载对象接管响应及超时令牌生命周期。
+            timeout = null!;
             return download;
         }
         finally
         {
             response?.Dispose();
+            timeout?.Dispose();
         }
     }
 
     private void ValidateExportRequest(TrafficExportRequest request)
     {
-        if (!request.Mode.Equals("display", StringComparison.OrdinalIgnoreCase) &&
-            !request.Mode.Equals("full", StringComparison.OrdinalIgnoreCase))
+        if (!string.Equals(request.Mode, "display", StringComparison.OrdinalIgnoreCase) &&
+            !string.Equals(request.Mode, "full", StringComparison.OrdinalIgnoreCase))
         {
             throw new ArgumentException("导出模式仅支持 display 或 full。", nameof(request.Mode));
         }

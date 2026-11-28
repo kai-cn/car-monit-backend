@@ -93,6 +93,7 @@ public sealed class TrafficExportTaskStatus
 public sealed class TrafficExportDownload : IDisposable
 {
     private readonly IDisposable _responseOwner;
+    private readonly CancellationTokenSource _timeoutOwner;
     private bool _disposed;
 
     /// <summary>创建流式导出文件包装对象。</summary>
@@ -101,18 +102,24 @@ public sealed class TrafficExportDownload : IDisposable
     /// <param name="contentType">API 返回的内容类型。</param>
     /// <param name="contentLength">内容长度；未知时为 null。</param>
     /// <param name="responseOwner">持有底层 HTTP 响应的释放对象。</param>
+    /// <param name="timeoutOwner">下载全程使用的超时与调用方取消令牌；由下载对象释放。</param>
     public TrafficExportDownload(
         Stream content,
         string fileName,
         string contentType,
         long? contentLength,
-        IDisposable responseOwner)
+        IDisposable responseOwner,
+        CancellationTokenSource timeoutOwner)
     {
-        Content = content ?? throw new ArgumentNullException(nameof(content));
+        ArgumentNullException.ThrowIfNull(content);
+        Content = new TrafficExportTimeoutStream(
+            content,
+            (timeoutOwner ?? throw new ArgumentNullException(nameof(timeoutOwner))).Token);
         FileName = fileName ?? throw new ArgumentNullException(nameof(fileName));
         ContentType = contentType ?? throw new ArgumentNullException(nameof(contentType));
         ContentLength = contentLength;
         _responseOwner = responseOwner ?? throw new ArgumentNullException(nameof(responseOwner));
+        _timeoutOwner = timeoutOwner;
     }
 
     /// <summary>下载文件内容流。</summary>
@@ -147,7 +154,62 @@ public sealed class TrafficExportDownload : IDisposable
         }
         finally
         {
-            _responseOwner.Dispose();
+            try
+            {
+                _responseOwner.Dispose();
+            }
+            finally
+            {
+                _timeoutOwner.Dispose();
+            }
         }
+    }
+}
+
+/// <summary>在异步读取时持续应用 HTTP 下载期限和原始调用方的取消信号。</summary>
+internal sealed class TrafficExportTimeoutStream(Stream inner, CancellationToken timeoutToken) : Stream
+{
+    public override bool CanRead => inner.CanRead;
+    public override bool CanSeek => false;
+    public override bool CanWrite => false;
+    public override long Length => throw new NotSupportedException();
+    public override long Position { get => throw new NotSupportedException(); set => throw new NotSupportedException(); }
+    public override void Flush() => throw new NotSupportedException();
+    public override int Read(byte[] buffer, int offset, int count) => inner.Read(buffer, offset, count);
+    public override int Read(Span<byte> buffer) => inner.Read(buffer);
+    public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
+    public override void SetLength(long value) => throw new NotSupportedException();
+    public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
+
+    public override async ValueTask<int> ReadAsync(
+        Memory<byte> buffer,
+        CancellationToken cancellationToken = default)
+    {
+        using var linked = CancellationTokenSource.CreateLinkedTokenSource(
+            timeoutToken, cancellationToken);
+        return await inner.ReadAsync(buffer, linked.Token).ConfigureAwait(false);
+    }
+
+    public override Task<int> ReadAsync(
+        byte[] buffer,
+        int offset,
+        int count,
+        CancellationToken cancellationToken) =>
+        ReadAsync(buffer.AsMemory(offset, count), cancellationToken).AsTask();
+
+    protected override void Dispose(bool disposing)
+    {
+        if (disposing)
+        {
+            inner.Dispose();
+        }
+
+        base.Dispose(disposing);
+    }
+
+    public override async ValueTask DisposeAsync()
+    {
+        await inner.DisposeAsync().ConfigureAwait(false);
+        GC.SuppressFinalize(this);
     }
 }
