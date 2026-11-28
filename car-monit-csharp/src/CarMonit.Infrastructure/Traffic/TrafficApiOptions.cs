@@ -75,6 +75,30 @@ public sealed class TrafficApiOptions
     /// <value>默认 /api/v1/large/stats/group。</value>
     public string StatsGroupPath { get; set; } = "/api/v1/large/stats/group";
 
+    /// <summary>异步导出任务提交超时毫秒数。</summary>
+    /// <value>默认 6000 毫秒；提交请求不自动重试。</value>
+    public int ExportSubmitTimeoutMs { get; set; } = 6000;
+
+    /// <summary>异步导出状态轮询超时毫秒数。</summary>
+    /// <value>默认 2000 毫秒。</value>
+    public int ExportStatusTimeoutMs { get; set; } = 2000;
+
+    /// <summary>异步导出文件流读取等待超时毫秒数。</summary>
+    /// <value>默认 1800000 毫秒；文件主体由调用方流式消费。</value>
+    public int ExportDownloadTimeoutMs { get; set; } = 1_800_000;
+
+    /// <summary>异步导出任务提交接口路径。</summary>
+    /// <value>默认 /api/v1/large/export/submit。</value>
+    public string ExportSubmitPath { get; set; } = "/api/v1/large/export/submit";
+
+    /// <summary>异步导出任务状态接口路径模板。</summary>
+    /// <value>默认 /api/v1/large/export/status/{taskId}。</value>
+    public string ExportStatusPath { get; set; } = "/api/v1/large/export/status";
+
+    /// <summary>异步导出任务文件接口路径模板。</summary>
+    /// <value>默认 /api/v1/large/export/download/{taskId}。</value>
+    public string ExportDownloadPath { get; set; } = "/api/v1/large/export/download";
+
     /// <summary>支持 PIT/search_after 的 V3 查询接口路径。</summary>
     /// <value>默认 /api/v3/traffic/list。</value>
     public string V3TrafficPath { get; set; } = "/api/v3/traffic/list";

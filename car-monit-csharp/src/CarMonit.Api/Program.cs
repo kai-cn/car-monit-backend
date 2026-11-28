@@ -76,10 +76,27 @@ builder.Services.AddOptions<TrafficApiOptions>()
         "远程 car-monit-api 必须配置 TrafficApi:InternalToken。")
     .Validate(options =>
         options.ConnectTimeoutMs > 0 && options.ListReadTimeoutMs > 0 &&
-        options.TrailReadTimeoutMs > 0 && options.MaxPageSize is > 0 and <= 100 &&
+        options.TrailReadTimeoutMs > 0 && options.StatsReadTimeoutMs > 0 &&
+        options.ExportSubmitTimeoutMs > 0 && options.ExportStatusTimeoutMs > 0 &&
+        options.ExportDownloadTimeoutMs > 0 && options.MaxPageSize is > 0 and <= 100 &&
         options.MaxDays is > 0 and <= 365 && options.RetryCount is >= 0 and <= 3,
         "TrafficApi 的超时、重试或分页配置超出允许范围。")
     .ValidateOnStart();
+
+builder.Services.AddHttpClient<ITrafficExportApiClient, TrafficExportApiClient>((services, client) =>
+{
+    var options = services.GetRequiredService<Microsoft.Extensions.Options.IOptions<TrafficApiOptions>>().Value;
+    client.BaseAddress = new Uri(options.BaseUrl, UriKind.Absolute);
+    client.Timeout = Timeout.InfiniteTimeSpan;
+}).ConfigurePrimaryHttpMessageHandler(services =>
+{
+    var options = services.GetRequiredService<Microsoft.Extensions.Options.IOptions<TrafficApiOptions>>().Value;
+    return new SocketsHttpHandler
+    {
+        ConnectTimeout = TimeSpan.FromMilliseconds(options.ConnectTimeoutMs),
+        PooledConnectionLifetime = TimeSpan.FromMinutes(5)
+    };
+});
 
 builder.Services.AddHttpClient<ITrafficAggregationApiClient, TrafficAggregationApiClient>((services, client) =>
 {
