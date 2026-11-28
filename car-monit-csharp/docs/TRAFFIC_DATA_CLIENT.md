@@ -54,3 +54,20 @@ C# backend 是管理后台和大屏聚合层，不直接访问 GaussDB 或 Elast
 - car-monit-api/pro-business-api/.../UnifiedQueryController.java
 - car-monit-api/pro-business-api/.../TrafficQueryV3Controller.java
 - car-monit-api/pro-business-api/.../LargeScaleQueryController.java（stats/group、export/submit、export/status、export/download）
+
+
+## 既有管理大屏 V3 API 契约
+
+C# 的 BigScreenV3ApiClient 覆盖现有 Java BigScreenStatsService 使用的端点：
+
+| 旧后台场景 | API V3 路径 | 参数 / 行为 |
+|---|---|---|
+| 逃费类型统计 | GET /api/v1/bigscreen/stats/escape | startDate、endDate、orgId、escapedType |
+| 追缴统计 | GET /api/v1/bigscreen/stats/audit | startDate、endDate；暂不支持机构范围，非空时拒绝 |
+| 堵漏增收 | GET /api/v1/bigscreen/stats/income | queryDateType(suo/zhan)、startDate 或 applyTime1/2 |
+| 路段预警 Top-N | GET /api/v1/bigscreen/stats/warning-top | startTime、endTime、topN（默认最近 7 天，最多 100） |
+| 实时预警 | GET /api/v1/bigscreen/warning/list | roadCode、sectionCode、tollCode、gantryCode、fwqbm、escapedType、carNo、captureType、limit |
+
+API V3 的 audit 和 income 当前不接受 orgId/orgCode（income 也不接受 escapedType）。C# 不会忽略这些字段而返回全域统计；有机构范围的场景必须等待 API 提供 scoped endpoint，或在经过验证的 legacy 实现中执行。
+
+预警列表 API 200 空数组代表无数据；503 表示 ES 不可用。Java backend 原逻辑在该特定故障下可读取 Redis 实时快照；C# 客户端目前只保留 503 错误语义，Redis 快照回退服务尚未迁移，不能静默回空数组。
