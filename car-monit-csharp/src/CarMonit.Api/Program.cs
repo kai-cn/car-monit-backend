@@ -10,6 +10,9 @@ using CarMonit.Api.Middleware;
 using CarMonit.Application.Abstractions;
 using CarMonit.Infrastructure.Persistence;
 using CarMonit.Infrastructure.Traffic;
+using CarMonit.Infrastructure.Redis;
+using CarMonit.Application.Abstractions;
+using StackExchange.Redis;
 using CarMonit.Application.Traffic;
 using System.Net;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
@@ -30,6 +33,39 @@ builder.Services.AddSingleton<IDbConnectionFactory>(services =>
         config["Database:ProviderInvariantName"],
         config.GetConnectionString("Primary"));
 });
+
+builder.Services.AddOptions<RedisSharingOptions>()
+    .Bind(builder.Configuration.GetSection(RedisSharingOptions.SectionName))
+    .Validate(options =>
+        !options.Enabled ||
+        (!string.IsNullOrWhiteSpace(options.ConnectionString) &&
+         !string.IsNullOrWhiteSpace(options.Environment) &&
+         !string.IsNullOrWhiteSpace(options.KeyPrefix)),
+        "启用 Redis 共享缓存时必须配置连接串、环境名和 KeyPrefix。")
+    .Validate(options =>
+        options.Database >= 0 && options.MaxSerializedValueBytes is > 0 and <= 10240,
+        "Redis 数据库索引或单值容量配置无效。")
+    .ValidateOnStart();
+
+var redisOptions = builder.Configuration
+    .GetSection(RedisSharingOptions.SectionName)
+    .Get<RedisSharingOptions>() ?? new RedisSharingOptions();
+
+if (redisOptions.Enabled)
+{
+    builder.Services.AddSingleton<IConnectionMultiplexer>(_ =>
+    {
+        var redisConfiguration = ConfigurationOptions.Parse(redisOptions.ConnectionString);
+        redisConfiguration.AbortOnConnectFail = false;
+        return ConnectionMultiplexer.Connect(redisConfiguration);
+    });
+    builder.Services.AddSingleton<ISharedJsonCache, SharedRedisJsonCache>();
+}
+else
+{
+    builder.Services.AddSingleton<ISharedJsonCache, DisabledSharedJsonCache>();
+    builder.Logging.AddConsole();
+}
 
 builder.Services.AddOptions<TrafficApiOptions>()
     .Bind(builder.Configuration.GetSection(TrafficApiOptions.SectionName))
