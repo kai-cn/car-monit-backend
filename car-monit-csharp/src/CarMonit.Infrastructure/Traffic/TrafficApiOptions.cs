@@ -1,4 +1,4 @@
-/**
+/*
  * @description 管理后台调用 car-monit-api 的地址、服务间凭据、超时和分页边界。
  * @author GPT-6
  * @date 2026-11-29 03:48:23

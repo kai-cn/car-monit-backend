@@ -1,4 +1,4 @@
-/**
+/*
  * @description 定义后台向 car-monit-api 查询三张核心大表所需的统一请求与响应 DTO。
  * @author GPT-6
  * @date 2026-11-29 03:48:23

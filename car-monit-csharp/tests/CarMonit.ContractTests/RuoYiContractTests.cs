@@ -1,4 +1,4 @@
-/**
+/*
  * @description 验证 RuoYi 响应、分页和车辆 DTO 的基础 JSON 契约。
  * @author GPT-6
  * @date 2026-11-29 03:48:23

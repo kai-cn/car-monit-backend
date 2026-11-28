@@ -1,4 +1,4 @@
-/**
+/*
  * @description 在后台侧阻止无时间边界、超长时间窗和危险深分页请求进入数据层。
  * @author GPT-6
  * @date 2026-11-29 03:48:23
@@ -95,7 +95,7 @@ public static class TrafficQueryWindowValidator
         }
 
         if (text.EndsWith('Z') ||
-            Regex.IsMatch(text, @"[+-]\\d{2}:?\\d{2}$"))
+            Regex.IsMatch(text, @"[+-]\d{2}:?\d{2}$"))
         {
             if (DateTimeOffset.TryParse(
                 text, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out var offset))

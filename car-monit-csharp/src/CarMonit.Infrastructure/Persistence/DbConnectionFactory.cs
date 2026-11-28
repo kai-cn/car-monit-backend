@@ -1,4 +1,4 @@
-/**
+/*
  * @description 使用 ADO.NET Provider 工厂打开数据库连接，隔离 MySQL/openGauss 的待确认差异。
  * @author GPT-6
  * @date 2026-11-29 03:48:23

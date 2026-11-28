@@ -1,10 +1,11 @@
-/**
+/*
  * @description 按 Java backend 与 car-monit-api 的真实 HTTP 契约查询三张大表。
  * @author GPT-6
  * @date 2026-11-29 03:48:23
  * @dependencies ASP.NET Core HttpClientFactory、System.Text.Json
  */
 using System.Diagnostics;
+using System.Globalization;
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
@@ -201,13 +202,13 @@ public sealed class TrafficApiClient(
                         (int)response.StatusCode);
                 }
 
-                return ParsePage(document.RootElement, requestUri.AbsolutePath);
+                return ParsePage(document.RootElement);
             }
             catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
             {
                 throw;
             }
-            catch (OperationCanceledException exception) when (attempt < _options.RetryCount)
+            catch (OperationCanceledException) when (attempt < _options.RetryCount)
             {
                 logger.LogWarning(
                     "car-monit-api 查询超时，第 {Attempt} 次重试；超时 {TimeoutMs}ms",
@@ -238,7 +239,7 @@ public sealed class TrafficApiClient(
         }
     }
 
-    private static TrafficApiPage ParsePage(JsonElement root, string path)
+    private static TrafficApiPage ParsePage(JsonElement root)
     {
         var code = ReadInt(root, "code") ?? 200;
         var message = ReadString(root, "message") ?? ReadString(root, "msg");
