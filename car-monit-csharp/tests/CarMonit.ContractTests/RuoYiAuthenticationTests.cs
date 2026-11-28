@@ -1,0 +1,127 @@
+/*
+ * @description 验证 Java HS512 JWT、Fastjson LoginUser、Redis 会话过期与滑动续期语义。
+ * @author GPT-6
+ * @date 2026-11-29 03:48:23
+ */
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.Json;
+using CarMonit.Infrastructure.Security;
+using NUnit.Framework;
+
+namespace CarMonit.ContractTests;
+
+/// <summary>验证 Java TokenService/Redis LoginUser 的跨语言兼容规则。</summary>
+[TestFixture]
+public sealed class RuoYiAuthenticationTests
+{
+    private const string Secret = "0123456789abcdef0123456789abcdef";
+    private const string SessionUuid = "e4216a18-461a-46e0-8f2e-f7c86b13b8c2";
+
+    /// <summary>验证 Java HS512 token 的 login_user_key 能正确通过签名检查。</summary>
+    [Test]
+    public void JwtValidator_AcceptsValidJavaHs512Token()
+    {
+        var token = CreateToken(SessionUuid, Secret);
+
+        var accepted = RuoYiJwtTokenValidator.TryValidate(token, Secret, out var uuid);
+
+        Assert.That(accepted, Is.True);
+        Assert.That(uuid, Is.EqualTo(SessionUuid));
+    }
+
+    /// <summary>验证无效签名、非 HS512 算法和错误密钥全部被拒绝。</summary>
+    [Test]
+    public void JwtValidator_RejectsTamperedOrWrongAlgorithmToken()
+    {
+        var token = CreateToken(SessionUuid, Secret);
+        var parts = token.Split('.');
+        var tampered = parts[0] + "." + parts[1] + "." + Base64Url(Encoding.UTF8.GetBytes("invalid"));
+
+        Assert.That(RuoYiJwtTokenValidator.TryValidate(tampered, Secret, out _), Is.False);
+        Assert.That(RuoYiJwtTokenValidator.TryValidate(token, "another-0123456789abcdef0123456789abcdef", out _), Is.False);
+        Assert.That(RuoYiJwtTokenValidator.TryValidate(CreateToken(SessionUuid, Secret, "HS256"), Secret, out _), Is.False);
+    }
+
+    /// <summary>验证 Fastjson @type 元数据不会影响 LoginUser 与嵌套 SysUser 的读取。</summary>
+    [Test]
+    public void SessionReader_ParsesFastJsonTypeMetadataAndPermissions()
+    {
+        var json = CreateSessionJson(DateTimeOffset.UtcNow.AddMinutes(60).ToUnixTimeMilliseconds());
+
+        var valid = RuoYiLoginSessionReader.TryRead(json, SessionUuid, DateTimeOffset.UtcNow, out var session);
+
+        Assert.That(valid, Is.True);
+        Assert.That(session!.UserId, Is.EqualTo("100"));
+        Assert.That(session.UserName, Is.EqualTo("admin"));
+        Assert.That(session.Permissions, Does.Contain("manager:bigscreen:list"));
+        Assert.That(session.DepartmentId, Is.EqualTo("101"));
+        Assert.That(session.TenantId, Is.EqualTo("1"));
+    }
+
+    /// <summary>验证会话 UUID 不匹配、过期和禁用账户会被拒绝。</summary>
+    [Test]
+    public void SessionReader_RejectsExpiredWrongUuidAndDisabledUser()
+    {
+        var expired = CreateSessionJson(DateTimeOffset.UtcNow.AddMinutes(-1).ToUnixTimeMilliseconds());
+        var disabled = CreateSessionJson(DateTimeOffset.UtcNow.AddMinutes(60).ToUnixTimeMilliseconds())
+            .Replace("\"status\":\"0\"", "\"status\":\"1\"", StringComparison.Ordinal);
+
+        Assert.That(RuoYiLoginSessionReader.TryRead(expired, SessionUuid, DateTimeOffset.UtcNow, out _), Is.False);
+        Assert.That(RuoYiLoginSessionReader.TryRead(CreateSessionJson(DateTimeOffset.UtcNow.AddMinutes(60).ToUnixTimeMilliseconds()),
+            "d4216a18-461a-46e0-8f2e-f7c86b13b8c2", DateTimeOffset.UtcNow, out _), Is.False);
+        Assert.That(RuoYiLoginSessionReader.TryRead(disabled, SessionUuid, DateTimeOffset.UtcNow, out _), Is.False);
+    }
+
+    /// <summary>验证滑动续期只改时间字段并保留 Fastjson @type 和未知属性。</summary>
+    [Test]
+    public void SessionReader_RefreshPreservesFastJsonMetadataAndUnknownFields()
+    {
+        var json = CreateSessionJson(DateTimeOffset.UtcNow.AddMinutes(5).ToUnixTimeMilliseconds());
+        var now = DateTimeOffset.UtcNow;
+
+        var created = RuoYiLoginSessionReader.TryCreateRefreshedJson(
+            json, now, 120, out var updated, out var newExpire);
+
+        Assert.That(created, Is.True);
+        Assert.That(updated, Does.Contain("\"@type\":\"com.ruoyi.common.core.domain.model.LoginUser\""));
+        Assert.That(updated, Does.Contain("\"customExtension\":\"keep-me\""));
+        Assert.That(newExpire, Is.GreaterThan(now.AddMinutes(119).ToUnixTimeMilliseconds()));
+        Assert.That(RuoYiLoginSessionReader.TryRead(updated, SessionUuid, now, out var session), Is.True);
+        Assert.That(session!.ExpireTimeUnixMs, Is.EqualTo(newExpire));
+    }
+
+    private static string CreateSessionJson(long expireTime) =>
+        $$"""
+        {
+          "@type": "com.ruoyi.common.core.domain.model.LoginUser",
+          "token": "{{SessionUuid}}",
+          "loginTime": 1764000000000,
+          "expireTime": {{expireTime}},
+          "customExtension": "keep-me",
+          "permissions": ["manager:bigscreen:list", "manager:bigscreen:export"],
+          "user": {
+            "@type": "com.ruoyi.common.core.domain.entity.SysUser",
+            "userId": 100,
+            "userName": "admin",
+            "nickName": "系统管理员",
+            "deptId": 101,
+            "tenantId": 1,
+            "status": "0",
+            "delFlag": "0"
+          }
+        }
+        """;
+
+    private static string CreateToken(string uuid, string secret, string algorithm = "HS512")
+    {
+        var header = Base64Url(Encoding.UTF8.GetBytes(JsonSerializer.Serialize(new { alg = algorithm, typ = "JWT" })));
+        var payload = Base64Url(Encoding.UTF8.GetBytes(JsonSerializer.Serialize(new { login_user_key = uuid })));
+        var input = header + "." + payload;
+        var signature = HMACSHA512.HashData(Encoding.UTF8.GetBytes(secret), Encoding.ASCII.GetBytes(input));
+        return input + "." + Base64Url(signature);
+    }
+
+    private static string Base64Url(byte[] bytes) =>
+        Convert.ToBase64String(bytes).TrimEnd('=').Replace('+', '-').Replace('/', '_');
+}
