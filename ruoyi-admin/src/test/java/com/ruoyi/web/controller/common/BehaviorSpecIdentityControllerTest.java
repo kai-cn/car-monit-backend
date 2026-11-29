@@ -53,6 +53,14 @@ class BehaviorSpecIdentityControllerTest
     }
 
     @Test
+    void buildReferenceComesFromBuildGeneratedGitProperties()
+    {
+        assertEquals(
+                "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+                BehaviorSpecIdentityController.loadEmbeddedBuildRef());
+    }
+
+    @Test
     void rejectsMutableOrMissingBuildReferences()
     {
         assertThrows(IllegalStateException.class,
