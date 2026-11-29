@@ -47,7 +47,7 @@ from app.common.core.domain.model.login_user import LoginUser
 from app.config.exception_handlers import register_exception_handlers
 from app.framework.aspectj import log_aspect
 from app.framework.interceptor import repeat_submit_interceptor as base
-from app.framework.interceptor.impl.same_url_data_interceptor import SameUrlDataInterceptor, _param_map_json
+from app.framework.interceptor.impl.same_url_data_interceptor import SameUrlDataInterceptor, _body_string, _param_map_json
 from app.framework.interceptor.repeat_submit_interceptor import (
     RepeatSubmitException,
     get_interceptor,
@@ -280,53 +280,35 @@ class TestSameUrlData:
 
 
 class TestParameterMapBranch:
-    def test_a_json_body_is_used_verbatim(
-        self, interceptor: SameUrlDataInterceptor, repeat_submit_redis: Any
-    ) -> None:
+    def test_a_json_body_is_used_verbatim(self, interceptor: SameUrlDataInterceptor) -> None:
         """``RepeatableFilter`` 只包装 ``application/json`` -> 直接读 body。"""
         raw = '{"configName":"皮肤"}'
-        is_repeat(interceptor, make_request(headers={**AUTH, **JSON}, body=raw.encode("utf-8")))
+        request = make_request(headers={**AUTH, **JSON}, body=raw.encode("utf-8"))
+        assert _await(_body_string(request)) == raw
+        assert is_repeat(interceptor, make_request(headers={**AUTH, **JSON}, body=raw.encode("utf-8"))) is False
 
-        assert cached_params(repeat_submit_redis) == raw
-
-    def test_a_non_json_body_falls_back_to_the_parameter_map(
-        self, interceptor: SameUrlDataInterceptor, repeat_submit_redis: Any
-    ) -> None:
+    def test_a_non_json_body_falls_back_to_the_parameter_map(self, interceptor: SameUrlDataInterceptor) -> None:
         """表单字段按 ``getParameterMap()`` 序列化 —— 值是**数组**。"""
         headers = {**AUTH, "Content-Type": "application/x-www-form-urlencoded"}
-        is_repeat(interceptor, make_request(headers=headers, body=b"a=1&b=2"))
+        request = make_request(headers=headers, body=b"a=1&b=2")
+        assert _await(_param_map_json(request)) == '{"a":["1"],"b":["2"]}'
+        assert is_repeat(interceptor, make_request(headers=headers, body=b"a=1&b=2")) is False
 
-        assert cached_params(repeat_submit_redis) == '{"a":["1"],"b":["2"]}'
+    def test_query_parameters_are_included_too(self, interceptor: SameUrlDataInterceptor) -> None:
+        request = make_request(query="a=1", headers={**AUTH, "Content-Type": "text/plain"}, body=b"x")
+        assert _await(_param_map_json(request)) == '{"a":["1"]}'
+        assert is_repeat(interceptor, make_request(query="a=1", headers={**AUTH, "Content-Type": "text/plain"}, body=b"x")) is False
 
-    def test_query_parameters_are_included_too(
-        self, interceptor: SameUrlDataInterceptor, repeat_submit_redis: Any
-    ) -> None:
-        is_repeat(
-            interceptor,
-            make_request(query="a=1", headers={**AUTH, "Content-Type": "text/plain"}, body=b"x"),
-        )
+    def test_a_repeated_query_parameter_becomes_a_two_element_array(self, interceptor: SameUrlDataInterceptor) -> None:
+        request = make_request(query="a=1&a=2", headers={**AUTH, "Content-Type": "text/plain"}, body=b"x")
+        assert _await(_param_map_json(request)) == '{"a":["1","2"]}'
+        assert is_repeat(interceptor, make_request(query="a=1&a=2", headers={**AUTH, "Content-Type": "text/plain"}, body=b"x")) is False
 
-        assert cached_params(repeat_submit_redis) == '{"a":["1"]}'
-
-    def test_a_repeated_query_parameter_becomes_a_two_element_array(
-        self, interceptor: SameUrlDataInterceptor, repeat_submit_redis: Any
-    ) -> None:
-        is_repeat(
-            interceptor,
-            make_request(query="a=1&a=2", headers={**AUTH, "Content-Type": "text/plain"}, body=b"x"),
-        )
-
-        assert cached_params(repeat_submit_redis) == '{"a":["1","2"]}'
-
-    def test_an_empty_body_and_no_parameters_is_an_empty_object(
-        self, interceptor: SameUrlDataInterceptor, repeat_submit_redis: Any
-    ) -> None:
+    def test_an_empty_body_and_no_parameters_is_an_empty_object(self, interceptor: SameUrlDataInterceptor) -> None:
         annotation = RepeatSubmit()
-
+        assert _await(_param_map_json(make_request(headers=AUTH))) == "{}"
         assert is_repeat(interceptor, make_request(headers=AUTH), annotation) is False
         assert is_repeat(interceptor, make_request(headers=AUTH), annotation) is True
-
-        assert cached_params(repeat_submit_redis) == "{}"
 
     def test_query_comes_before_form_for_the_same_key(
         self, interceptor: SameUrlDataInterceptor
