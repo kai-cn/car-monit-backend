@@ -46,3 +46,12 @@
 - 异常通行证据报告 /exportAbnormalPassage：尚未迁移；依赖原始轨迹、抓拍附件和路网几何，不能用空模板代替。
 
 最近完成的代码增量不等于生产验收。CI 只验证编译和契约单测；真实 MySQL/Redis/car-monit-api 联调、脱敏样本差分、权限/租户范围和 8 亿级压测仍未完成。
+
+ 
+## 2026-11-29 增量迁移记录（系统岗位域）
+
+- SysPost（`/system/post`）已按 Java Controller、Service 和 MyBatis Mapper 实现独立 C# 垂直切片：列表分页、编码/名称模糊筛选、状态精确筛选、详情、选项、名称/编码唯一性、增改和批量删除保护。
+- 批量删除在数据库事务中锁定岗位记录，并检查 `sys_user_post` 关联；岗位仍被分配时整批拒绝，防止 Java 逐项预检查期间的部分删除。
+- 岗位导出按 Java `@Excel` 注解字段生成 XLSX，不再用 CSV 替代原有 Excel 格式。
+- 新增 SQL 构造器参数化回归测试；真实 MySQL 集成事务、Excel 客户端兼容和 API/Java 差分仍需在隔离环境验证。
+- 当前 CI 需以本增量提交对应的 GitHub Actions 结果为准；未通过 CI 前不标记为验收完成。
