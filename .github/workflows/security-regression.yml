@@ -1,0 +1,32 @@
+name: security-regression
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: security-regression-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  datascope-regression:
+    name: DataScope SQL trust-boundary tests (JDK 8)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 8
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '8'
+          cache: maven
+
+      - name: Verify DataScope security regression suite
+        run: mvn -B -pl ruoyi-framework -am -Dtest=DataScopeAspectSecurityTest -Dsurefire.failIfNoSpecifiedTests=false test
+
+      - name: Run all tests in affected modules
+        run: mvn -B -pl ruoyi-framework -am test
