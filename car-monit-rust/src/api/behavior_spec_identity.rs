@@ -46,6 +46,15 @@ fn build_identity(environment_id: &str, build_ref: &str) -> Result<DeploymentIde
     })
 }
 
+fn identity_response(identity: DeploymentIdentity) -> Response {
+    let mut response: Response = Json(identity).into_response();
+    response.headers_mut().insert(
+        header::CACHE_CONTROL,
+        axum::http::HeaderValue::from_static("no-store"),
+    );
+    response
+}
+
 fn identity_enabled(value: Option<&str>) -> bool {
     value
         .map(|value| value.trim().eq_ignore_ascii_case("true"))
@@ -66,14 +75,7 @@ pub fn routes() -> Result<Router<AppState>, String> {
         IDENTITY_PATH,
         get(move || {
             let identity = identity.clone();
-            async move {
-                let mut response: Response = Json(identity).into_response();
-                response.headers_mut().insert(
-                    header::CACHE_CONTROL,
-                    axum::http::HeaderValue::from_static("no-store"),
-                );
-                response
-            }
+            async move { identity_response(identity) }
         }),
     ))
 }
@@ -101,6 +103,20 @@ mod tests {
         assert_eq!(
             identity.build_ref,
             "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        );
+    }
+
+    #[test]
+    fn identity_response_disables_caching() {
+        let identity = build_identity(
+            "behavior-spec-isolated",
+            "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        )
+        .expect("valid deployment identity");
+        let response = identity_response(identity);
+        assert_eq!(
+            response.headers().get(header::CACHE_CONTROL).unwrap().to_str().unwrap(),
+            "no-store"
         );
     }
 
