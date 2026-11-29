@@ -14,16 +14,19 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 
 /**
- * Verifies read/export endpoints use existing message permissions.
+ * Verifies message read/export and destructive routes have explicit existing permission checks.
  */
 class FlowMessageInfoControllerPermissionTest
 {
+    private static final String READ_PERMISSION =
+            "@ss.hasPermi('flow:messageinfo:query') or @ss.hasPermi('flow:messageinfo:list')";
+
     @Test
     void detailAndExportRequireExistingReadPermissions() throws Exception
     {
-        assertPermission("getInfo", new Class<?>[] { String.class });
-        assertPermission("export", new Class<?>[] { FlowMessageInfo.class });
-        assertPermission("exportShrz", new Class<?>[] { FlowMessageInfo.class, HttpServletResponse.class });
+        assertReadPermission("getInfo", new Class<?>[] { String.class });
+        assertReadPermission("export", new Class<?>[] { FlowMessageInfo.class });
+        assertReadPermission("exportShrz", new Class<?>[] { FlowMessageInfo.class, HttpServletResponse.class });
     }
 
     @Test
@@ -39,14 +42,12 @@ class FlowMessageInfoControllerPermissionTest
         assertArrayEquals(new String[] { "/{ids}" }, mapping.value());
     }
 
-    private static void assertPermission(String methodName, Class<?>[] parameters) throws Exception
+    private static void assertReadPermission(String methodName, Class<?>[] parameters) throws Exception
     {
         Method method = FlowMessageInfoController.class.getMethod(methodName, parameters);
         PreAuthorize authorization = method.getAnnotation(PreAuthorize.class);
         assertNotNull(authorization, methodName + " must require a read permission");
-        assertEquals(
-                "@ss.hasPermi('flow:messageinfo:query') or @ss.hasPermi('flow:messageinfo:list')",
-                authorization.value());
+        assertEquals(READ_PERMISSION, authorization.value());
         assertNotNull(method.getAnnotation(GetMapping.class));
     }
 }
