@@ -128,7 +128,7 @@ jobs:
       - name: Verify role-list, user-list, and certificate-binding authorization
         run: >-
           mvn -B -pl ruoyi-admin -am
-          -Dtest=SysRoleControllerPermissionTest,SysUserControllerPermissionTest
+          -Dtest=SysRoleControllerPermissionTest,SysUserControllerPermissionTest,CarExceptRecordControllerPermissionTest,CarInfoControllerPermissionTest,CarSuspiciousControllerPermissionTest
           -Dsurefire.failIfNoSpecifiedTests=false test
 
       - name: Run all tests in admin dependency modules
