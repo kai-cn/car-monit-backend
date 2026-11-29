@@ -26,9 +26,8 @@ import java.lang.reflect.Method;
  * Mapper XML 必须显式使用 ${params.dataScope} 才会将该片段拼接到 SQL。
  * 如果 XML 中只有注释形式的占位文本，MyBatis 不会执行该过滤。</p>
  *
- * <p>超级管理员跳过过滤；角色包含全部数据范围或最终 SQL 片段为空时不写入过滤条件。
- * 因此该切面并不保证覆盖 params.dataScope 中已有的值；实体参数中的 params 可能来自请求绑定，
- * 不能把未被切面覆盖的值直接交给 Mapper 的原样 SQL 插值。</p>
+ * <p>执行权限计算前会先移除调用参数中预置的 params.dataScope，防止不可信 SQL 片段进入 Mapper。
+ * 超级管理员、全部数据权限或空规则不生成限制片段；其他角色仅由本切面写入计算后的 SQL 条件。</p>
  *
  * <p>实际数据范围仍取决于角色数据范围配置、注解别名及 Mapper SQL 的配合。</p>
  *
@@ -106,13 +105,6 @@ public class DataScopeAspect
         }
     }
 
-    /**
-     * 数据范围过滤
-     *
-     * @param joinPoint 切点
-     * @param user 用户
-     * @param userAlias 别名
-     */
     /**
      * 汇总用户角色的数据范围规则，并将生成的 SQL 条件写入目标方法第一个 BaseEntity 参数。
      *
