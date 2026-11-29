@@ -161,7 +161,7 @@ public class SysUserController extends BaseController {
      * 导入 Excel 用户数据，并将当前登录用户作为导入操作人传递给业务层。
      *
      * <p>逐行导入规则、重复账号处理和失败汇总由 {@link ISysUserService#importUser}
-     * 实现；本入口不建立批次级事务。文件读取或业务层异常交由全局异常处理机制处理。</p>
+     * 实现；本入口不建立批次级事务。文件读取或业务层异常不会在此处转换为成功响应，而是向上抛出。</p>
      *
      * @param file 待导入的 Excel 文件
      * @param updateSupport 账号已存在时是否允许更新
