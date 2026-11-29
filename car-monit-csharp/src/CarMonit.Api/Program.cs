@@ -218,6 +218,8 @@ builder.Services.AddHttpContextAccessor();
 builder.Services.AddScoped<ISysPostRepository, SysPostRepository>();
 builder.Services.AddScoped<ISysUserRepository, SysUserRepository>();
 builder.Services.AddScoped<ISysUserService, SysUserService>();
+builder.Services.AddScoped<ISysUserProfileRepository, SysUserProfileRepository>();
+builder.Services.AddScoped<ISysUserProfileService, SysUserProfileService>();
 builder.Services.AddScoped<ISysPostService, SysPostService>();
 builder.Services.AddScoped<ISysDeptRepository, SysDeptRepository>();
 builder.Services.AddScoped<ISysDeptService, SysDeptService>();

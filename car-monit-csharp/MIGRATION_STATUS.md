@@ -39,3 +39,14 @@
 - 查询条件逐项映射 Java SysNoticeMapper，包括 title/bussName 包含匹配、noticeType/status/createBy/bussId 精确匹配、content 精确匹配，以及 tenantId 同时匹配租户自身和公共租户 100。
 - 保留内部业务通知去重用例 `AddDeliveryTimeAbnormalAsync`，未虚构对外 HTTP 路由。
 - 真实 MySQL 富文本字段、匿名查看代理缓存、tenant 100 共享公告和与 Java 的接口差分仍需隔离环境验收。
+
+
+## 用户个人资料迁移增量（2026-11-29）
+
+- 新增 `GET/PUT /system/user/profile` 与 `PUT /system/user/profile/updatePwd`。
+- 资料目标用户 ID/登录名/会话 UUID 均由当前认证主体确定，不接受请求体指定其他用户；个人资料查询移除 password 散列。
+- 资料更新使用独立 SQL，只改昵称、手机号、邮箱、性别，不调用用户管理完整更新方法，避免替换用户角色/岗位关联。
+- 手机号/邮箱唯一性校验、Java 8–20 位复杂度规则、旧密码 BCrypt 比对和新旧密码不能相同均已实现。
+- DB 写入后调用现有 Redis Fastjson LoginUser compare-and-set 刷新器，刷新当前会话的用户字段、角色、权限，同时保留原始 JSON 类型和扩展字段。
+- 头像上传未迁移：依赖 Java FileUploadUtils/RuoYiConfig 和文件服务，待文件存储适配完成后实施。
+- 真实 MySQL/Redis/Java Fastjson 会话互通和前端差分仍未执行。
