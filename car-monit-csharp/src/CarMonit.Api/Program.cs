@@ -261,6 +261,8 @@ builder.Services.AddScoped<ICarAduitFreeRepository, CarAduitFreeRepository>();
 builder.Services.AddScoped<ICarConfimFreeRepository, CarConfimFreeRepository>();
 builder.Services.AddScoped<ICarAduitFreeService, CarAduitFreeService>();
 builder.Services.AddScoped<ICarConfimFreeService, CarConfimFreeService>();
+builder.Services.AddScoped<IReplenishmentStatisticsRepository, ReplenishmentStatisticsRepository>();
+builder.Services.AddScoped<IReplenishmentStatisticsService, ReplenishmentStatisticsService>();
 builder.Services.AddScoped<IOdsSzdnTollLookup, OdsSzdnTollLookup>();
 builder.Services.AddScoped<ICarWhiteInfoRepository, CarWhiteInfoRepository>();
 builder.Services.AddScoped<ICarWhiteInfoService, CarWhiteInfoService>();
