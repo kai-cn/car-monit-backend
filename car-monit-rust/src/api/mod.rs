@@ -1,3 +1,4 @@
+pub mod build_identity;
 pub mod auth;
 pub mod captcha;
 pub mod captcha_image;
