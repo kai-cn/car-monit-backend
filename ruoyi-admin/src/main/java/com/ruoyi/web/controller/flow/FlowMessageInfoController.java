@@ -112,12 +112,7 @@ public class FlowMessageInfoController extends BaseController
     @GetMapping("/export")
     public AjaxResult export(FlowMessageInfo flowMessageInfo)
     {
-        // Only the four server-defined recipient views are exportable; arbitrary flags would omit the recipient EXISTS filter.
-        if (!Arrays.asList("mydb", "myyb", "myyj", "myxx").contains(flowMessageInfo.getFlag()))
-        {
-            flowMessageInfo.setFlag("myxx");
-        }
-        flowMessageInfo.setUserId(SecurityUtils.getUserId());
+        enforceExportScope(flowMessageInfo, SecurityUtils.getUserId());
         List<FlowMessageInfo> list = flowMessageInfoService.selectFlowMessageInfoList(flowMessageInfo);
         ExcelUtil<FlowMessageInfo> util = new ExcelUtil<FlowMessageInfo>(FlowMessageInfo.class);
         return util.exportExcel(list, "系统内部消息数据");
@@ -207,6 +202,18 @@ public class FlowMessageInfoController extends BaseController
             e.printStackTrace();
         }
         return null;
+    }
+
+    /**
+     * Restrict exports to server-supported recipient views and always use the authenticated user ID.
+     */
+    static void enforceExportScope(FlowMessageInfo query, Long currentUserId)
+    {
+        if (!Arrays.asList("mydb", "myyb", "myyj", "myxx").contains(query.getFlag()))
+        {
+            query.setFlag("myxx");
+        }
+        query.setUserId(currentUserId);
     }
 
     /**
