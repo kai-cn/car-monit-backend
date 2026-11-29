@@ -109,7 +109,7 @@ public sealed class TrafficApiClientTests
 
     /// <summary>验证按车牌查历史轨迹时使用 API 专用优化路由。</summary>
     [Test]
-    public async Task TrailQueryByPlate_UsesLargeScaleCarTrackEndpoint()
+    public async Task TrailQueryByPlate_UsesJavaBackendSysUtilEndpoint()
     {
         HttpRequestMessage? captured = null;
         var handler = new FakeMessageHandler((request, _) =>
@@ -130,9 +130,12 @@ public sealed class TrafficApiClientTests
 
         await client.QueryAsync(TrafficDataTable.Trail, query);
 
-        Assert.That(captured!.RequestUri!.AbsolutePath, Is.EqualTo("/api/v1/large/carTrackQueryByCarNo"));
+        Assert.That(captured!.RequestUri!.AbsolutePath, Is.EqualTo("/base/sysutil/carTrackQueryByCarNo"));
         var values = ParseQuery(captured.RequestUri.Query);
         Assert.That(values["carNo"], Is.EqualTo("赣A12345"));
+        Assert.That(values["applyTime1"], Is.EqualTo(query.StartTime));
+        Assert.That(values["applyTime2"], Is.EqualTo(query.EndTime));
+        Assert.That(values.ContainsKey("startTime"), Is.False);
     }
 
     /// <summary>验证 V3 深分页使用 POST JSON、PIT 和 search_after，而不是增加 OFFSET。</summary>

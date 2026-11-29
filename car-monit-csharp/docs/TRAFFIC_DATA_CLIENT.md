@@ -12,7 +12,7 @@ C# backend 是管理后台和大屏聚合层，不直接访问 GaussDB 或 Elast
 |---|---|---|---|---|
 | Snapshot | GET /base/snapshotflow/list | applyTime1 / applyTime2 | platenumber | ods_rt_szdn_snapshot_flow_addcode |
 | Fee | GET /base/feerecords/list | inApplyTime1 / inApplyTime2 | vehicleplate | ods_lwzxsfsj_fee_records_01 |
-| Trail（按车牌） | GET /api/v1/large/carTrackQueryByCarNo | startTime / endTime | carNo | jl_data01.zdata_trail_fitting.envehicleid |
+| Trail（Java backend 兼容路由） | GET /base/sysutil/carTrackQueryByCarNo | applyTime1 / applyTime2 | carNo | jl_data01.zdata_trail_fitting.envehicleid |
 | Trail（通用维度） | GET /api/v1/unified/trail/list | startTime / endTime | fuzzyFields.platenumber | jl_data01.zdata_trail_fitting |
 
 通用名称参数为 orgname、sectionname、roadname、gantryname、tollname。API 的旧列表适配器将名称通过共享小码表解析成 orgcode、sectioncode、roadcode、gantrycode、tollcode，再下推到 ES/GaussDB；不为这五个名称字段做事实表 ngram 索引。
@@ -71,3 +71,12 @@ C# 的 BigScreenV3ApiClient 覆盖现有 Java BigScreenStatsService 使用的端
 API V3 的 audit 和 income 当前不接受 orgId/orgCode（income 也不接受 escapedType）。C# 不会忽略这些字段而返回全域统计；有机构范围的场景必须等待 API 提供 scoped endpoint，或在经过验证的 legacy 实现中执行。
 
 预警列表 API 200 空数组代表无数据；503 表示 ES 不可用。Java backend 原逻辑在该特定故障下可读取 Redis 实时快照；C# 客户端目前只保留 503 错误语义，Redis 快照回退服务尚未迁移，不能静默回空数组。
+
+
+## 车辆行驶轨迹管理接口
+
+Java backend 的车辆历史轨迹列表由 TrafficApiClient 实际调用 `/base/sysutil/carTrackQueryByCarNo`，该端点支持 queryEngine feature switch，并返回 TableDataInfo.total。C# 按该线上 Java 路由与 applyTime1/applyTime2 参数名兼容，不选择缺少总数契约的旧版 LargeScale 便捷接口。
+
+C# 的 `/manager/cartrackinfo/listByCarId` 和 `/listByCarByTime` 都经 `ITrafficDataApiClient` 调用 car-monit-api，不再将 zdata_trail_tracks 复制/回写到管理 MySQL。当前查询索引需要车牌；time-only 请求会明确返回参数错误，而不是读取已弃用的本地物化表。
+
+`car_track_info` 是单独的管理记录表，保留 CRUD、抓拍元数据、Excel 列表及 track_josn 详情字段。自动轨迹同步、路线几何规划、抓拍点回源和当前/历史轨迹 Redis worker 属于独立运行期作业，尚未由此 CRUD 切片覆盖。

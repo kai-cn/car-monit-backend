@@ -59,9 +59,9 @@ public sealed class TrafficApiOptions
     /// <value>默认 /base/feerecords/list。</value>
     public string FeeListPath { get; set; } = "/base/feerecords/list";
 
-    /// <summary>按车牌查询历史轨迹的优化接口路径。</summary>
-    /// <value>默认 /api/v1/large/carTrackQueryByCarNo。</value>
-    public string TrailByCarNoPath { get; set; } = "/api/v1/large/carTrackQueryByCarNo";
+    /// <summary>按车牌查询历史轨迹的 Java backend 兼容接口路径。</summary>
+    /// <value>默认 /base/sysutil/carTrackQueryByCarNo，响应包含 TableDataInfo.total。</value>
+    public string TrailByCarNoPath { get; set; } = "/base/sysutil/carTrackQueryByCarNo";
 
     /// <summary>支持轨迹维度筛选的统一列表接口路径。</summary>
     /// <value>默认 /api/v1/unified/trail/list。</value>

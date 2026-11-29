@@ -86,8 +86,8 @@ public sealed class TrafficApiClient(
 
                     path = _options.TrailByCarNoPath;
                     Add(parameters, "carNo", query.PlateNumber);
-                    Add(parameters, "startTime", query.StartTime);
-                    Add(parameters, "endTime", query.EndTime);
+                    Add(parameters, "applyTime1", query.StartTime);
+                    Add(parameters, "applyTime2", query.EndTime);
                 }
                 break;
 
