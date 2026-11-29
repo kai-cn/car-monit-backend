@@ -52,10 +52,11 @@ public class LogAspect
      */
     public static final String[] EXCLUDE_PROPERTIES = {
             "password", "oldPassword", "newPassword", "confirmPassword",
-            "token", "Token", "accessToken", "refreshToken", "authorization", "Authorization",
-            "secret", "clientSecret", "apiKey", "api_key", "privateKey",
-            "cookie", "setCookie", "phone", "mobile", "email", "idCard", "id_card",
-            "idNumber", "bankCard", "cardNo"
+            "token", "Token", "accessToken", "access_token", "refreshToken", "refresh_token",
+            "authorization", "Authorization", "secret", "clientSecret", "client_secret",
+            "apiKey", "api_key", "apiSecret", "api_secret", "privateKey", "private_key",
+            "cookie", "setCookie", "phone", "phoneNumber", "phone_number", "mobile", "mobilePhone",
+            "email", "idCard", "id_card", "idNumber", "id_number", "bankCard", "bank_card", "cardNo", "card_no"
     };
 
     /** 计算操作消耗时间 */
