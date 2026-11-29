@@ -71,6 +71,7 @@ RuoYi behaviour:
 from __future__ import annotations
 
 from dataclasses import dataclass
+import os
 from enum import Enum
 from typing import Optional, Tuple
 
@@ -174,6 +175,13 @@ def resolve_access(method: str, path: str) -> AccessMode:
     is); ``path`` is the context-relative request path without the query string, i.e.
     ``HttpServletRequest#getServletPath() + getPathInfo()``.
     """
+    if (
+        method == "GET"
+        and path == "/.well-known/behavior-spec/identity"
+        and os.getenv("BEHAVIOR_SPEC_IDENTITY_ENABLED", "").strip().lower() == "true"
+    ):
+        return AccessMode.PERMIT_ALL
+
     for rule in AUTHORIZATION_RULES:
         if rule.http_method is not None and rule.http_method != method:
             continue

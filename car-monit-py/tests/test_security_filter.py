@@ -250,6 +250,13 @@ class TestAuthorizationRuleTable:
         assert resolve_access("GET", "/system/user/list") is AccessMode.AUTHENTICATED
         assert resolve_access("GET", "/definitely-not-a-route") is AccessMode.AUTHENTICATED
 
+    def test_behavior_spec_identity_is_anonymous_only_when_enabled(self, monkeypatch) -> None:
+        monkeypatch.setenv("BEHAVIOR_SPEC_IDENTITY_ENABLED", "true")
+        assert resolve_access("GET", "/.well-known/behavior-spec/identity") is AccessMode.PERMIT_ALL
+        assert resolve_access("POST", "/.well-known/behavior-spec/identity") is AccessMode.AUTHENTICATED
+        monkeypatch.setenv("BEHAVIOR_SPEC_IDENTITY_ENABLED", "false")
+        assert resolve_access("GET", "/.well-known/behavior-spec/identity") is AccessMode.AUTHENTICATED
+
     def test_health_is_open(self) -> None:
         """ADDED rule -- ``/health`` has no Java counterpart. See ``COMPATIBILITY.md``."""
         assert resolve_access("GET", "/health") is AccessMode.PERMIT_ALL
