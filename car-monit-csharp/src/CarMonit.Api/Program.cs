@@ -83,6 +83,12 @@ else
     builder.Logging.AddConsole();
 }
 
+builder.Services.AddOptions<RuoYiCaptchaOptions>()
+    .Bind(builder.Configuration.GetSection(RuoYiCaptchaOptions.SectionName))
+    .Validate(options => options.CaptchaType is "math" or "char",
+        "RuoYi:CaptchaType 仅支持 math 或 char。")
+    .ValidateOnStart();
+
 builder.Services.AddOptions<RuoYiLoginOptions>()
     .Bind(builder.Configuration.GetSection(RuoYiLoginOptions.SectionName))
     .Validate(options => options.MaxRetryCount is > 0 and <= 20 && options.LockTimeMinutes is > 0 and <= 1440,
@@ -196,6 +202,7 @@ builder.Services.AddHttpClient<ITrafficDataApiClient, TrafficApiClient>((service
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddScoped<IRuoYiLoginUserRepository, RuoYiLoginUserRepository>();
 builder.Services.AddScoped<IRuoYiLoginService, RuoYiLoginService>();
+builder.Services.AddScoped<RuoYiCaptchaService>();
 
 builder.Services.AddScoped<IFullExportApprovalPolicy, DenyUnapprovedFullExportPolicy>();
 builder.Services.AddMemoryCache();
