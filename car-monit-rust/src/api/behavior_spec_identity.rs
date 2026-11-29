@@ -83,6 +83,12 @@ mod tests {
     use super::*;
 
     #[test]
+    fn build_revision_is_embedded_from_clean_git_worktree() {
+        let build_ref = env!("BEHAVIOR_SPEC_RUST_BUILD_REF");
+        assert!(build_identity("behavior-spec-isolated", build_ref).is_ok());
+    }
+
+    #[test]
     fn identity_contains_exact_contract_fields() {
         let identity = build_identity(
             "behavior-spec-isolated",
