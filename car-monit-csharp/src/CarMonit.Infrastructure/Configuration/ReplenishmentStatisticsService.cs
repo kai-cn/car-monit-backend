@@ -66,7 +66,7 @@ public sealed class ReplenishmentStatisticsService(
         repository.GetPcIncomeStatisticsAsync(query,cancellationToken);
 
     /// <inheritdoc/>
-    public Task<IReadOnlyList<ReplenishmentIncomeDetail>> GetIncomeDetailsAsync(
-        ReplenishmentStatisticsQuery query,CancellationToken cancellationToken=default) =>
-        repository.GetIncomeDetailsAsync(query,cancellationToken);
+    public Task<(IReadOnlyList<ReplenishmentIncomeDetail> Rows,long Total)> GetIncomeDetailsAsync(
+        ReplenishmentStatisticsQuery query,int pageNum,int pageSize,CancellationToken cancellationToken=default) =>
+        repository.GetIncomeDetailsAsync(query,Math.Max(1,pageNum),Math.Clamp(pageSize,1,200),cancellationToken);
 }

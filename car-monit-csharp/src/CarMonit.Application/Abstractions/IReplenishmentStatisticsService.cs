@@ -23,5 +23,5 @@ public interface IReplenishmentStatisticsService
     /// <summary>PC 堵漏增收统计。</summary>
     Task<IReadOnlyList<PcIncomeStatistics>> GetPcIncomeStatisticsAsync(ReplenishmentStatisticsQuery query,CancellationToken cancellationToken=default);
     /// <summary>堵漏增收明细。</summary>
-    Task<IReadOnlyList<ReplenishmentIncomeDetail>> GetIncomeDetailsAsync(ReplenishmentStatisticsQuery query,CancellationToken cancellationToken=default);
+    Task<(IReadOnlyList<ReplenishmentIncomeDetail> Rows,long Total)> GetIncomeDetailsAsync(ReplenishmentStatisticsQuery query,int pageNum,int pageSize,CancellationToken cancellationToken=default);
 }

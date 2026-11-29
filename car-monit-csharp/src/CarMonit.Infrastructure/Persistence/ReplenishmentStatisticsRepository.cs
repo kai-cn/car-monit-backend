@@ -210,25 +210,36 @@ public sealed class ReplenishmentStatisticsRepository(IDbConnectionFactory conne
     }
 
     /// <inheritdoc/>
-    public async Task<IReadOnlyList<ReplenishmentIncomeDetail>> GetIncomeDetailsAsync(
-        ReplenishmentStatisticsQuery query,CancellationToken cancellationToken=default)
+    /// <inheritdoc/>
+    public async Task<(IReadOnlyList<ReplenishmentIncomeDetail> Rows,long Total)> GetIncomeDetailsAsync(
+        ReplenishmentStatisticsQuery query,int pageNum,int pageSize,CancellationToken cancellationToken=default)
     {
         ArgumentNullException.ThrowIfNull(query);
         await using var db=await connectionFactory.OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
-        await using var command=db.CreateCommand();
         var where=new List<string>{"x.del_flag='0'"};
         var parameters=new Dictionary<string,object?>(StringComparer.Ordinal);
         AddExact(where,parameters,"x.org_id","orgId",query.OrgId);
         AddLike(where,parameters,"x.car_no","carNo",query.CarNo);
         AddDateRange(where,parameters,"x.create_time",query.ApplyTime1,query.ApplyTime2);
-        command.CommandText="SELECT x.car_no,x.org_id,x.org_name,x.amount,x.create_time FROM (" +
+        var fromSql="FROM (" +
             "SELECT a.org_id,d.dept_name AS org_name,a.car_no,a.amount,a.create_time,a.del_flag " +
             "FROM car_aduit_free a LEFT JOIN sys_dept d ON d.dept_id=a.org_id WHERE a.del_flag='0' " +
             "UNION ALL " +
             "SELECT a.org_id,d.dept_name AS org_name,a.car_no,a.amount,a.create_time,a.del_flag " +
-            "FROM car_confim_free a LEFT JOIN sys_dept d ON d.dept_id=a.org_id WHERE a.del_flag='0') x " +
-            "WHERE "+string.Join(" AND ",where)+" ORDER BY x.create_time DESC";
+            "FROM car_confim_free a LEFT JOIN sys_dept d ON d.dept_id=a.org_id WHERE a.del_flag='0') x";
+        var whereSql=" WHERE "+string.Join(" AND ",where);
+        await using var count=db.CreateCommand();
+        count.CommandText="SELECT COUNT(1) "+fromSql+whereSql;
+        AddParameters(count,parameters);
+        var total=Convert.ToInt64(await count.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false)??0L,CultureInfo.InvariantCulture);
+        var size=Math.Clamp(pageSize,1,200);
+        var page=Math.Max(1,pageNum);
+        await using var command=db.CreateCommand();
+        command.CommandText="SELECT x.car_no,x.org_id,x.org_name,x.amount,x.create_time "+fromSql+whereSql+
+            " ORDER BY x.create_time DESC LIMIT @pageSize OFFSET @offset";
         AddParameters(command,parameters);
+        AddParameter(command,"@pageSize",size);
+        AddParameter(command,"@offset",checked((long)(page-1)*size));
         var rows=new List<ReplenishmentIncomeDetail>();
         await using var reader=await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
         while(await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
@@ -242,7 +253,7 @@ public sealed class ReplenishmentStatisticsRepository(IDbConnectionFactory conne
                 CreateTime=ReadDate(reader,"create_time")
             });
         }
-        return rows;
+        return (rows,total);
     }
 
     private static void AddDateRange(ICollection<string> where,IDictionary<string,object?> parameters,string column,string? start,string? end)

@@ -23,5 +23,5 @@ public interface IReplenishmentStatisticsRepository
     /// <summary>按机构统计收费处理明细与确认单金额。</summary>
     Task<IReadOnlyList<PcIncomeStatistics>> GetPcIncomeStatisticsAsync(ReplenishmentStatisticsQuery query,CancellationToken cancellationToken=default);
     /// <summary>查询补缴处理/确认单合并明细。</summary>
-    Task<IReadOnlyList<ReplenishmentIncomeDetail>> GetIncomeDetailsAsync(ReplenishmentStatisticsQuery query,CancellationToken cancellationToken=default);
+    Task<(IReadOnlyList<ReplenishmentIncomeDetail> Rows,long Total)> GetIncomeDetailsAsync(ReplenishmentStatisticsQuery query,int pageNum,int pageSize,CancellationToken cancellationToken=default);
 }
