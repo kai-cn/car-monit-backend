@@ -77,7 +77,7 @@ Java 的判据是 ``ServletUtils.getParamMap(request)`` —— 也就是
 照 Java 走"序列化入参"分支 —— 此时入参已经是 pydantic 实体，``model_dump(by_alias=True)``
 出来的正是 Java 实体字段名。
 
-踩坑记录（全部来自 Java 原逻辑或实测，不要"修好"）
+安全约束与兼容记录
 -------------------------------------------------
 1. **``return AjaxResult.error(...)`` 记的是 SUCCESS**。``@AfterReturning`` 拿到了返回值，
    方法没有抛异常，所以 ``status = 0``、``error_msg = null``，错误信息只出现在
