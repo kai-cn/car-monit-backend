@@ -11,7 +11,9 @@
 #include <chrono>
 #include <csignal>
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
+#include <regex>
 #include <string>
 #include <thread>
 
@@ -47,6 +49,47 @@ int envInt(const char* name, int def) {
     } catch (...) {
         return def;
     }
+}
+
+/** 仅在隔离测试部署显式启用时注册只读部署身份端点。 */
+bool registerBehaviorSpecIdentity() {
+    const char* enabled = std::getenv("BEHAVIOR_SPEC_IDENTITY_ENABLED");
+    if (!enabled || (std::string(enabled) != "true" && std::string(enabled) != "TRUE")) {
+        return true;
+    }
+
+    const char* environmentIdValue = std::getenv("BEHAVIOR_SPEC_ENVIRONMENT_ID");
+    const char* buildRefValue = std::getenv("BEHAVIOR_SPEC_CPP_BUILD_REF");
+    const std::string environmentId = environmentIdValue ? environmentIdValue : "";
+    const std::string buildRef = buildRefValue ? buildRefValue : "";
+    static const std::regex environmentPattern(R"(^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$)");
+    static const std::regex buildPattern(
+        R"(^(?:[0-9a-fA-F]{40}|[0-9a-fA-F]{64}|sha256:[0-9a-fA-F]{64}|[A-Za-z0-9._/-]+@sha256:[0-9a-fA-F]{64})$)");
+
+    if (!std::regex_match(environmentId, environmentPattern)) {
+        LOG_ERROR("main", "BEHAVIOR_SPEC_ENVIRONMENT_ID 缺失或格式无效");
+        return false;
+    }
+    if (!std::regex_match(buildRef, buildPattern)) {
+        LOG_ERROR("main", "BEHAVIOR_SPEC_CPP_BUILD_REF 必须是不可变 Git SHA 或 SHA-256 摘要");
+        return false;
+    }
+
+    cm::Json identity = cm::Json::object();
+    identity["schema_version"] = "1.0.0";
+    identity["environment_id"] = environmentId;
+    identity["variant"] = "cpp";
+    identity["build_ref"] = buildRef;
+
+    cm::web::router()
+        .get("/.well-known/behavior-spec/identity",
+             [identity](cm::web::RequestContext&) -> cm::http::ApiResponse {
+                 auto response = cm::http::ApiResponse::json(identity);
+                 response.headers["Cache-Control"] = "no-store";
+                 return response;
+             })
+        .permitAll();
+    return true;
 }
 
 } // namespace
@@ -159,6 +202,11 @@ int main(int argc, char** argv) {
                  return cm::http::ApiResponse::json(j);
              })
         .permitAll();
+
+    if (!registerBehaviorSpecIdentity()) {
+        LOG_ERROR("main", "行为测试部署身份配置无效，拒绝启动");
+        return 1;
+    }
 
     // ---- HTTP ----
     const int port = envInt("CM_SERVER_PORT", cfg.port);
