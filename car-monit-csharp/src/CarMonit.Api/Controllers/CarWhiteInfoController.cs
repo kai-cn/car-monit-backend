@@ -11,6 +11,7 @@ namespace CarMonit.Api.Controllers;
 
 /// <summary>车辆白名单管理接口，对应 Java /manager/whiteinfo 路由。</summary>
 /// <param name="service">白名单查询、保存及 Redis 快照应用服务。</param>
+/// <param name="excelService">原 Java carWhiteInfo.xlsx 模板导出服务。</param>
 [ApiController]
 [Route("/manager/whiteinfo")]
 public sealed class CarWhiteInfoController(ICarWhiteInfoService service, ICarWhiteInfoExcelService excelService) : ControllerBase
