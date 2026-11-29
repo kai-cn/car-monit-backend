@@ -17,6 +17,7 @@ from __future__ import annotations
 import json
 import os
 from pathlib import Path
+from threading import Lock
 from typing import Any, Dict, Iterator
 
 import pytest
@@ -77,6 +78,7 @@ class FakeRedisCache:
         #: ``key -> (value, ttl_millis)``
         self.data: Dict[str, Any] = {}
         self.writes: list = []
+        self._lock = Lock()
 
     def get_cache_object(self, key: str) -> Any:
         stored = self.data.get(key)
@@ -86,6 +88,15 @@ class FakeRedisCache:
         ttl = unit.to_millis(timeout)
         self.writes.append((key, value, ttl))
         self.data[key] = (value, ttl)
+
+    def set_cache_object_if_absent(self, key: str, value: Any, timeout: int, unit: Any) -> bool:
+        ttl = unit.to_millis(timeout)
+        with self._lock:
+            if key in self.data:
+                return False
+            self.writes.append((key, value, ttl))
+            self.data[key] = (value, ttl)
+            return True
 
     def set_cache_object(self, key: str, value: Any) -> None:
         self.data[key] = (value, None)
