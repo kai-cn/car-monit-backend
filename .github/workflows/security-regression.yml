@@ -32,7 +32,7 @@ jobs:
           cache: maven
 
       - name: Verify DataScope security regression suite
-        run: mvn -B -pl ruoyi-framework -am -Dtest=SysRoleControllerPermissionTest,SysUserControllerPermissionTest,CarExceptRecordControllerPermissionTest,CarInfoControllerPermissionTest,CarSuspiciousControllerPermissionTest,CarSuspiciousSyncSecurityTest,FlowApplyInfoControllerPermissionTest,FlowApplyInfoServiceOwnershipTest,FlowApplyInfoMapperSqlSecurityTest,FlowCurrentNodeServiceOwnershipTest,FlowMessageInfoControllerPermissionTest,FlowMessageInfoServiceOwnershipTest,GeometryControllerPermissionTest,FlowMessageDisposeControllerPermissionTest,FlowMessageDisposeServiceOwnershipTest
+        run: mvn -B -pl ruoyi-framework -am -Dtest=SysRoleControllerPermissionTest,SysUserControllerPermissionTest,CarExceptRecordControllerPermissionTest,CarInfoControllerPermissionTest,CarSuspiciousControllerPermissionTest,CarSuspiciousSyncSecurityTest,SuspiciousSyncSignatureUtilsTest,FlowApplyInfoControllerPermissionTest,FlowApplyInfoServiceOwnershipTest,FlowApplyInfoMapperSqlSecurityTest,FlowCurrentNodeServiceOwnershipTest,FlowMessageInfoControllerPermissionTest,FlowMessageInfoServiceOwnershipTest,GeometryControllerPermissionTest,FlowMessageDisposeControllerPermissionTest,FlowMessageDisposeServiceOwnershipTest
 
       - name: Run all tests in affected modules
         run: mvn -B -pl ruoyi-framework -am test
