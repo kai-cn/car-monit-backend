@@ -220,6 +220,7 @@ builder.Services.AddScoped<ICarInfoRepository, CarInfoRepository>();
 builder.Services.AddScoped<ICarFeeRecordRepository, CarFeeRecordRepository>();
 builder.Services.AddScoped<ICarQueryLogRepository, CarQueryLogRepository>();
 builder.Services.AddScoped<ICarQueryLogService, CarQueryLogService>();
+builder.Services.AddScoped<ICarQueryLogExcelService, CarQueryLogExcelService>();
 builder.Services.AddScoped<ICarFeeRecordService, CarFeeRecordService>();
 builder.Services.AddScoped<ICarFeeRecordExcelService, CarFeeRecordExcelService>();
 builder.Services.AddScoped<ICarInfoService, CarInfoService>();
