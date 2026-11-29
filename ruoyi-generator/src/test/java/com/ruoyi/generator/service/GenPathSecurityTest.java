@@ -76,10 +76,10 @@ class GenPathSecurityTest
     }
 
     @Test
-    void rejectsPackageNameTraversalInTemplateOutput()
+    void rejectsClassNameTraversalInTemplateOutput()
     {
         GenTable table = validTable("/");
-        table.setPackageName("../../../../../../outside");
+        table.setClassName("../../../../../../outside");
 
         assertThrows(CustomException.class,
                 () -> GenTableServiceImpl.getGenPath(table, "vm/java/domain.java.vm"));
