@@ -100,12 +100,14 @@ def data_scope_filter(login_user: LoginUser, dept_alias: str, user_alias: str) -
         return " OR 1=0 "
 
     sql_string = ""
+    all_scope = False
     roles = user.roles or []
     for role in roles:
         data_scope = _role_data_scope(role)
         if DATA_SCOPE_ALL == data_scope:
             # Java: sqlString = new StringBuilder(); break;
             sql_string = ""
+            all_scope = True
             break
         if DATA_SCOPE_CUSTOM == data_scope:
             sql_string += f" OR {dept_alias}.dept_id IN ( SELECT dept_id FROM sys_role_dept WHERE role_id = {_id(role.role_id)} ) "
@@ -122,7 +124,9 @@ def data_scope_filter(login_user: LoginUser, dept_alias: str, user_alias: str) -
             else:
                 # 数据权限为仅本人且没有 userAlias 别名不查询任何数据
                 sql_string += " OR 1=0 "
-    # 非管理员无任何可识别的授权规则时必须默认拒绝，不能返回空片段。
+    # 全部数据权限是唯一允许返回空片段的非管理员授权；其他空规则默认拒绝。
+    if all_scope:
+        return ""
     return sql_string if sql_string.strip() else " OR 1=0 "
 
 
