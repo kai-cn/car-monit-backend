@@ -21,6 +21,7 @@ instantiated at startup".
 from __future__ import annotations
 
 import logging
+import os
 import sys
 from contextlib import asynccontextmanager
 from pathlib import Path
@@ -745,6 +746,14 @@ def create_app(settings: AppSettings | None = None) -> FastAPI:
 
     if settings.app.health_endpoint_enabled:
         application.include_router(health_router)
+
+    # 身份端点只在隔离测试部署显式启用时注册，默认不暴露匿名路由。
+    if os.getenv("BEHAVIOR_SPEC_IDENTITY_ENABLED", "").strip().lower() == "true":
+        from app.api.common.behavior_spec_identity_controller import (
+            create_behavior_spec_identity_router,
+        )
+
+        application.include_router(create_behavior_spec_identity_router())
 
     return application
 
