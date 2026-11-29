@@ -89,7 +89,7 @@ public class GlobalExceptionHandler
     }
 
     /**
-     * 将未专门处理的 RuntimeException 转换为错误响应；当前实现直接返回 e.getMessage()。
+     * 将未专门处理的 RuntimeException 转换为通用错误响应，不向客户端暴露异常原始消息。
      */
     @ExceptionHandler(RuntimeException.class)
     public AjaxResult handleRuntimeException(RuntimeException e, HttpServletRequest request)
