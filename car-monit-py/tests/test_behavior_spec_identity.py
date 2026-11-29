@@ -23,7 +23,7 @@ _BUILD_SPEC.loader.exec_module(_BUILD_MODULE)
 
 def test_python_build_info_is_embedded_from_build_argument() -> None:
     rendered = _BUILD_MODULE.render_build_info("a" * 40)
-    assert 'BUILD_REF = "' + ("a" * 40) + '"' in rendered
+    assert f"BUILD_REF = {'a' * 40!r}" in rendered
     with pytest.raises(ValueError):
         _BUILD_MODULE.render_build_info("latest")
 
