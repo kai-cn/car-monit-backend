@@ -62,15 +62,16 @@ public sealed class SysNoticeService(ISysNoticeRepository repository) : ISysNoti
             {
                 NoticeTitle = notice.NoticeTitle,
                 NoticeType = notice.NoticeType,
-                CreateBy = notice.CreateBy ?? currentUserId,
+                CreateBy = notice.CreateBy,
                 Status = notice.Status,
                 BussId = notice.BussId,
                 BussName = notice.BussName,
-                TenantId = tenantId,
+                TenantId = notice.TenantId,
                 NoticeContent = notice.NoticeContent
             }, 1, 1, cancellationToken).ConfigureAwait(false);
-        if (existing.Rows.Count > 0 && existing.Rows[0].NoticeId.HasValue)
-            return existing.Rows[0].NoticeId.Value;
+        var existingNoticeId = existing.Rows.FirstOrDefault()?.NoticeId;
+        if (existingNoticeId.HasValue)
+            return existingNoticeId.Value;
 
         notice.NoticeType = "1";
         notice.Status = "0";
