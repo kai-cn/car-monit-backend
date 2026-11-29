@@ -5,7 +5,7 @@ from __future__ import annotations
 import os
 import re
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter
 from fastapi.responses import JSONResponse
 
 router = APIRouter(tags=["behavior-spec"])
@@ -19,7 +19,11 @@ def behavior_spec_build_identity() -> JSONResponse:
     build_ref = os.environ.get("BEHAVIOR_SPEC_BUILD_REF", "")
     environment_id = os.environ.get("BEHAVIOR_SPEC_ENVIRONMENT_ID", "")
     if not BUILD_REF_RE.fullmatch(build_ref) or not ENVIRONMENT_ID_RE.fullmatch(environment_id):
-        raise HTTPException(status_code=503, detail="build identity is not configured")
+        return JSONResponse(
+            status_code=503,
+            content={"error": "build identity is not configured"},
+            headers={"Cache-Control": "no-store"},
+        )
     return JSONResponse(
         content={
             "schema_version": "1.0.0",
