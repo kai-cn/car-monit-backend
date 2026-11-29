@@ -71,6 +71,17 @@ def _load_contract(name: str) -> Dict[str, Any]:
                 "symlink-escape-rejected",
             },
         ),
+        (
+            "observability.v1.json",
+            {
+                "operation-request-secrets-redacted",
+                "operation-response-secrets-redacted",
+                "unexpected-exception-message-masked",
+                "duplicate-submit-atomic-reservation",
+                "redis-repeat-key-hides-raw-values",
+                "sql-parameter-logging-opt-in",
+            },
+        ),
     ],
 )
 def test_contract_fixture_contains_required_cases(name: str, required_ids: set[str]) -> None:
