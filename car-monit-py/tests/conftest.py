@@ -68,7 +68,7 @@ def client() -> Iterator[TestClient]:
 
 
 class FakeRedisCache:
-    """内存版 ``RedisCache``（只实现拦截器用到的两个方法）.
+    """内存版 ``RedisCache``（实现读取、普通写入和原子 set-if-absent）.
 
     ``RedisCache`` 走 JSON 序列化，取回来的对象与存进去的**不是同一个引用**；
     这里同样做一次 JSON 往返，避免测试里的"改缓存对象等于改上次判定结果"。
