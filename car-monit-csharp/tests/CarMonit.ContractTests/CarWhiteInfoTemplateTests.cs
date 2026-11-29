@@ -29,7 +29,7 @@ public sealed class CarWhiteInfoTemplateTests
         Assert.That(sheet.Cell(2, 1).GetString(), Does.StartWith("{{$fe:entitylist"));
         for (var index = 0; index < fields.Length; index++)
         {
-            Assert.That(sheet.Cell(index + 2, 2).GetString(), Is.EqualTo("t." + fields[index]));
+            Assert.That(sheet.Cell(2, index + 2).GetString(), Is.EqualTo("t." + fields[index]));
         }
         Assert.That(sheet.Cell(2, 6).GetString(), Is.EqualTo("t.remark}}"));
     }
