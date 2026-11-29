@@ -1,4 +1,5 @@
 using CarMonit.Application.Abstractions;
+using CarMonit.Application.Configuration;
 using CarMonit.Domain.Replenishments;
 using CarMonit.Domain.Vehicles;
 
