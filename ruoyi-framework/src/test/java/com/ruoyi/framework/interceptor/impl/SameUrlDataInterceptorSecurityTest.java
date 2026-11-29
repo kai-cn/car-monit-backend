@@ -60,6 +60,17 @@ class SameUrlDataInterceptorSecurityTest
     }
 
     @Test
+    void anonymousRequestFallsBackToClientAddress() throws Exception
+    {
+        InMemoryRedisCache cache = new InMemoryRedisCache();
+        SameUrlDataInterceptor interceptor = interceptor(cache);
+
+        assertFalse(interceptor.isRepeatSubmit(request(null, "same"), annotation()));
+        assertTrue(interceptor.isRepeatSubmit(request(null, "same"), annotation()));
+        assertEquals(1, cache.values.size());
+    }
+
+    @Test
     void redisKeysDoNotContainRawTokenOrRequestBody() throws Exception
     {
         InMemoryRedisCache cache = new InMemoryRedisCache();
