@@ -24,22 +24,16 @@ Python 是怎么做的
 写进 ``user.params["dataScope"]`` 的结果与 Java 完全一致，Mapper 侧同样用
 ``params.get("dataScope")`` 读取。
 
-踩坑记录（全部来自 Java 原逻辑，不要"修好"）
--------------------------------------------
-1. **只有入参是 ``BaseEntity`` 时才会写**。``dataScopeFilter`` 里有一句
-   ``if (StringUtils.isNotNull(params) && params instanceof BaseEntity)``。
-2. **``params.dataScope`` 在 Java 里不会自动清空**。切面只在**进入**方法时 ``put``，
-   从不清除；RuoYi 上游版本有一个 ``clearDataScope`` 的 ``@After``，但本项目的
-   ``DataScopeAspect`` **没有**它。于是同一个实体对象被复用、而第二次调用**没有**
-   生成任何片段（例如角色全变成了 ``dataScope=1``，或调用方换成了管理员）时，
-   第一次写进去的**陈旧片段会留在线程内继续生效**。**本工程修正**：每次进入
-   :func:`apply_data_scope` 先删掉 ``params["dataScope"]``，再按本次结果重新写入。
-3. **超级管理员不过滤**（``!currentUser.isAdmin()``），无登录用户也不过滤。
-4. ``dataScope`` 为 ``1``（全部数据）时直接 ``break`` 并把已拼接的内容**清空**。
+当前安全契约
+------------
+1. 只有第一个入参是 ``BaseEntity`` 时才写入 ``params.dataScope``。
+2. Java 切面与 Python 显式调用都会先清除调用方预置的 ``dataScope``，只有本次
+   权限计算生成的片段才允许进入 Mapper 原样 SQL 插值。
+3. 管理员与无登录上下文不生成数据范围片段；认证/授权入口负责阻止匿名访问受保护资源。
+4. 全部数据权限是唯一允许无过滤片段的角色授权。已认证非管理员没有角色、角色为空或
+   没有可识别授权规则时，必须生成恒假条件 ``1=0``，默认拒绝。
 5. ``sqlString.substring(4)`` 砍掉开头固定的 ``" OR "``，所以最终片段是
-   ``" AND (a OR b)"``；如果只有一条规则，``substring(4)`` 会得到
-   ``"d.dept_id = 100"``（前面没有 OR 可砍，实际砍掉的是 ``" OR "`` 四个字符，
-   因为循环里每条规则都以 ``" OR "`` 开头）。
+   ``" AND (a OR b)"``；多角色授权按 OR 合并。
 
 安全说明
 --------
