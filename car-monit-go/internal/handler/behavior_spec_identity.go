@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"os"
 	"regexp"
+	"runtime/debug"
 
 	"github.com/gin-gonic/gin"
 )
@@ -25,17 +26,47 @@ type behaviorSpecIdentity struct {
 
 // NewBehaviorSpecIdentityHandler 构造隔离行为测试部署身份处理器。
 //
-// 环境标识和构建引用由部署环境注入；构建引用必须是不可变提交 SHA 或内容摘要。
+// 环境标识由部署环境注入；构建引用必须来自 Go 二进制内嵌的 VCS 元数据，不能由运行时变量覆盖。
 // 处理器不读取业务数据，也不接收或返回任何认证凭据。
 func NewBehaviorSpecIdentityHandler() (gin.HandlerFunc, error) {
 	environmentID := os.Getenv("BEHAVIOR_SPEC_ENVIRONMENT_ID")
+	buildRef, err := embeddedGoBuildRef()
+	if err != nil {
+		return nil, err
+	}
+	return newBehaviorSpecIdentityHandler(environmentID, buildRef)
+}
+
+func embeddedGoBuildRef() (string, error) {
+	info, ok := debug.ReadBuildInfo()
+	if !ok {
+		return "", fmt.Errorf("Go binary does not contain VCS build metadata")
+	}
+	var revision string
+	var modified string
+	for _, setting := range info.Settings {
+		switch setting.Key {
+		case "vcs.revision":
+			revision = setting.Value
+		case "vcs.modified":
+			modified = setting.Value
+		}
+	}
+	if modified != "false" {
+		return "", fmt.Errorf("Go binary must be built from a clean Git worktree")
+	}
+	if !behaviorSpecBuildRefPattern.MatchString(revision) {
+		return "", fmt.Errorf("Go binary VCS revision is missing or is not an immutable commit SHA")
+	}
+	return revision, nil
+}
+
+func newBehaviorSpecIdentityHandler(environmentID, buildRef string) (gin.HandlerFunc, error) {
 	if !behaviorSpecEnvironmentIDPattern.MatchString(environmentID) {
 		return nil, fmt.Errorf("BEHAVIOR_SPEC_ENVIRONMENT_ID is missing or invalid")
 	}
-
-	buildRef := os.Getenv("BEHAVIOR_SPEC_GO_BUILD_REF")
 	if !behaviorSpecBuildRefPattern.MatchString(buildRef) {
-		return nil, fmt.Errorf("BEHAVIOR_SPEC_GO_BUILD_REF must be an immutable commit SHA or SHA-256 digest")
+		return nil, fmt.Errorf("embedded Go build ref must be an immutable commit SHA or SHA-256 digest")
 	}
 
 	identity := behaviorSpecIdentity{
