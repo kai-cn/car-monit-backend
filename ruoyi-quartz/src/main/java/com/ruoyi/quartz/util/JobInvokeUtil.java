@@ -2,6 +2,7 @@ package com.ruoyi.quartz.util;
 
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
+import java.lang.reflect.Modifier;
 import java.util.LinkedList;
 import java.util.List;
 import com.ruoyi.common.utils.StringUtils;
@@ -19,6 +20,10 @@ import com.ruoyi.quartz.domain.SysJob;
  */
 public class JobInvokeUtil
 {
+    /**
+     * 允许通过类名反射执行的任务包前缀；Spring Bean 任务仍按 Bean 名称解析。
+     */
+    private static final String TASK_PACKAGE_PREFIX = "com.ruoyi.quartz.task.";
     /**
      * 解析调用目标并执行指定方法。
      *
@@ -42,7 +47,11 @@ public class JobInvokeUtil
         }
         else
         {
-            Object bean = Class.forName(beanName).newInstance();
+            if (!isAllowedTaskClass(beanName))
+            {
+                throw new SecurityException("定时任务类不在允许的包范围内: " + beanName);
+            }
+            Object bean = Class.forName(beanName).getDeclaredConstructor().newInstance();
             invokeMethod(bean, methodName, methodParams);
         }
     }
@@ -61,12 +70,45 @@ public class JobInvokeUtil
         if (StringUtils.isNotNull(methodParams) && methodParams.size() > 0)
         {
             Method method = bean.getClass().getDeclaredMethod(methodName, getMethodParamsType(methodParams));
+            assertInvocableTaskMethod(method);
             method.invoke(bean, getMethodParamsValue(methodParams));
         }
         else
         {
             Method method = bean.getClass().getDeclaredMethod(methodName);
+            assertInvocableTaskMethod(method);
             method.invoke(bean);
+        }
+    }
+
+    /**
+     * 判断类名反射目标是否位于受信任的 Quartz 任务包内。
+     *
+     * <p>包名前缀是完整包段边界，避免 com.ruoyi.quartz.taskx 等相似名称绕过检查。</p>
+     *
+     * @param className 待检查的全限定类名
+     * @return 位于 com.ruoyi.quartz.task 包或其子包时返回 true
+     */
+    static boolean isAllowedTaskClass(String className)
+    {
+        return StringUtils.isNotBlank(className)
+                && className.startsWith(TASK_PACKAGE_PREFIX)
+                && className.length() > TASK_PACKAGE_PREFIX.length()
+                && !className.contains("..");
+    }
+
+    /**
+     * 只允许公开、非静态、非编译器合成的实例方法作为任务入口。
+     *
+     * @param method 反射解析得到的方法
+     */
+    private static void assertInvocableTaskMethod(Method method)
+    {
+        int modifiers = method.getModifiers();
+        if (!Modifier.isPublic(modifiers) || Modifier.isStatic(modifiers)
+                || method.isSynthetic() || method.isBridge())
+        {
+            throw new SecurityException("定时任务只允许调用公开的实例方法: " + method.getName());
         }
     }
 
