@@ -11,6 +11,7 @@ import java.util.Arrays;
 import java.util.HashMap;
 import java.util.Map;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
@@ -69,7 +70,8 @@ class FlowApplyInfoMapperSqlSecurityTest
                 .getBoundSql(parameter);
         String sql = normalize(boundSql.getSql());
 
-        assertTrue(sql.contains("where create_by = ? and del_flag = '0' and ID in (?,?)"), sql);
+        assertTrue(sql.contains("where create_by = ? and del_flag = '0' and ID in"), sql);
+        assertEquals(3, boundSql.getParameterMappings().size());
     }
 
     private Configuration loadConfiguration() throws Exception
