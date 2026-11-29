@@ -54,4 +54,14 @@ public sealed class CarExceptRecord : AuditedEntity
     public string? Status { get; set; }
     /// <summary>创建人部门名称与昵称拼接展示值，对应 Java Mapper 的 createInfo 列。</summary>
     public string? CreateInfo { get; set; }
+    /// <summary>该车牌有效异常流水数量汇总字段。</summary>
+    public int? ExceptNum { get; set; }
+    /// <summary>该车牌有效异常流水差额金额汇总字段。</summary>
+    public decimal? ExceptAmount { get; set; }
+    /// <summary>导出/展示用入口时间文本。</summary>
+    public string? InTimeStr { get; set; }
+    /// <summary>导出/展示用出口时间文本。</summary>
+    public string? OutTimeStr { get; set; }
+    /// <summary>导入/展示用创建时间文本。</summary>
+    public string? CreateTimeStr { get; set; }
 }
