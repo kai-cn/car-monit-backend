@@ -13,7 +13,7 @@ namespace CarMonit.Api.Controllers;
 /// <param name="service">白名单查询、保存及 Redis 快照应用服务。</param>
 [ApiController]
 [Route("/manager/whiteinfo")]
-public sealed class CarWhiteInfoController(ICarWhiteInfoService service) : ControllerBase
+public sealed class CarWhiteInfoController(ICarWhiteInfoService service, ICarWhiteInfoExcelService excelService) : ControllerBase
 {
     /// <summary>分页查询当前有效车辆白名单。</summary>
     /// <param name="query">Java Mapper 字段筛选条件。</param>
@@ -29,6 +29,21 @@ public sealed class CarWhiteInfoController(ICarWhiteInfoService service) : Contr
     {
         var page = await service.QueryPageAsync(query, pageNum, pageSize, cancellationToken).ConfigureAwait(false);
         return Ok(TableDataInfo.From(page.Rows, page.Total));
+    }
+
+
+    /// <summary>按原 Java carWhiteInfo.xlsx 模板导出白名单并翻译车牌颜色、车型和车种字典。</summary>
+    /// <param name="query">与白名单列表一致的筛选条件。</param>
+    /// <param name="cancellationToken">数据库读取和工作簿生成取消信号。</param>
+    /// <returns>原模板列结构的 XLSX 附件。</returns>
+    /// <remarks>当前模板导出限制 10000 条；超过上限返回错误，不将无限制全表一次性加载入内存。</remarks>
+    [Authorize(Policy = "perm:manager:whiteinfo:export")]
+    [HttpGet("export")]
+    public async Task<IActionResult> Export([FromQuery] CarWhiteInfoQuery query, CancellationToken cancellationToken = default)
+    {
+        var file = await excelService.ExportAsync(query, cancellationToken).ConfigureAwait(false);
+        return File(file.Content,
+            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", file.FileName);
     }
 
     /// <summary>按主键读取白名单详情。</summary>

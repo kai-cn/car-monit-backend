@@ -20,7 +20,7 @@
 
 ## 尚未完成
 
-- Java XLSX 模板 carWhiteInfo.xlsx 已纳入仓库资源，列结构读取和字典导出仍需实现。
+- Java XLSX 模板 carWhiteInfo.xlsx 已作为嵌入资源保留，导出严格输出六列（车牌颜色、车牌号、车型、车种、轴数、备注），字典编码转换为标签；筛选结果上限 10000 条。
 - Fastjson2 WriteClassName 的精确根集合表示形式需用脱敏 Redis golden payload 验证；当前数组 @type 形状是待集成确认方案。
 - 车牌/单位/租户数据权限需结合 Java MyBatis interceptor 和权限上下文迁移；此切片没有自行增加未经验证的 scope 条件。
 - car_no 无唯一索引；多个直接写库应用同时修改时仍可能形成重复白名单记录。

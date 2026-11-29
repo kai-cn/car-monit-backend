@@ -4,11 +4,11 @@ using System.Reflection;
 
 namespace CarMonit.ContractTests;
 
-/// <summary>验证原 Java EasyPOI 白名单导出模板资源与字段排列。</summary>
+/// <summary>验证原 Java EasyPOI 白名单导出模板的表头和循环字段。</summary>
 [TestFixture]
 public sealed class CarWhiteInfoTemplateTests
 {
-    /// <summary>检查模板真实表头和循环占位字段，防止导出列错位。</summary>
+    /// <summary>验证六列表头与模板占位字段顺序没有被 C# 改写。</summary>
     [Test]
     public void OriginalTemplate_HasExpectedHeaderAndLoopCells()
     {
@@ -18,7 +18,19 @@ public sealed class CarWhiteInfoTemplateTests
         using var stream = assembly.GetManifestResourceStream(resource)!;
         using var workbook = new XLWorkbook(stream);
         var sheet = workbook.Worksheet(1);
-        var lines = sheet.CellsUsed().Select(cell => $"{cell.Address}=[{cell.GetString()}]").ToArray();
-        Assert.Fail(string.Join("\n", lines));
+        var expected = new[] { "车牌颜色", "车牌号", "车型", "车种", "轴数", "备注" };
+        var fields = new[] { "plateColor", "carNo", "carType", "carVehicle", "carNum" };
+
+        for (var index = 0; index < expected.Length; index++)
+        {
+            Assert.That(sheet.Cell(1, index + 1).GetString(), Is.EqualTo(expected[index]));
+        }
+
+        Assert.That(sheet.Cell(2, 1).GetString(), Does.StartWith("{{$fe:entitylist"));
+        for (var index = 0; index < fields.Length; index++)
+        {
+            Assert.That(sheet.Cell(index + 2, 2).GetString(), Is.EqualTo("t." + fields[index]));
+        }
+        Assert.That(sheet.Cell(2, 6).GetString(), Is.EqualTo("t.remark}}"));
     }
 }

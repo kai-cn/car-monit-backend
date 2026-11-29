@@ -221,6 +221,7 @@ builder.Services.AddScoped<ICarWarningRuleRepository, CarWarningRuleRepository>(
 builder.Services.AddScoped<ICarWarningRuleService, CarWarningRuleService>();
 builder.Services.AddScoped<ICarWhiteInfoRepository, CarWhiteInfoRepository>();
 builder.Services.AddScoped<ICarWhiteInfoService, CarWhiteInfoService>();
+builder.Services.AddScoped<ICarWhiteInfoExcelService, CarWhiteInfoExcelService>();
 builder.Services.AddScoped<ISysDictDataService, SysDictDataService>();
 builder.Services.AddScoped<ISysDictTypeRepository, SysDictTypeRepository>();
 builder.Services.AddScoped<ISysDictTypeService, SysDictTypeService>();
