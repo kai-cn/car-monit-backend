@@ -641,6 +641,12 @@ public class FlowCurrentNodeServiceImpl implements IFlowCurrentNodeService {
             return AjaxResult.error("业务不存在！");
         }
 
+        // 撤销权限属于申请创建人；先按业务 ID 读取数据库申请并确认创建人，任何副作用前完成校验。
+        FlowApplyInfo applyInfo = flowApplyInfoService.selectByBillId(billOid);
+        if (applyInfo == null || !flowApplyInfoService.isCreatedByCurrentUser(applyInfo)) {
+            return AjaxResult.error("撤销失败，申请不存在或无权撤销");
+        }
+
         // 根据当前业务查询节点
         FlowCurrentNode querybo = new FlowCurrentNode();
         querybo.setBillOid(billOid);
@@ -673,8 +679,11 @@ public class FlowCurrentNodeServiceImpl implements IFlowCurrentNodeService {
                 flowMessageDisposeService.removeFlowMessage(mid,"");
             }
 
-            // 删除我的申请
-            flowApplyInfoService.deleteFlowApplyInfoById(flowCurrentNode.getId());
+            // 删除经 billOid 查出并完成创建人校验的申请记录，不使用请求体中的申请 ID。
+            AjaxResult deleteResult = flowApplyInfoService.deleteFlowApplyInfoById(applyInfo.getId());
+            if (deleteResult.isError()) {
+                throw new IllegalStateException("撤销失败，申请归属已变化，事务已回滚");
+            }
 
 
             // 单据状态修改成草稿
