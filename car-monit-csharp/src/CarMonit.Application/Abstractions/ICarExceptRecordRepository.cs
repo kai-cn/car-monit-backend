@@ -47,4 +47,14 @@ public interface ICarExceptRecordRepository
     /// <param name="cancellationToken">操作取消信号。</param>
     /// <returns>保存状态和记录 ID。</returns>
     Task<CarExceptRecordSaveResult> SaveAsync(CarExceptRecord item, long userId, long? epsId, long? tenantId, CancellationToken cancellationToken = default);
+    /// <summary>按车牌统计有效异常流水数量与金额。</summary>
+    Task<CarExceptRecord?> CountByPlateAsync(string carNo, string? status = null, CancellationToken cancellationToken = default);
+    /// <summary>读取异常流水当前的有效补缴单 ID；不存在时返回 -1。</summary>
+    Task<string> GetConfirmIdAsync(string id, CancellationToken cancellationToken = default);
+    /// <summary>事务检查补缴关联后批量软删除异常流水。</summary>
+    Task<CarExceptRecordDeleteResult> DeleteAsync(IReadOnlyList<string> ids, CancellationToken cancellationToken = default);
+    /// <summary>按车辆 ID 物理删除异常流水。</summary>
+    Task<int> DeleteByCarIdAsync(string carId, CancellationToken cancellationToken = default);
+    /// <summary>批量更新异常流水的补缴状态。</summary>
+    Task<int> UpdateStatusAsync(IReadOnlyList<string> ids, string status, CancellationToken cancellationToken = default);
 }
