@@ -19,8 +19,13 @@ import org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandl
 import com.ruoyi.common.annotation.Anonymous;
 
 /**
- * 设置Anonymous注解允许匿名访问的url
- * 
+ * 启动时扫描 MVC HandlerMethod，将类或方法上标注 Anonymous 的映射路径收集为匿名访问规则。
+ *
+ * <p>收集路径时会将花括号形式的路径变量替换为 *；最终是否生效取决于
+ * SecurityConfig 将该列表注册到 Spring Security 授权规则中。</p>
+ *
+ * <p>给 Controller 或方法增加 Anonymous 会改变该路由的认证边界，代码审查时应按安全配置变更处理。</p>
+ *
  * @author ruoyi
  */
 @Configuration
@@ -34,6 +39,9 @@ public class PermitAllUrlProperties implements InitializingBean, ApplicationCont
 
     public String ASTERISK = "*";
 
+    /**
+     * 在 Spring Bean 初始化后遍历已注册的 MVC 请求映射并收集匿名访问路径。
+     */
     @Override
     public void afterPropertiesSet()
     {

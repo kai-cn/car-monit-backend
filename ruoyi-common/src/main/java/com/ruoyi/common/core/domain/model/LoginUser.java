@@ -9,8 +9,12 @@ import java.util.Collection;
 import java.util.Set;
 
 /**
- * 登录用户身份权限
- * 
+ * Spring Security 认证主体及 Redis 会话缓存对象。
+ *
+ * <p>对象同时保存用户资料、菜单权限集合、随机登录标识和登录会话元数据。
+ * UserDetails 的账户状态方法当前均返回 true；账号删除/停用校验由
+ * UserDetailsServiceImpl 在加载用户时执行。</p>
+ *
  * @author ruoyi
  */
 public class LoginUser implements UserDetails
@@ -111,6 +115,9 @@ public class LoginUser implements UserDetails
     /**
      * 账户是否未过期,过期无法验证
      */
+    /**
+     * 当前实现不通过此标志表达账号过期状态；账号状态检查由用户详情加载服务执行。
+     */
     @JsonIgnore
     @Override
     public boolean isAccountNonExpired()
@@ -122,6 +129,9 @@ public class LoginUser implements UserDetails
      * 指定用户是否解锁,锁定的用户无法进行身份验证
      * 
      * @return
+     */
+    /**
+     * 当前实现固定返回未锁定，不代表系统已实现账号锁定策略。
      */
     @JsonIgnore
     @Override
@@ -135,6 +145,9 @@ public class LoginUser implements UserDetails
      * 
      * @return
      */
+    /**
+     * 当前实现固定返回凭据未过期，不代表系统已实现密码过期策略。
+     */
     @JsonIgnore
     @Override
     public boolean isCredentialsNonExpired()
@@ -146,6 +159,9 @@ public class LoginUser implements UserDetails
      * 是否可用 ,禁用的用户不能身份验证
      * 
      * @return
+     */
+    /**
+     * 当前实现固定返回启用；账号停用状态由用户详情加载服务在认证前检查。
      */
     @JsonIgnore
     @Override
@@ -234,6 +250,15 @@ public class LoginUser implements UserDetails
         this.user = user;
     }
 
+    /**
+     * 返回 Spring Security GrantedAuthority 集合。
+     *
+     * <p>当前实现返回 null；业务菜单权限另存于 permissions，
+     * 并由权限服务读取。若修改此返回值，需同步检查认证过滤器构造
+     * UsernamePasswordAuthenticationToken 的行为及方法级权限表达式。</p>
+     *
+     * @return 当前实现为 null
+     */
     @Override
     public Collection<? extends GrantedAuthority> getAuthorities()
     {

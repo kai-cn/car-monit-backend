@@ -11,8 +11,14 @@ import org.springframework.util.CollectionUtils;
 import java.util.Set;
 
 /**
- * RuoYi首创 自定义权限实现，ss取自SpringSecurity首字母
- * 
+ * 为 Spring Security 方法级表达式提供当前请求的权限和角色判断。
+ *
+ * <p>权限判断从当前 HTTP 请求携带的令牌重新读取 Redis 登录用户；
+ * 未取得登录用户、权限集合为空或传入的权限/角色参数为空时返回 false。
+ * 管理员通配权限 *:*:* 可匹配任意权限，管理员角色键 admin 可匹配任意角色。</p>
+ *
+ * <p>本服务的判断结果依赖令牌对应的缓存主体及其中的权限/角色数据，不会在每次判断时重新查询菜单或角色表。</p>
+ *
  * @author ruoyi
  */
 @Service("ss")
@@ -36,6 +42,12 @@ public class PermissionService
      * 
      * @param permission 权限字符串
      * @return 用户是否具备某权限
+     */
+    /**
+     * 判断当前请求对应的登录用户是否包含指定权限标识。
+     *
+     * @param permission 权限标识
+     * @return 存在登录用户且权限集合包含指定标识或管理员通配标识时返回 true
      */
     public boolean hasPermi(String permission)
     {
@@ -95,6 +107,12 @@ public class PermissionService
      * 
      * @param role 角色字符串
      * @return 用户是否具备某角色
+     */
+    /**
+     * 判断当前请求对应的登录用户是否拥有指定角色；管理员角色键 admin 可匹配任意角色。
+     *
+     * @param role 角色标识
+     * @return 用户角色集合包含指定角色或管理员角色时返回 true
      */
     public boolean hasRole(String role)
     {
