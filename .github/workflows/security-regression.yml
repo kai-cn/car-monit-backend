@@ -7,6 +7,7 @@ on:
       - security/quartz-invoke-allowlist-v2
       - security/generator-path-boundary
       - contracts/security-behavior-v1
+      - security/observability-atomic-logs
 
 permissions:
   contents: read
@@ -106,3 +107,26 @@ jobs:
           tests/test_gen_controller.py
           tests/test_gen_path_security.py
           -q
+
+  observability-regression:
+    name: Logging, exception, and duplicate-submit security tests (JDK 8)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 8
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '8'
+          cache: maven
+
+      - name: Verify observability and duplicate-submit regressions
+        run: >-
+          mvn -B -pl ruoyi-framework,ruoyi-system -am
+          -Dtest=LogAspectSecurityTest,GlobalExceptionHandlerSecurityTest,SameUrlDataInterceptorSecurityTest,SqlLogInterceptorSecurityTest
+          -Dsurefire.failIfNoSpecifiedTests=false test
+
+      - name: Run all tests in affected modules
+        run: mvn -B -pl ruoyi-framework,ruoyi-system -am test
