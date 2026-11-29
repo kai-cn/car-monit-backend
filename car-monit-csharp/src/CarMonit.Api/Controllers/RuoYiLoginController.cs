@@ -18,11 +18,13 @@ namespace CarMonit.Api.Controllers;
 /// <param name="loginService">登录验证与 Java session 签发服务。</param>
 /// <param name="sessionStore">读取当前会话并执行注销。</param>
 /// <param name="userRepository">从后台 MySQL 加载用户菜单树。</param>
+/// <param name="audit">异步记录登录和注销审计。</param>
 [ApiController]
 public sealed class RuoYiLoginController(
     IRuoYiLoginService loginService,
     IRuoYiSessionStore sessionStore,
-    IRuoYiLoginUserRepository userRepository) : ControllerBase
+    IRuoYiLoginUserRepository userRepository,
+    IRuoYiLoginAudit audit) : ControllerBase
 {
     /// <summary>验证用户名/密码并返回 Java 兼容 JWT。</summary>
     /// <param name="request">登录名、密码、验证码和验证码 UUID。</param>
@@ -160,6 +162,8 @@ public sealed class RuoYiLoginController(
         {
             await sessionStore.DeleteAsync(sessionUuid, cancellationToken).ConfigureAwait(false);
         }
+        var username = User.Identity?.Name ?? "";
+        await audit.RecordAsync(username, "Logout", "user.logout.success", cancellationToken).ConfigureAwait(false);
         return Ok(AjaxResult.Success("退出成功"));
     }
 }

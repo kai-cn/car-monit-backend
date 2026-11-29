@@ -202,6 +202,9 @@ builder.Services.AddHttpClient<ITrafficDataApiClient, TrafficApiClient>((service
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddScoped<IRuoYiLoginUserRepository, RuoYiLoginUserRepository>();
 builder.Services.AddScoped<IRuoYiLoginService, RuoYiLoginService>();
+builder.Services.AddSingleton<RuoYiLoginAuditQueue>();
+builder.Services.AddSingleton<IRuoYiLoginAudit>(services => services.GetRequiredService<RuoYiLoginAuditQueue>());
+builder.Services.AddHostedService(services => services.GetRequiredService<RuoYiLoginAuditQueue>());
 builder.Services.AddScoped<RuoYiCaptchaService>();
 
 builder.Services.AddScoped<IFullExportApprovalPolicy, DenyUnapprovedFullExportPolicy>();

@@ -21,13 +21,15 @@ namespace CarMonit.Infrastructure.Security;
 /// <param name="authenticationOptions">Java JWT 与会话期限配置。</param>
 /// <param name="loginOptions">密码重试配置。</param>
 /// <param name="httpContextAccessor">获取登录 IP 和 User-Agent。</param>
+/// <param name="audit">异步写入 sys_logininfor 的审计队列。</param>
 public sealed class RuoYiLoginService(
     IRuoYiLoginUserRepository users,
     IRuoYiLoginStateStore loginState,
     IRuoYiSessionStore sessions,
     IOptions<RuoYiAuthenticationOptions> authenticationOptions,
     IOptions<RuoYiLoginOptions> loginOptions,
-    IHttpContextAccessor httpContextAccessor) : IRuoYiLoginService
+    IHttpContextAccessor httpContextAccessor,
+    IRuoYiLoginAudit audit) : IRuoYiLoginService
 {
     private const string LoginUserType = "com.ruoyi.common.core.domain.model.LoginUser";
     private static readonly Regex PasswordPattern = new(
@@ -57,6 +59,7 @@ public sealed class RuoYiLoginService(
         {
             if (string.IsNullOrWhiteSpace(captchaUuid))
             {
+                await audit.RecordAsync(username, "Fail", "user.jcaptcha.expire", cancellationToken).ConfigureAwait(false);
                 throw new RuoYiLoginException("验证码已失效。");
             }
 
@@ -64,10 +67,12 @@ public sealed class RuoYiLoginService(
                 .ConfigureAwait(false);
             if (expectedCaptcha is null)
             {
+                await audit.RecordAsync(username, "Fail", "user.jcaptcha.expire", cancellationToken).ConfigureAwait(false);
                 throw new RuoYiLoginException("验证码已失效。");
             }
             if (!string.Equals(captchaCode, expectedCaptcha, StringComparison.OrdinalIgnoreCase))
             {
+                await audit.RecordAsync(username, "Fail", "user.jcaptcha.error", cancellationToken).ConfigureAwait(false);
                 throw new RuoYiLoginException("验证码错误。");
             }
         }
@@ -75,14 +80,17 @@ public sealed class RuoYiLoginService(
         var user = await users.FindByUserNameAsync(username, cancellationToken).ConfigureAwait(false);
         if (user is null)
         {
+            await audit.RecordAsync(username, "Fail", $"登录用户：{username} 不存在", cancellationToken).ConfigureAwait(false);
             throw new RuoYiLoginException($"登录用户：{username} 不存在");
         }
         if (user.DeleteFlag == "2")
         {
+            await audit.RecordAsync(username, "Fail", $"对不起，您的账号：{username} 已被删除", cancellationToken).ConfigureAwait(false);
             throw new RuoYiLoginException($"对不起，您的账号：{username} 已被删除");
         }
         if (user.Status == "1")
         {
+            await audit.RecordAsync(username, "Fail", $"对不起，您的账号：{username} 已停用", cancellationToken).ConfigureAwait(false);
             throw new RuoYiLoginException($"对不起，您的账号：{username} 已停用");
         }
 
@@ -91,8 +99,10 @@ public sealed class RuoYiLoginService(
             .ConfigureAwait(false);
         if (currentFailures >= loginSettings.MaxRetryCount)
         {
+            var lockedMessage = $"密码输入错误次数超过 {loginSettings.MaxRetryCount} 次，账号锁定 {loginSettings.LockTimeMinutes} 分钟";
+            await audit.RecordAsync(username, "Fail", lockedMessage, cancellationToken).ConfigureAwait(false);
             throw new RuoYiLoginException(
-                $"密码输入错误次数超过 {loginSettings.MaxRetryCount} 次，账号锁定 {loginSettings.LockTimeMinutes} 分钟");
+                lockedMessage);
         }
 
         bool passwordMatches;
@@ -110,10 +120,12 @@ public sealed class RuoYiLoginService(
             await loginState.IncrementPasswordFailureCountAsync(
                 username, TimeSpan.FromMinutes(loginSettings.LockTimeMinutes), cancellationToken)
                 .ConfigureAwait(false);
+            await audit.RecordAsync(username, "Fail", "user.password.not.match", cancellationToken).ConfigureAwait(false);
             throw new RuoYiLoginException("用户密码不正确");
         }
 
         await loginState.ResetPasswordFailureCountAsync(username, cancellationToken).ConfigureAwait(false);
+        await audit.RecordAsync(username, "Success", "user.login.success", cancellationToken).ConfigureAwait(false);
 
         var auth = authenticationOptions.Value;
         var sessionUuid = Guid.NewGuid().ToString("N");

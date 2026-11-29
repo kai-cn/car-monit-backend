@@ -107,7 +107,7 @@ public sealed class RuoYiLoginServiceTests
             LockTimeMinutes = 10
         });
         return new RuoYiLoginService(repository, state, sessions, authOptions, loginOptions,
-            new HttpContextAccessor());
+            new HttpContextAccessor(), new FakeLoginAudit());
     }
 
     private static RuoYiLoginUserRecord CreateUser() =>
@@ -121,6 +121,16 @@ public sealed class RuoYiLoginServiceTests
                 ["userName"] = Username,
                 ["nickName"] = "迁移测试"
             });
+
+    private sealed class FakeLoginAudit : IRuoYiLoginAudit
+    {
+        public List<(string Username, string Status, string Message)> Entries { get; } = [];
+        public Task RecordAsync(string username, string status, string message, CancellationToken cancellationToken = default)
+        {
+            Entries.Add((username, status, message));
+            return Task.CompletedTask;
+        }
+    }
 
     private sealed class FakeRepository(RuoYiLoginUserRecord? user) : IRuoYiLoginUserRepository
     {
