@@ -21,8 +21,8 @@ public sealed class SysDictTypeRepository(IDbConnectionFactory connectionFactory
         """;
 
     /// <inheritdoc/>
-    public async Task<IReadOnlyList<SysDictType>> QueryAsync(
-        SysDictTypeQuery query, CancellationToken cancellationToken = default)
+    public async Task<(IReadOnlyList<SysDictType> Rows, long Total)> QueryAsync(
+        SysDictTypeQuery query, int pageNum, int pageSize, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(query);
         var clauses = new List<string>();
@@ -64,11 +64,12 @@ public sealed class SysDictTypeRepository(IDbConnectionFactory connectionFactory
         await using var command = connection.CreateCommand();
         command.CommandText = $"SELECT {Columns} FROM sys_dict_type {where} ORDER BY create_time DESC LIMIT @pageSize OFFSET @offset";
         AddParameters(command, values);
-        AddParameter(command, "@pageSize", 200);
-        AddParameter(command, "@offset", 0L);
-        // 当前查询接口只返回最多 200 条，Service 再做实际页码裁切并保持 total。
+        var safePage = Math.Max(1, pageNum);
+        var safeSize = Math.Clamp(pageSize, 1, 200);
+        AddParameter(command, "@pageSize", safeSize);
+        AddParameter(command, "@offset", checked((long)(safePage - 1) * safeSize));
         var rows = await ReadAsync(command, cancellationToken).ConfigureAwait(false);
-        return new PagedDictTypeRows(rows, total).Rows;
+        return (rows, total);
     }
 
     /// <inheritdoc/>
@@ -142,15 +143,6 @@ public sealed class SysDictTypeRepository(IDbConnectionFactory connectionFactory
         await using var transaction = await connection.BeginTransactionAsync(cancellationToken).ConfigureAwait(false);
         try
         {
-            await using (var rename = connection.CreateCommand())
-            {
-                rename.Transaction = transaction;
-                rename.CommandText = "UPDATE sys_dict_data SET dict_type = @newType WHERE dict_type = @oldType";
-                AddParameter(rename, "@newType", item.DictType);
-                AddParameter(rename, "@oldType", oldType);
-                await rename.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
-            }
-
             await using var update = connection.CreateCommand();
             update.Transaction = transaction;
             update.CommandText = """
@@ -162,9 +154,24 @@ public sealed class SysDictTypeRepository(IDbConnectionFactory connectionFactory
             AddEntityParameters(update, item, includeCreateBy: false);
             AddParameter(update, "@updateBy", (object?)item.UpdateBy ?? DBNull.Value);
             AddParameter(update, "@dictId", item.DictId.Value);
-            var changed = await update.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false) > 0;
+            var changed = await update.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
+            if (changed == 0)
+            {
+                await transaction.RollbackAsync(CancellationToken.None).ConfigureAwait(false);
+                return false;
+            }
+
+            await using (var rename = connection.CreateCommand())
+            {
+                rename.Transaction = transaction;
+                rename.CommandText = "UPDATE sys_dict_data SET dict_type = @newType WHERE dict_type = @oldType";
+                AddParameter(rename, "@newType", item.DictType);
+                AddParameter(rename, "@oldType", oldType);
+                await rename.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
+            }
+
             await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
-            return changed;
+            return true;
         }
         catch
         {
@@ -275,7 +282,6 @@ public sealed class SysDictTypeRepository(IDbConnectionFactory connectionFactory
         command.Parameters.Add(parameter);
     }
 
-    private sealed record PagedDictTypeRows(IReadOnlyList<SysDictType> Rows, long Total);
 }
 
 /// <summary>表示字典类型仍被字典数据引用，不能删除。</summary>

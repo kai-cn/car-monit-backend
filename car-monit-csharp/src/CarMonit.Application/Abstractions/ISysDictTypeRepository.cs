@@ -12,7 +12,7 @@ namespace CarMonit.Application.Abstractions;
 public interface ISysDictTypeRepository
 {
     /// <summary>按名称、类型、状态和日期过滤读取字典类型。</summary>
-    Task<IReadOnlyList<SysDictType>> QueryAsync(SysDictTypeQuery query, CancellationToken cancellationToken = default);
+    Task<(IReadOnlyList<SysDictType> Rows, long Total)> QueryAsync(SysDictTypeQuery query, int pageNum, int pageSize, CancellationToken cancellationToken = default);
     /// <summary>读取所有字典类型，按创建时间倒序。</summary>
     Task<IReadOnlyList<SysDictType>> FindAllAsync(CancellationToken cancellationToken = default);
     /// <summary>按主键读取类型。</summary>
