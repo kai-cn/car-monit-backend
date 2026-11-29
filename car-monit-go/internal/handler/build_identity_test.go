@@ -29,8 +29,7 @@ func TestBehaviorSpecBuildIdentityReturnsExactRuntimeMetadata(t *testing.T) {
 		t.Fatalf("Cache-Control = %q, want no-store", recorder.Header().Get("Cache-Control"))
 	}
 	want := `{"build_ref":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","environment_id":"behavior-spec-isolated","schema_version":"1.0.0","variant":"go"}`
-	if recorder.Body.String() != want+"
-" {
+	if recorder.Body.String() != want+"\n" {
 		t.Fatalf("body = %s, want %s", recorder.Body.String(), want)
 	}
 }
