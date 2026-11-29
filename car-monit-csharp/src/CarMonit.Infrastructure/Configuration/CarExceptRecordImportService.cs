@@ -50,20 +50,6 @@ public sealed class CarExceptRecordImportService(
         "省内", "省外", "小计", "省内", "省外", "小计", ""
     ];
 
-    private static readonly string[] LogicalFields =
-    [
-        "", "outStation", "outTime", "passType", "carNo", "carType", "carVehicle",
-        "inStation", "inTime", "backCol1", "escapedType", "", "", "chargeAmount",
-        "", "", "totalAmount", "", "", "", "remark", ""
-    ];
-
-    private static readonly string[] LogicalHeaders =
-    [
-        "序号", "出口收费站", "出口时间", "通行PASSID", "车牌", "交易车型", "车种", "入口站",
-        "入口时间", "漏交通行费类型", "逃费类型", "交易金额", "", "收费金额", "应交金额", "",
-        "应缴金额", "实际追交金额", "", "", "备注", ""
-    ];
-
     /// <inheritdoc/>
     public async Task<CarExceptRecordImportResult> ImportAsync(
         Stream input, long userId, long? epsId, long? tenantId,
@@ -292,7 +278,7 @@ public sealed class CarExceptRecordImportService(
             Remark = values[20]
         };
 
-        return new ParsedImportRow(rowNumber, item, "");
+        return new ParsedImportRow(rowNumber, item, values[2], values[8], values[13], values[16]);
     }
 
     private static List<ParsedImportRow> ParseAndValidate(
@@ -302,30 +288,42 @@ public sealed class CarExceptRecordImportService(
         var result = new List<ParsedImportRow>(rows.Count);
         foreach (var row in rows)
         {
-            var rawValues = row.Item;
-            ValidateRequired(rawValues.OutTime, row.ExcelRow, "出口时间", errors);
-            ValidateRequired(rawValues.CarNo, row.ExcelRow, "车牌", errors);
-            ValidateRequired(rawValues.InTime, row.ExcelRow, "入口时间", errors);
-            ValidateRequired(rawValues.EscapedType, row.ExcelRow, "二级类型", errors);
-            ValidateRequired(rawValues.ChargeAmount, row.ExcelRow, "收费金额", errors);
-            ValidateRequired(rawValues.TotalAmount, row.ExcelRow, "应缴金额", errors);
+            var item = row.Item;
+            ValidateRequired(item.CarNo, row.ExcelRow, "车牌", errors);
+            ValidateRequired(item.EscapedType, row.ExcelRow, "二级类型", errors);
 
-            if (rawValues.OutTime is null && !string.IsNullOrWhiteSpace(row.Item.CarNo))
+            if (string.IsNullOrWhiteSpace(row.RawOutTime))
+                AddError(errors, row.ExcelRow, "出口时间", "不能为空");
+            else if (item.OutTime is null)
                 AddError(errors, row.ExcelRow, "出口时间", "日期格式（年月日时分秒）不正确");
-            if (rawValues.InTime is null && !string.IsNullOrWhiteSpace(row.Item.CarNo))
+
+            if (string.IsNullOrWhiteSpace(row.RawInTime))
+                AddError(errors, row.ExcelRow, "入口时间", "不能为空");
+            else if (item.InTime is null)
                 AddError(errors, row.ExcelRow, "入口时间", "日期格式（年月日时分秒）不正确");
 
-            if (rawValues.ChargeAmount is null && !string.IsNullOrWhiteSpace(row.Item.CarNo))
+            if (string.IsNullOrWhiteSpace(row.RawChargeAmount))
+                AddError(errors, row.ExcelRow, "收费金额", "不能为空");
+            else if (item.ChargeAmount is null)
                 AddError(errors, row.ExcelRow, "收费金额", "不是小数");
-            if (rawValues.TotalAmount is null && !string.IsNullOrWhiteSpace(row.Item.CarNo))
+
+            if (string.IsNullOrWhiteSpace(row.RawTotalAmount))
+                AddError(errors, row.ExcelRow, "应缴金额", "不能为空");
+            else if (item.TotalAmount is null)
                 AddError(errors, row.ExcelRow, "应缴金额", "不是小数");
 
-            var normalizedPlate = NormalizePlate(rawValues.CarNo);
-            if (normalizedPlate.Length is < 2 or > 100)
+            item.CarNo = NormalizePlate(item.CarNo);
+            if (item.CarNo.Length is < 2 or > 100)
                 AddError(errors, row.ExcelRow, "车牌", "车牌号长度必须在 2 到 100 个字符之间");
 
-            result.Add(row with { Item = row.Item with { CarNo = normalizedPlate } });
+            if (item.TotalAmount.HasValue && item.ChargeAmount.HasValue &&
+                item.TotalAmount.Value < item.ChargeAmount.Value)
+                AddError(errors, row.ExcelRow, "缴费金额", "收费金额不能大于应缴金额");
 
+            if (item.InTime.HasValue && item.OutTime.HasValue && item.InTime.Value > item.OutTime.Value)
+                AddError(errors, row.ExcelRow, "时间", "入口时间大于出口时间，请确认！");
+
+            result.Add(row);
             if (errors.Count >= MaxErrors)
                 break;
         }
@@ -422,14 +420,6 @@ public sealed class CarExceptRecordImportService(
     private static string NormalizePlate(string? value) =>
         new((value ?? "").Where(character => !char.IsWhiteSpace(character)).ToArray());
 
-    private static void ValidateRequired<T>(
-        T? value, int rowNumber, string columnName, ICollection<CarExceptRecordImportError> errors)
-        where T : struct
-    {
-        if (!value.HasValue)
-            AddError(errors, rowNumber, columnName, "不能为空");
-    }
-
     private static void ValidateRequired(
         string? value, int rowNumber, string columnName, ICollection<CarExceptRecordImportError> errors)
     {
@@ -444,5 +434,27 @@ public sealed class CarExceptRecordImportService(
             errors.Add(new CarExceptRecordImportError(rowNumber, columnName, message));
     }
 
-    private sealed record ParsedImportRow(int ExcelRow, CarExceptRecord Item, string PlateColorCode);
+    private sealed class ParsedImportRow(
+        int excelRow,
+        CarExceptRecord item,
+        string rawOutTime,
+        string rawInTime,
+        string rawChargeAmount,
+        string rawTotalAmount)
+    {
+        /// <summary>原工作表数据行号。</summary>
+        public int ExcelRow { get; } = excelRow;
+        /// <summary>完成字段解析的异常流水对象。</summary>
+        public CarExceptRecord Item { get; } = item;
+        /// <summary>原始出口时间文本，用于区分必填错误和格式错误。</summary>
+        public string RawOutTime { get; } = rawOutTime;
+        /// <summary>原始入口时间文本，用于区分必填错误和格式错误。</summary>
+        public string RawInTime { get; } = rawInTime;
+        /// <summary>原始收费金额文本。</summary>
+        public string RawChargeAmount { get; } = rawChargeAmount;
+        /// <summary>原始应缴金额文本。</summary>
+        public string RawTotalAmount { get; } = rawTotalAmount;
+        /// <summary>已翻译的车牌颜色编码。</summary>
+        public string PlateColorCode { get; set; } = "";
+    }
 }
