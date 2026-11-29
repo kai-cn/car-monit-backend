@@ -20,6 +20,9 @@
 - `GET /getInfo`：user/roles/permissions/pjFlag/overdue；不把 BCrypt hash 返回给客户端；userId=1 的 roles 特殊返回 `admin`。
 - `GET /getRouters`：从 sys_menu 按用户/角色权限加载目录和页面，并映射 Layout、ParentView、内链子路由、hidden、alwaysShow、redirect、MetaVo。
 - `POST /logout`：删除当前 Java Redis 会话。
+- `GET /captchaImage`：BCL 生成 PNG 图片，保存 2 分钟 Java captcha key；Java 原端 JPEG 字节格式尚需前端联调。
+- 登录成功/失败/注销审计：有界 Channel 异步写入 `sys_logininfor`。
+- DataScope SQL builder 覆盖全量/自定义部门/本部门/部门及下级/本人五种范围，值参数化、SQL 别名白名单。
 - SQL 分层：用户/角色/菜单从 backend MySQL 读取；GaussDB 车辆大表仍通过 car-monit-api HTTP 访问。
 
 ## 依赖配置

@@ -141,9 +141,19 @@ public sealed class SysDictDataController(
         [FromBody] SysDictData item, CancellationToken cancellationToken)
     {
         item.UpdateBy = User.Identity?.Name;
+        var existing = item.DictCode.HasValue
+            ? await service.FindByIdAsync(item.DictCode.Value, cancellationToken).ConfigureAwait(false)
+            : null;
         var updated = await service.UpdateAsync(item, cancellationToken).ConfigureAwait(false);
         if (updated)
+        {
             await BumpVersionsAsync(item.DictType, cancellationToken).ConfigureAwait(false);
+            if (string.Equals(existing?.DictType, "plate_color", StringComparison.Ordinal) ||
+                string.Equals(item.DictType, "plate_color", StringComparison.Ordinal))
+            {
+                await BumpVersionsAsync("plate_color", cancellationToken).ConfigureAwait(false);
+            }
+        }
         return Ok(updated ? AjaxResult.Success() : AjaxResult.Error());
     }
 
