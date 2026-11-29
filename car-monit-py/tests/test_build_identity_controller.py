@@ -47,7 +47,7 @@ def test_build_identity_fails_closed_when_environment_is_missing(
     response = client.get("/.well-known/behavior-spec-build")
 
     assert response.status_code == 503
-    assert response.json() == {"detail": "build identity is not configured"}
+    assert response.json() == {"error": "build identity is not configured"}
 
 
 def test_build_identity_rejects_mutable_tags_and_invalid_environment(
