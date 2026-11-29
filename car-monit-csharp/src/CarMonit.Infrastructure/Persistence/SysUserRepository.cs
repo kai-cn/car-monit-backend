@@ -353,7 +353,7 @@ public sealed class SysUserRepository(IDbConnectionFactory connectionFactory) : 
         await using var connection = await connectionFactory.OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
         await using var command = connection.CreateCommand();
         command.CommandText = """
-            UPDATE sys_user SET password=@password, update_by=@updateBy, update_time=NOW()
+            UPDATE sys_user SET password=@password, update_by=@updateBy, update_time=sysdate()
             WHERE user_id=@userId AND del_flag='0'
             """;
         AddParameter(command, "@password", passwordHash);

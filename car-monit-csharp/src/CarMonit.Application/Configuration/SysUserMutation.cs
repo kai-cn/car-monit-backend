@@ -44,6 +44,8 @@ public sealed class SysUserMutation
     public string? BussName { get; set; }
     /// <summary>单位名称。</summary>
     public string? EpsName { get; set; }
+    /// <summary>所属租户/单位 ID；提供 DeptId 时以部门主数据为准。</summary>
+    public long? TenantId { get; set; }
     /// <summary>签名图片文件 ID。</summary>
     public string? ImageId { get; set; }
     /// <summary>用户备注。</summary>

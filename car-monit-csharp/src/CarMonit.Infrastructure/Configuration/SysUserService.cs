@@ -124,3 +124,11 @@ public sealed class SysUserService(ISysUserRepository repository) : ISysUserServ
             Math.Clamp(pageSize, 1, 200), cancellationToken);
     }
 }
+
+/// <summary>试图修改或删除超级管理员用户。</summary>
+/// <param name="message">拒绝操作原因。</param>
+public sealed class SysUserForbiddenException(string message) : Exception(message);
+
+/// <summary>用户名、手机号或邮箱与其他有效用户冲突。</summary>
+/// <param name="message">与 Java Controller 业务提示对应的冲突信息。</param>
+public sealed class SysUserConflictException(string message) : Exception(message);

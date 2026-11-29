@@ -26,7 +26,7 @@ public sealed class RuoYiUserPasswordPolicyTests
     [TestCase("Abcdefg1")]
     [TestCase("Ab1!")]
     [TestCase("Aa12345678901234567890!")]
-    [TestCase("Aa12345 6!")]
+    [TestCase("Aa12345_6!")]
     [TestCase("")]
     [TestCase("   ")]
     public void RejectsPasswordOutsideJavaComplexityRule(string password) =>
@@ -35,5 +35,6 @@ public sealed class RuoYiUserPasswordPolicyTests
     /// <summary>策略不 Trim 输入，空格不会被悄悄删除后接受。</summary>
     [Test]
     public void DoesNotNormalizePasswordBeforeValidation() =>
-        Assert.That(RuoYiUserPasswordPolicy.IsValid(" Aa123456!"), Is.False);
+        Assert.That(RuoYiUserPasswordPolicy.IsValid(" Aa123456!"), Is.True,
+            "Java \\W treats a space as a special character; do not trim or normalize it.");
 }
