@@ -71,7 +71,7 @@ bool registerBehaviorSpecIdentity() {
         return false;
     }
     if (!std::regex_match(buildRef, buildPattern)) {
-        LOG_ERROR("main", "BEHAVIOR_SPEC_CPP_BUILD_REF 必须是不可变 Git SHA 或 SHA-256 摘要");
+        LOG_ERROR("main", "嵌入式 C++ build ref 必须是不可变 Git SHA 或 SHA-256 摘要");
         return false;
     }
 
