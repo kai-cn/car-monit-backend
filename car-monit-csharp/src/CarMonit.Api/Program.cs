@@ -84,10 +84,10 @@ builder.Services.AddOptions<RuoYiAuthenticationOptions>()
         }
     })
     .Validate(options =>
-        System.Text.Encoding.UTF8.GetByteCount(options.JwtSecret) >= 32 &&
+        RuoYiAuthenticationOptions.IsValidJwtSecret(options.JwtSecret) &&
         options.ExpireMinutes is > 0 and <= 1440 &&
         options.RefreshThresholdMinutes is > 0 and < 120,
-        "必须通过 Authentication:JwtSecret 或 JWT_SECRET 提供至少 32 字节密钥，并配置有效会话期限。")
+        "必须通过 Authentication:JwtSecret 或 JWT_SECRET 提供至少 32 字节的 Base64 解码密钥，并配置有效会话期限。")
     .ValidateOnStart();
 
 builder.Services.AddAuthentication("RuoYiJwt")

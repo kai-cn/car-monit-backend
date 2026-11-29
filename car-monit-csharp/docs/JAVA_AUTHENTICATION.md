@@ -23,7 +23,7 @@
 
 必须通过 Secret Store/环境变量提供：
 
-- `JWT_SECRET` 或 `Authentication__JwtSecret`：与 Java `JWT_SECRET` 完全一致，UTF-8 至少 32 字节。
+- `JWT_SECRET` 或 `Authentication__JwtSecret`：与 Java `JWT_SECRET` 完全一致，Base64 解码后至少 32 字节（与 jjwt 0.9.1 String overload 一致）。
 - `RedisSharing__Enabled=true`、`RedisSharing__ConnectionString`、`RedisSharing__Database=0`：与 Java 会话 Redis 同一实例和逻辑库。
 - `Authentication__ExpireMinutes=120`、`Authentication__RefreshThresholdMinutes=20`。
 

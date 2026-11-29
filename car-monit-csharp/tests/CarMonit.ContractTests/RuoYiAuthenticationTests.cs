@@ -15,7 +15,8 @@ namespace CarMonit.ContractTests;
 [TestFixture]
 public sealed class RuoYiAuthenticationTests
 {
-    private const string Secret = "0123456789abcdef0123456789abcdef";
+    private static readonly string Secret = Convert.ToBase64String(
+        Encoding.UTF8.GetBytes("0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"));
     private const string SessionUuid = "e4216a18-461a-46e0-8f2e-f7c86b13b8c2";
 
     /// <summary>验证 Java HS512 token 的 login_user_key 能正确通过签名检查。</summary>
@@ -39,7 +40,7 @@ public sealed class RuoYiAuthenticationTests
         var tampered = parts[0] + "." + parts[1] + "." + Base64Url(Encoding.UTF8.GetBytes("invalid"));
 
         Assert.That(RuoYiJwtTokenValidator.TryValidate(tampered, Secret, out _), Is.False);
-        Assert.That(RuoYiJwtTokenValidator.TryValidate(token, "another-0123456789abcdef0123456789abcdef", out _), Is.False);
+        Assert.That(RuoYiJwtTokenValidator.TryValidate(token, Convert.ToBase64String(Encoding.UTF8.GetBytes("another-0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef")), out _), Is.False);
         Assert.That(RuoYiJwtTokenValidator.TryValidate(CreateToken(SessionUuid, Secret, "HS256"), Secret, out _), Is.False);
     }
 
@@ -118,8 +119,19 @@ public sealed class RuoYiAuthenticationTests
         var header = Base64Url(Encoding.UTF8.GetBytes(JsonSerializer.Serialize(new { alg = algorithm, typ = "JWT" })));
         var payload = Base64Url(Encoding.UTF8.GetBytes(JsonSerializer.Serialize(new { login_user_key = uuid })));
         var input = header + "." + payload;
-        var signature = HMACSHA512.HashData(Encoding.UTF8.GetBytes(secret), Encoding.ASCII.GetBytes(input));
+        var signature = HMACSHA512.HashData(Convert.FromBase64String(secret), Encoding.ASCII.GetBytes(input));
         return input + "." + Base64Url(signature);
+    }
+
+    /// <summary>验证与 Java jjwt 相同的 Base64 secret 解码规则。</summary>
+    [Test]
+    public void JwtValidator_RejectsRawUtf8SecretThatJavaWouldInterpretAsBase64()
+    {
+        var token = CreateToken(SessionUuid, Secret);
+
+        Assert.That(RuoYiJwtTokenValidator.TryValidate(token, "raw-secret-not-base64-0123456789", out _), Is.False);
+        Assert.That(RuoYiAuthenticationOptions.IsValidJwtSecret(Secret), Is.True);
+        Assert.That(RuoYiAuthenticationOptions.IsValidJwtSecret("raw-secret-not-base64"), Is.False);
     }
 
     private static string Base64Url(byte[] bytes) =>

@@ -33,8 +33,11 @@ public static class RuoYiJwtTokenValidator
                 algorithm.ValueKind != JsonValueKind.String || algorithm.GetString() != "HS512")
                 return false;
 
+            // JJWT 0.9.1 的 String overload 将 token.secret 视为 Base64，而非 UTF-8 原文。
+            var signingKey = Convert.FromBase64String(secret);
+            if (signingKey.Length < 32) return false;
             var signingInput = Encoding.ASCII.GetBytes(parts[0] + "." + parts[1]);
-            var expected = HMACSHA512.HashData(Encoding.UTF8.GetBytes(secret), signingInput);
+            var expected = HMACSHA512.HashData(signingKey, signingInput);
             var actual = DecodeBase64Url(parts[2]);
             if (actual.Length != expected.Length ||
                 !CryptographicOperations.FixedTimeEquals(expected, actual)) return false;
