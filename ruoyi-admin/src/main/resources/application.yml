@@ -37,6 +37,12 @@ logging:
     com.ruoyi: debug
     org.springframework: warn
 
+# Internal API-to-backend suspicious-car synchronization authentication.
+# The same high-entropy secret must be injected into car-monit-api and this backend.
+suspicious-sync:
+  secret: ${SUSPICIOUS_SYNC_SECRET:}
+  allowed-clock-skew-ms: ${SUSPICIOUS_SYNC_ALLOWED_CLOCK_SKEW_MS:300000}
+
 # ========================================
 # 监控组件配置（链路追踪、慢请求、告警）
 # ========================================
