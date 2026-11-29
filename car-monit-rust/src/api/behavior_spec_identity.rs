@@ -46,12 +46,15 @@ fn build_identity(environment_id: &str, build_ref: &str) -> Result<DeploymentIde
     })
 }
 
-/// 仅在隔离测试部署显式启用时注册匿名身份路由；默认返回空路由。
-pub fn routes() -> Result<Router<AppState>, String> {
-    if !env::var("BEHAVIOR_SPEC_IDENTITY_ENABLED")
+fn identity_enabled(value: Option<&str>) -> bool {
+    value
         .map(|value| value.trim().eq_ignore_ascii_case("true"))
         .unwrap_or(false)
-    {
+}
+
+/// 仅在隔离测试部署显式启用时注册匿名身份路由；默认返回空路由。
+pub fn routes() -> Result<Router<AppState>, String> {
+    if !identity_enabled(env::var("BEHAVIOR_SPEC_IDENTITY_ENABLED").ok().as_deref()) {
         return Ok(Router::new());
     }
 
@@ -104,9 +107,10 @@ mod tests {
     }
 
     #[test]
-    fn identity_route_is_not_registered_without_explicit_enablement() {
-        // The feature flag is evaluated when routes() is called; the default branch is
-        // covered by the absence of a route when the deployment does not opt in.
-        assert!(IDENTITY_PATH.starts_with("/.well-known/"));
+    fn identity_route_requires_explicit_enablement() {
+        assert!(!identity_enabled(None));
+        assert!(!identity_enabled(Some("false")));
+        assert!(identity_enabled(Some("true")));
+        assert!(identity_enabled(Some("TRUE")));
     }
 }
