@@ -4,6 +4,7 @@
  * @date 2026-11-29
  */
 using System.Data;
+using System.Data.Common;
 using System.Globalization;
 using CarMonit.Application.Abstractions;
 using CarMonit.Domain.Vehicles;
@@ -128,13 +129,13 @@ public sealed class CarSuspiciousReviewRepository(IDbConnectionFactory connectio
     }
 
     private static async Task<OriginalSuspicious?> LoadLockedCandidateAsync(
-        IDbConnection connection,
-        IDbTransaction transaction,
+        DbConnection connection,
+        DbTransaction transaction,
         string suspiciousId,
         CancellationToken cancellationToken)
     {
         await using var command = connection.CreateCommand();
-        command.Transaction = (System.Data.Common.DbTransaction)transaction;
+        command.Transaction = transaction;
         command.CommandText = """
             SELECT id, status, pass_type, in_station_id, in_station, in_time,
                    gantry_station_id, gantryt_station, gantry_time

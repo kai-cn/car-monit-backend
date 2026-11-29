@@ -60,18 +60,18 @@ public sealed class RuoYiRedisCarInfoSnapshotRefresher(
         var version = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()
             .ToString(System.Globalization.CultureInfo.InvariantCulture);
         var database = multiplexer.GetDatabase();
-        var transaction = database.CreateTransaction();
+        // MSET writes all three legacy keys in one atomic Redis command and keeps their no-expiry policy.
+        var committed = await database.StringSetAsync(
+            [
+                new KeyValuePair<RedisKey, RedisValue>(CarListJcKey, ids.ToJsonString(Options)),
+                new KeyValuePair<RedisKey, RedisValue>(CarListKey, complete.ToJsonString(Options)),
+                new KeyValuePair<RedisKey, RedisValue>(CarListVersionKey, JsonSerializer.Serialize(version, Options))
+            ]).WaitAsync(cancellationToken).ConfigureAwait(false);
 
-        var compactWrite = transaction.StringSetAsync(CarListJcKey, ids.ToJsonString(Options));
-        var completeWrite = transaction.StringSetAsync(CarListKey, complete.ToJsonString(Options));
-        var versionWrite = transaction.StringSetAsync(CarListVersionKey, JsonSerializer.Serialize(version, Options));
-
-        if (!await transaction.ExecuteAsync().WaitAsync(cancellationToken).ConfigureAwait(false))
+        if (!committed)
         {
-            throw new InvalidOperationException("Redis MULTI/EXEC 未提交车辆共享缓存快照。");
+            throw new InvalidOperationException("Redis MSET 未提交车辆共享缓存快照。");
         }
-
-        await Task.WhenAll(compactWrite, completeWrite, versionWrite).WaitAsync(cancellationToken).ConfigureAwait(false);
         logger.LogInformation("已刷新 Java/API 共用车辆档案缓存；RecordCount={RecordCount} Version={Version}",
             rows.Count, version);
     }

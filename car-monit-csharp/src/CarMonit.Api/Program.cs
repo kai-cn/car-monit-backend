@@ -223,7 +223,6 @@ builder.Services.AddScoped<ICarTrackInfoService, CarTrackInfoService>();
 builder.Services.AddScoped<ICarTrackInfoExcelService, CarTrackInfoExcelService>();
 builder.Services.AddScoped<ICarSuspiciousReviewRepository, CarSuspiciousReviewRepository>();
 builder.Services.AddScoped<ICarSuspiciousReviewService, CarSuspiciousReviewService>();
-builder.Services.AddScoped<ICarInfoRedisSnapshotRefresher, DisabledCarInfoRedisSnapshotRefresher>();
 builder.Services.AddScoped<ICarSuspiciousRepository, CarSuspiciousRepository>();
 builder.Services.AddScoped<ICarSuspiciousCheckRepository, CarSuspiciousCheckRepository>();
 builder.Services.AddScoped<ICarSuspiciousService, CarSuspiciousService>();
