@@ -127,6 +127,8 @@ jobs:
     steps:
       # 拉取仓库源码
       - uses: actions/checkout@v4
+      - name: Install Git in the OpenEuler job container
+        run: dnf install -y git
       - name: Restore read-only Git metadata for the exact build revision
         env:
           GITHUB_TOKEN: ${{ github.token }}
@@ -138,7 +140,7 @@ jobs:
           git remote add origin "${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}.git"
           auth="$(printf 'x-access-token:%s' "${GITHUB_TOKEN}" | base64 | tr -d '\n')"
           git -c "http.${GITHUB_SERVER_URL}/.extraheader=AUTHORIZATION: basic ${auth}" fetch --depth=1 origin "${GITHUB_REF}"
-          git checkout --detach FETCH_HEAD
+          git checkout --force --detach FETCH_HEAD
           test "$(git rev-parse HEAD)" = "${GITHUB_SHA}"
 
 
