@@ -112,7 +112,7 @@ jobs:
           -q
 
   role-list-authorization:
-    name: Controller function-permission tests (JDK 8)
+    name: Controller permissions and workflow ownership tests (JDK 8)
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -125,10 +125,10 @@ jobs:
           java-version: '8'
           cache: maven
 
-      - name: Verify role-list, user-list, and certificate-binding authorization
+      - name: Verify controller permissions and flow-application ownership guards
         run: >-
           mvn -B -pl ruoyi-admin -am
-          -Dtest=SysRoleControllerPermissionTest,SysUserControllerPermissionTest,CarExceptRecordControllerPermissionTest,CarInfoControllerPermissionTest,CarSuspiciousControllerPermissionTest
+          -Dtest=SysRoleControllerPermissionTest,SysUserControllerPermissionTest,CarExceptRecordControllerPermissionTest,CarInfoControllerPermissionTest,CarSuspiciousControllerPermissionTest,FlowApplyInfoControllerPermissionTest,FlowApplyInfoServiceOwnershipTest,FlowApplyInfoMapperSqlSecurityTest,FlowCurrentNodeServiceOwnershipTest
           -Dsurefire.failIfNoSpecifiedTests=false test
 
       - name: Run all tests in admin dependency modules
