@@ -7,8 +7,11 @@ import com.ruoyi.common.utils.Threads;
 import com.ruoyi.common.utils.spring.SpringUtils;
 
 /**
- * 异步任务管理器
- * 
+ * 使用 Spring 管理的 ScheduledExecutorService 延迟提交轻量级 TimerTask。
+ *
+ * <p>任务默认延迟 10ms 执行；该机制不是持久化消息队列，进程退出、线程池拒绝任务或任务执行失败
+ * 都不会由本类提供持久化重试保证。</p>
+ *
  * @author ruoyi
  */
 public class AsyncManager
@@ -39,6 +42,11 @@ public class AsyncManager
      * 执行任务
      * 
      * @param task 任务
+     */
+    /**
+     * 将任务提交到调度线程池，并延迟固定的 10ms 执行。
+     *
+     * @param task 待执行任务
      */
     public void execute(TimerTask task)
     {
