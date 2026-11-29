@@ -22,3 +22,16 @@
 - 性能、安全、HA、部署、灰度和回滚演练未执行。
 
 本报告不将 scaffold 当作业务迁移完成；不得生产部署。最终验收需达到规范第 14 节所有门禁。
+
+ 
+## 车辆域增量验收（2026-11-29）
+
+自动 CI 通过的切片：CarRouteInfo、CarSplitRecord、CarTrackInfo、CarSuspicious/CarSuspiciousCheck base CRUD。最近增加的 manual review 和 archive 代码需以其最新 commit 对应的 GitHub Actions 运行结果为准，不能以早先 CI 结果推断后续提交也已通过。
+
+未执行的生产级验收：
+1. Java 签发的 JWT + Redis LoginUser 真实会话跨语言登录互通。
+2. 实际 MySQL 中人工核实 4 种分支（确认/否认、重复核实、已追缴、车辆档案不存在）差分。
+3. 真实 Redis car_list_jc/car_list 与 Java CarVO 反序列化。
+4. 30 天归档历史表结构对齐、主键冲突回滚、并发调度。
+5. car-monit-api、GaussDB、ES、Redis 故障降级和恢复测试。
+6. 800m 行历史窗口模糊查询、导出、统计压力测试。

@@ -11,3 +11,16 @@
 | R-007 | Date/timezone/decimal/null/enum/排序语义差异 | 中 | 高 | 高 | Java golden cases 差分测试 | 开发中 |
 | R-008 | 每日新增量不能代表峰值，没有 SLO/RTO/RPO | 高 | 高 | 高 | 业务/DBA/运维共同设性能与恢复目标 | 未处理 |
 | R-009 | 当前 host 无业务安全中间件，不能接收业务流量 | 高 | 极高 | 严重 | 完成认证授权、文件防护和安全验证 | 阻塞 |
+
+ 
+## 新增风险（2026-11-29）
+
+| 风险 | 等级 | 当前控制 | 上线前验证 |
+|---|---|---|---|
+| 可疑车辆核实跨表事务字段/金额方向与 Java 样本偏差 | 高 | 单 MySQL 事务和主档 FOR UPDATE；字段按 Java 源码映射 | 用脱敏核实样本比较 car_except_record 的出入口/门架字段、差额正负、状态字段 |
+| 核实后 Redis 车辆快照 Java JSON shape 不一致 | 高 | 使用 Java keys 和 CarVO @type，MSET 原子更新 | 从 Java Fastjson serializer 读取 C# 写入 car_list/car_list_jc 实际值 |
+| Redis 刷新失败和 DB commit 之间存在短暂陈旧窗口 | 中 | API 响应显式 CacheRefreshed=false，不允许客户端重放核实 | 增加可靠 outbox/retry worker，做崩溃恢复测试 |
+| 30 天归档表结构/主键冲突 | 高 | 显式列清单，单事务 INSERT SELECT 后 DELETE | 验证 current/back 表全部列一一对应、历史 ID 冲突时事务回滚 |
+| 30 天归档调度表达式未核实 | 中 | 只迁移 archive service，不注册猜测的 cron | 查出 Java Quartz job 与 cron 后再注册 |
+| 可疑车辆同步签名算法及 IP allowlist 未完成 | 高 | 未暴露公开触发 API | 对照 Java 源码/部署配置核实签名拼接顺序、时间窗、常量时间比较、代理头信任链 |
+| 轨迹地图几何、抓拍附件及异常证据导出未迁移 | 高 | 保留未迁移清单，不提供假数据 | 对照真实样本和文档模板验收 |

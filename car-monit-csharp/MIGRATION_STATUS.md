@@ -32,3 +32,17 @@
 - 查询日期窗口、分页深度、模糊查找、异步导出和 ES 故障隔离规则以 architecture-traffic-query-design.md / TRAFFIC_DATA_CLIENT.md 为准。
 
 **总体结论：迁移未完成，不能切换生产流量。**
+
+ 
+## 2026-11-29 增量迁移记录（车辆及可疑车辆域）
+
+- CarRouteInfo：CRUD、Mapper 查询、Excel 模板导出已提交；CI 通过。
+- CarSplitRecord：CRUD、精确筛选、日期范围、软删除及原始 carSplitRecord.xlsx 模板导出已提交；修正 decimal(19,2) 上限；CI 通过。
+- CarTrackInfo：管理库 car_track_info CRUD 和历史轨迹 API-first 查询已提交；兼容 Java 实际路由 /base/sysutil/carTrackQueryByCarNo，未复制 zdata_trail_tracks；CI 通过。
+- CarSuspicious / CarSuspiciousCheck：当前/历史列表、详情、核实明细 CRUD、分页、Top10、Mapper 筛选和金额/文本容量校验已提交；CI 通过。
+- CarSuspicious 人工核实：主档行锁、当前主档/核实明细/异常追缴记录/车辆档案在同一 MySQL 事务内处理；提交后用 Redis MSET 更新 car_list_jc/car_list/car_list_version。缓存失败返回“DB 已提交、缓存待刷新”，避免客户端重放事务。需在真实数据样本上核对金额方向、状态机及 Fastjson 反序列化。
+- CarSuspicious 30 天归档：新增独立 archive service，使用 Asia/Shanghai 当天零点减 30 天作为 cutoff；先归档有效行，再清理当前表到期行，使用单一事务。Quartz 调度表达式仍待精确迁移，不做猜测。
+- 同步签名任务 /syncSuspiciousCarTask：尚未迁移；正在核对 SHA1 签名串、时间戳字段和来源 IP 规则。在这些安全细节确认之前不会开放触发 endpoint。
+- 异常通行证据报告 /exportAbnormalPassage：尚未迁移；依赖原始轨迹、抓拍附件和路网几何，不能用空模板代替。
+
+最近完成的代码增量不等于生产验收。CI 只验证编译和契约单测；真实 MySQL/Redis/car-monit-api 联调、脱敏样本差分、权限/租户范围和 8 亿级压测仍未完成。
