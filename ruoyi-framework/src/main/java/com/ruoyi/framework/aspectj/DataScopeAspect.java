@@ -169,12 +169,12 @@ public class DataScopeAspect
             }
         }
 
-        if (StringUtils.isNotBlank(sqlString.toString()))
+        if (StringUtils.isNotBlank(sqlString.toString()) && joinPoint != null)
         {
-            Object params = joinPoint.getArgs()[0];
-            if (StringUtils.isNotNull(params) && params instanceof BaseEntity)
+            Object[] args = joinPoint.getArgs();
+            if (args != null && args.length > 0 && args[0] instanceof BaseEntity)
             {
-                BaseEntity baseEntity = (BaseEntity) params;
+                BaseEntity baseEntity = (BaseEntity) args[0];
                 baseEntity.getParams().put(DATA_SCOPE, " AND (" + sqlString.substring(4) + ")");
             }
         }
