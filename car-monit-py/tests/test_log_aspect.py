@@ -91,13 +91,14 @@ def _edit_user(user: SysUser) -> AjaxResult:
 def _export_posts() -> AjaxResult:
     return AjaxResult.success()
 
-@log(title="安全测试", business_type=BusinessType.OTHER, java_method="sensitiveResponse")
+@log(title="安全测试", business_type=BusinessType.OTHER, java_method="sensitiveResponse", exclude_param_names=("businessSecret",))
 def _sensitive_response() -> Dict[str, str]:
     return {
         "accessToken": "access-token-secret",
         "authorization": "authorization-secret",
         "phone": "phone-secret",
         "email": "email-secret",
+        "businessSecret": "business-secret",
         "safeField": "safeValue",
     }
 
@@ -384,6 +385,7 @@ class TestRequestValue:
         assert "access-token-secret" not in result
         assert "authorization-secret" not in result
         assert "phone-secret" not in result
+        assert "business-secret" not in result
         assert "email-secret" not in result
         assert "safeValue" in result
 
