@@ -29,7 +29,10 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * 车辆信息Service业务层处理
+ * 车辆信息业务处理，负责车辆主数据持久化及 Redis 车辆列表缓存刷新。
+ *
+ * <p>部分写操作在数据库事务内执行，但 Redis 缓存刷新不属于数据库事务资源；
+ * 发生数据库回滚时，不能据此推断缓存写入也会自动回滚。</p>
  *
  * @author ruoyi
  * @date 2025-08-18
@@ -109,10 +112,14 @@ public class CarInfoServiceImpl extends ServiceImpl<CarInfoMapper, CarInfo> impl
 
 
     /**
-     * 新增或者修改车辆信息
+     * 新增或修改车辆主数据，并在数据库写入后刷新 Redis 车辆列表。
      *
-     * @param carInfo 车辆信息
-     * @return 结果
+     * <p>方法通过 Spring 事务代理执行，数据库异常按 Exception 回滚；
+     * 车牌重复时直接返回错误结果，不执行后续写入。Redis 刷新发生在数据库事务方法内，
+     * 但 Redis 不参与该数据库事务。</p>
+     *
+     * @param carInfo 车辆信息；是否新增由 id 是否为空决定
+     * @return 操作结果及保存后的车辆 ID
      */
     @Transactional(rollbackFor = Exception.class)
     @Override
@@ -169,10 +176,12 @@ public class CarInfoServiceImpl extends ServiceImpl<CarInfoMapper, CarInfo> impl
     }
 
     /**
-     * 删除车辆信息信息
+     * 删除单条车辆信息，并在删除语句执行后刷新 Redis 车辆列表。
      *
-     * @param id 车辆信息ID
-     * @return 结果
+     * <p>数据库操作受本方法声明的事务管理；Redis 缓存刷新不受数据库回滚直接控制。</p>
+     *
+     * @param id 车辆信息 ID
+     * @return 删除行数对应的操作结果
      */
     @Transactional(rollbackFor = Exception.class)
     public AjaxResult deleteCarInfoById(String id)
@@ -184,10 +193,14 @@ public class CarInfoServiceImpl extends ServiceImpl<CarInfoMapper, CarInfo> impl
 
 
     /**
-     * 导入
+     * 批量导入车辆信息：按记录是否携带 id 分为新增和更新两组，完成数据库写入后刷新 Redis 车辆列表。
      *
-     * @param list
-     * @return
+     * <p>本方法自身未声明 {@code @Transactional}，因此不能将整个导入批次视为由本方法保证的原子事务；
+     * 若调用方没有外层事务，循环新增或批量更新发生异常时，先前已提交的记录可能保留。
+     * Redis 刷新在数据库写入流程之后执行。</p>
+     *
+     * @param list 待导入车辆记录
+     * @return 导入完成后的成功结果
      */
     public AjaxResult doImport(List<CarInfo> list) {
         if (null != list && list.size() > 0) {
