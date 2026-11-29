@@ -30,5 +30,7 @@ public sealed record RuoYiLoginUserRecord(
 /// <param name="RoleKey">角色权限标识。</param>
 /// <param name="RoleSort">角色排序值。</param>
 /// <param name="DataScope">RuoYi 数据权限范围编码。</param>
+/// <param name="Status">sys_role.status；Java 角色列表会保留停用角色。</param>
+/// <param name="DeleteFlag">sys_role.del_flag；仅逻辑删除角色不纳入列表。</param>
 public sealed record RuoYiLoginRoleRecord(
     string RoleId, string RoleName, string RoleKey, string RoleSort, string DataScope, string Status, string DeleteFlag);
