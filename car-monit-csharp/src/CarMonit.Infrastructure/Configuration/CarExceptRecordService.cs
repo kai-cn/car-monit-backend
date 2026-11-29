@@ -24,4 +24,14 @@ public sealed class CarExceptRecordService(ICarExceptRecordRepository repository
     /// <inheritdoc/>
     public Task<CarExceptRecord?> FindByIdAsync(string id, CancellationToken cancellationToken = default) =>
         repository.FindByIdAsync(id, cancellationToken);
+    /// <inheritdoc/>
+    public Task<(IReadOnlyList<CarExceptRecord> Rows, long Total)> QueryOrganizationPageAsync(
+        CarExceptRecordQuery query, int pageNum, int pageSize, CancellationToken cancellationToken = default) =>
+        repository.QueryOrganizationPageAsync(query, Math.Max(1, pageNum), Math.Clamp(pageSize, 1, 200), cancellationToken);
+
+    /// <inheritdoc/>
+    public Task<CarExceptRecordSaveResult> SaveAsync(
+        CarExceptRecord item, long userId, long? epsId, long? tenantId, CancellationToken cancellationToken = default) =>
+        repository.SaveAsync(item, userId, epsId, tenantId, cancellationToken);
 }
+
