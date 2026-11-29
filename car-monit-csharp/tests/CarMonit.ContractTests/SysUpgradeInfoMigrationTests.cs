@@ -3,10 +3,12 @@
  * @author GPT-6
  * @date 2026-11-29 23:40:00
  */
+using System.Reflection;
 using CarMonit.Api.Controllers;
 using CarMonit.Application.Configuration;
 using CarMonit.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
 using NUnit.Framework;
 
 namespace CarMonit.ContractTests;
