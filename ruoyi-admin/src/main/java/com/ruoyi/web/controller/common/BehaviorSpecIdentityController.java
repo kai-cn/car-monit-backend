@@ -77,6 +77,10 @@ public class BehaviorSpecIdentityController
             }
             Properties properties = new Properties();
             properties.load(input);
+            if (!"false".equalsIgnoreCase(properties.getProperty("git.dirty", "")))
+            {
+                return "";
+            }
             return properties.getProperty("git.commit.id.full", "");
         }
         catch (IOException exception)
