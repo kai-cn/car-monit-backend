@@ -5,6 +5,7 @@ import json
 
 import pytest
 
+from app.api.common import behavior_spec_identity_controller as identity_controller
 from app.api.common.behavior_spec_identity_controller import (
     build_identity_payload,
     create_behavior_spec_identity_router,
@@ -26,7 +27,7 @@ def test_identity_payload_contains_exact_contract_fields() -> None:
 
 def test_identity_router_returns_no_store_json(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("BEHAVIOR_SPEC_ENVIRONMENT_ID", "behavior-spec-isolated")
-    monkeypatch.setenv("BEHAVIOR_SPEC_PYTHON_BUILD_REF", "b" * 40)
+    monkeypatch.setattr(identity_controller, "BUILD_REF", "b" * 40)
     router = create_behavior_spec_identity_router()
     route = next(route for route in router.routes if route.path.endswith("/identity"))
 
@@ -52,6 +53,14 @@ def test_identity_router_returns_no_store_json(monkeypatch: pytest.MonkeyPatch) 
         ("behavior-spec-isolated", ""),
     ],
 )
+def test_runtime_identity_does_not_read_build_ref_from_environment(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("BEHAVIOR_SPEC_ENVIRONMENT_ID", "behavior-spec-isolated")
+    monkeypatch.setenv("BEHAVIOR_SPEC_PYTHON_BUILD_REF", "f" * 40)
+    monkeypatch.setattr(identity_controller, "BUILD_REF", "unknown")
+    with pytest.raises(ValueError):
+        create_behavior_spec_identity_router()
+
+
 def test_identity_payload_rejects_invalid_environment_or_build(
     environment_id: str,
     build_ref: str,
