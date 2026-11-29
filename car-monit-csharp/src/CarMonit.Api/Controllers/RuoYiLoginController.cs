@@ -17,6 +17,7 @@ namespace CarMonit.Api.Controllers;
 /// <summary>RuoYi 登录、用户身份信息和注销接口。</summary>
 /// <param name="loginService">登录验证与 Java session 签发服务。</param>
 /// <param name="sessionStore">读取当前会话并执行注销。</param>
+/// <param name="userRepository">从后台 MySQL 加载用户菜单树。</param>
 [ApiController]
 public sealed class RuoYiLoginController(
     IRuoYiLoginService loginService,
