@@ -37,10 +37,7 @@ from app.common.constant.cache_constants import REPEAT_SUBMIT_KEY
 from app.common.core.redis.redis_cache import RedisCache, get_redis_cache
 from app.common.utils.security_utils import get_login_user
 from app.common.utils.time_unit import TimeUnit
-from app.framework.interceptor.repeat_submit_interceptor import (
-    RepeatSubmitInterceptor,
-    _now_millis,
-)
+from app.framework.interceptor.repeat_submit_interceptor import RepeatSubmitInterceptor
 from app.settings import get_settings
 
 logger = logging.getLogger("app.framework.interceptor.impl.same_url_data_interceptor")
