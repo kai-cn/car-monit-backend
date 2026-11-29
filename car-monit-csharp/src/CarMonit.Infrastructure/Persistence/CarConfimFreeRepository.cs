@@ -313,9 +313,9 @@ public sealed class CarConfimFreeRepository(IDbConnectionFactory connectionFacto
 
             if(external||aduitList.Count>0)
             {
-                var ids=AddIdParams(db,tx,exceptIds,"@exception");
                 await using var updateException=db.CreateCommand();
                 updateException.Transaction=tx;
+                var ids=AddIdParams(updateException,exceptIds,"@exception");
                 updateException.CommandText=$"UPDATE car_except_record SET status='1',confirm_id=@confirmId WHERE id IN ({string.Join(",",ids)})";
                 Add(updateException,"@confirmId",item.Id!);
                 await updateException.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
@@ -324,9 +324,9 @@ public sealed class CarConfimFreeRepository(IDbConnectionFactory connectionFacto
                     .Distinct(StringComparer.Ordinal).ToArray();
                 if(carIds.Length>0)
                 {
-                    var carParams=AddIdParams(db,tx,carIds,"@car");
                     await using var updateSuspicious=db.CreateCommand();
                     updateSuspicious.Transaction=tx;
+                    var carParams=AddIdParams(updateSuspicious,carIds,"@car");
                     updateSuspicious.CommandText=$"UPDATE car_suspicious SET status='1' WHERE id IN ({string.Join(",",carParams)})";
                     await updateSuspicious.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
                 }
@@ -354,9 +354,9 @@ public sealed class CarConfimFreeRepository(IDbConnectionFactory connectionFacto
         await using var tx=await db.BeginTransactionAsync(IsolationLevel.Serializable,cancellationToken).ConfigureAwait(false);
         try
         {
-            var names=AddIdParams(db,tx,keys,"@id");
             await using var query=db.CreateCommand();
             query.Transaction=tx;
+            var names=AddIdParams(query,keys,"@id");
             query.CommandText=$"SELECT id,except_ids FROM car_confim_free WHERE del_flag='0' AND id IN ({string.Join(",",names)}) FOR UPDATE";
             var parentRows=new List<(string Id,string ExceptIds)>();
             await using(var reader=await query.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false))
@@ -373,24 +373,24 @@ public sealed class CarConfimFreeRepository(IDbConnectionFactory connectionFacto
             var exceptionIds=parentRows.SelectMany(x=>x.ExceptIds.Split(',',StringSplitOptions.RemoveEmptyEntries|StringSplitOptions.TrimEntries))
                 .Distinct(StringComparer.Ordinal).ToArray();
             var confirmationIds=parentRows.Select(x=>x.Id).ToArray();
-            var confirmNames=AddIdParams(db,tx,confirmationIds,"@confirm");
             await using var deleteAduit=db.CreateCommand();
             deleteAduit.Transaction=tx;
+            var confirmNames=AddIdParams(deleteAduit,confirmationIds,"@confirm");
             deleteAduit.CommandText=$"DELETE FROM car_aduit_free WHERE confirm_id IN ({string.Join(",",confirmNames)})";
             await deleteAduit.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
 
             if(exceptionIds.Length>0)
             {
-                var exceptionNames=AddIdParams(db,tx,exceptionIds,"@exception");
                 await using var reset=db.CreateCommand();
                 reset.Transaction=tx;
+                var exceptionNames=AddIdParams(reset,exceptionIds,"@exception");
                 reset.CommandText=$"UPDATE car_except_record SET status='0',confirm_id=NULL WHERE id IN ({string.Join(",",exceptionNames)})";
                 await reset.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
             }
 
-            var softNames=AddIdParams(db,tx,confirmationIds,"@soft");
             await using var soft=db.CreateCommand();
             soft.Transaction=tx;
+            var softNames=AddIdParams(soft,confirmationIds,"@soft");
             soft.CommandText=$"UPDATE car_confim_free SET del_flag='1',update_time=@now WHERE del_flag='0' AND id IN ({string.Join(",",softNames)})";
             Add(soft,"@now",ChinaNow());
             var affected=await soft.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
@@ -407,9 +407,9 @@ public sealed class CarConfimFreeRepository(IDbConnectionFactory connectionFacto
     private static async Task<List<LockedExceptionRecord>> LockExceptionRowsAsync(
         DbConnection db,DbTransaction tx,IReadOnlyList<string> ids,CancellationToken cancellationToken)
     {
-        var names=AddIdParams(db,tx,ids,"@lockException");
         await using var command=db.CreateCommand();
         command.Transaction=tx;
+        var names=AddIdParams(command,ids,"@lockException");
         command.CommandText=$"SELECT id,car_id,car_no,dif_amount,escaped_type FROM car_except_record WHERE del_flag='0' AND id IN ({string.Join(",",names)}) FOR UPDATE";
         var result=new List<LockedExceptionRecord>();
         await using var reader=await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
@@ -428,10 +428,10 @@ public sealed class CarConfimFreeRepository(IDbConnectionFactory connectionFacto
     private static async Task<bool> FindDuplicateWithinTransactionAsync(
         DbConnection db,DbTransaction tx,IReadOnlyList<string> exceptionIds,CancellationToken cancellationToken)
     {
-        var names=AddIdParams(db,tx,exceptionIds,"@duplicate");
-        var terms=names.Select(name=>$"FIND_IN_SET({name},except_ids)>0");
         await using var command=db.CreateCommand();
         command.Transaction=tx;
+        var names=AddIdParams(command,exceptionIds,"@duplicate");
+        var terms=names.Select(name=>$"FIND_IN_SET({name},except_ids)>0");
         command.CommandText=$"SELECT id FROM car_confim_free WHERE del_flag='0' AND ({string.Join(" OR ",terms)}) LIMIT 1 FOR UPDATE";
         return await command.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false)is not null;
     }
@@ -442,7 +442,7 @@ public sealed class CarConfimFreeRepository(IDbConnectionFactory connectionFacto
         {
             ["id"]=item.Id,["car_id"]=item.CarId,["car_no"]=item.CarNo,["car_type"]=item.CarType,
             ["car_vehicle"]=item.CarVehicle,["link_name"]=item.LinkName,["link_phone"]=item.LinkPhone,
-            ["org_id"]=item.OrgId,["user_ids"]=item.UserIds,["user_names"]=item.UserNames,
+            ["org_id"]=item.OrgId,["org_name"]=item.OrgName,["user_ids"]=item.UserIds,["user_names"]=item.UserNames,
             ["amount"]=item.Amount,["aduit_amount"]=item.AduitAmount,["except_ids"]=item.ExceptIds,
             ["escaped_types"]=item.EscapedTypes,["back_col1"]=item.BackCol1,["back_col2"]=item.BackCol2,
             ["remark"]=item.Remark,["status"]=item.Status,["sort"]=item.Sort,["eps_id"]=item.EpsId,
@@ -502,16 +502,14 @@ public sealed class CarConfimFreeRepository(IDbConnectionFactory connectionFacto
         return values;
     }
 
-    private static IReadOnlyList<string> AddIdParams(DbConnection db,DbTransaction tx,IReadOnlyList<string> values,string prefix)
+    private static IReadOnlyList<string> AddIdParams(DbCommand command,IReadOnlyList<string> values,string prefix)
     {
         var names=new List<string>(values.Count);
         for(var i=0;i<values.Count;i++)
         {
             var name=$"{prefix}{i}";
             names.Add(name);
-            using var command=db.CreateCommand();
-            command.Transaction=tx;
-            // Parameter values are returned to caller via SQL helper methods instead of shared command state.
+            Add(command,name,values[i]);
         }
         return names;
     }
