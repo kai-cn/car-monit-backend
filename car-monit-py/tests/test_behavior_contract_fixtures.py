@@ -8,6 +8,11 @@ from typing import Any, Dict
 
 import pytest
 
+from app.common.core.domain.entity.sys_role import SysRole
+from app.common.core.domain.entity.sys_user import SysUser
+from app.common.core.domain.model.login_user import LoginUser
+from app.framework.aspectj import data_scope_aspect as aspect
+
 ROOT = Path(__file__).resolve().parents[2]
 CONTRACTS = ROOT / "docs" / "behavior-contracts" / "security"
 
@@ -72,3 +77,48 @@ def test_contract_fixture_contains_required_cases(name: str, required_ids: set[s
     contract = _load_contract(name)
     actual_ids = {case["id"] for case in contract["cases"]}
     assert required_ids <= actual_ids
+
+
+@pytest.mark.parametrize(
+    "case_id",
+    ["empty-roles-deny-all", "all-grant-clears-stale-predicate", "department-scope"],
+)
+def test_datascope_adapter_executes_shared_contract_case(
+    case_id: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    contract = _load_contract("datascope.v1.json")
+    case = next(item for item in contract["cases"] if item["id"] == case_id)
+    principal = case["input"]["principal"]
+    scope_map = {
+        "ALL": aspect.DATA_SCOPE_ALL,
+        "CUSTOM": aspect.DATA_SCOPE_CUSTOM,
+        "DEPT": aspect.DATA_SCOPE_DEPT,
+        "DEPT_AND_CHILD": aspect.DATA_SCOPE_DEPT_AND_CHILD,
+        "SELF": aspect.DATA_SCOPE_SELF,
+    }
+    roles = [
+        SysRole(role_id=role.get("roleId"), data_scope=scope_map.get(role.get("scope"), role.get("scope")))
+        for role in principal.get("roles", [])
+    ]
+    user = SysUser(
+        user_id=principal.get("userId"),
+        dept_id=principal.get("departmentId"),
+        admin=principal.get("administrator", False),
+        roles=roles,
+    )
+    entity = SysUser(params=case["input"].get("requestParameters", {}).copy())
+    monkeypatch.setattr(aspect, "_current_login_user", lambda: LoginUser(user=user))
+
+    aspect.apply_data_scope(entity, "d", "u")
+
+    decision = case["expected"]["decision"]
+    if decision == "unrestricted":
+        assert "dataScope" not in entity.params
+    elif decision == "deny_all":
+        assert "1=0" in entity.params["dataScope"]
+        assert "1=1" not in entity.params["dataScope"]
+    else:
+        predicate = case["expected"]["predicate"]
+        assert predicate["op"] == "eq"
+        if predicate["field"] == "department.id":
+            assert f"d.dept_id = {predicate['value']}" in entity.params["dataScope"]
