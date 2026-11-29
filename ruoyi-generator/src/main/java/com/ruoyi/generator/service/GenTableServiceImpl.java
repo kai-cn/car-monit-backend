@@ -33,7 +33,9 @@ import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.IOException;
 import java.io.StringWriter;
+import java.nio.file.Files;
 import java.nio.file.InvalidPathException;
+import java.nio.file.LinkOption;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.*;
@@ -819,7 +821,7 @@ public class GenTableServiceImpl implements IGenTableService {
         }
 
         try {
-            Path allowedRoot = Paths.get(allowedRootValue).toAbsolutePath().normalize();
+            Path allowedRoot = resolveExistingPath(Paths.get(allowedRootValue));
             String genPath = table.getGenPath();
             Path outputRoot;
             if (StringUtils.isBlank(genPath) || StringUtils.equals(genPath, "/")) {
@@ -831,17 +833,43 @@ public class GenTableServiceImpl implements IGenTableService {
                         : allowedRoot.resolve(requestedRoot).normalize();
             }
 
+            outputRoot = resolveExistingPath(outputRoot);
             if (!outputRoot.startsWith(allowedRoot)) {
                 throw new CustomException("代码生成路径超出允许的输出目录");
             }
 
-            Path target = outputRoot.resolve(VelocityUtils.getFileName(template, table)).normalize();
+            Path target = resolveExistingPath(outputRoot.resolve(VelocityUtils.getFileName(template, table)));
             if (!target.startsWith(outputRoot) || !target.startsWith(allowedRoot)) {
                 throw new CustomException("代码生成文件路径超出允许的输出目录");
             }
             return target.toString();
         } catch (InvalidPathException e) {
             throw new CustomException("代码生成路径格式不正确");
+        } catch (IOException e) {
+            throw new CustomException("无法安全解析代码生成路径");
         }
+    }
+
+    /**
+     * 解析路径中已存在的最长前缀，跟随符号链接后再追加尚不存在的路径部分。
+     *
+     * <p>仅使用 normalize/startsWith 无法阻止允许根目录内的符号链接指向根目录之外；
+     * 因此必须对已存在前缀调用 toRealPath。</p>
+     *
+     * @param path 待解析路径
+     * @return 已解析物理前缀与剩余路径组合后的规范化路径
+     * @throws IOException 已存在路径无法解析时抛出
+     */
+    private static Path resolveExistingPath(Path path) throws IOException {
+        Path normalized = path.toAbsolutePath().normalize();
+        Path existing = normalized;
+        while (existing != null && !Files.exists(existing, LinkOption.NOFOLLOW_LINKS)) {
+            existing = existing.getParent();
+        }
+        if (existing == null) {
+            return normalized;
+        }
+        Path realExisting = existing.toRealPath();
+        return realExisting.resolve(existing.relativize(normalized)).normalize();
     }
 }
