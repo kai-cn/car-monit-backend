@@ -2,6 +2,7 @@ package com.ruoyi.flow.mapper;
 
 import com.ruoyi.flow.domain.FlowApplyInfo;
 import org.springframework.stereotype.Repository;
+import org.apache.ibatis.annotations.Param;
 
 import java.util.List;
 
@@ -45,6 +46,21 @@ public interface FlowApplyInfoMapper
      * @return 结果
      */
     public int updateFlowApplyInfo(FlowApplyInfo flowApplyInfo);
+
+    /**
+     * Update a non-deleted application only when it is still owned by the supplied creator.
+     */
+    int updateFlowApplyInfoForOwner(FlowApplyInfo flowApplyInfo);
+
+    /**
+     * Soft-delete one application only when it is still owned by the supplied creator.
+     */
+    int deleteFlowApplyInfoByIdForOwner(@Param("id") String id, @Param("createBy") Long createBy);
+
+    /**
+     * Soft-delete applications only when every selected row belongs to the supplied creator.
+     */
+    int deleteFlowApplyInfoByIdsForOwner(@Param("ids") String[] ids, @Param("createBy") Long createBy);
 
     /**
      * 删除我的申请

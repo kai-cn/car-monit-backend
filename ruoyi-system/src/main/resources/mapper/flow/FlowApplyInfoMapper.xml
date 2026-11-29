@@ -151,6 +151,52 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
         where ID = #{id}
     </update>
 
+    <update id="updateFlowApplyInfoForOwner" parameterType="FlowApplyInfo">
+        update flow_apply_info
+        <trim prefix="SET" suffixOverrides=",">
+            <if test="entrustInfo != null">entrust_info = #{entrustInfo},</if>
+            <if test="billOid != null">BILL_OID = #{billOid},</if>
+            <if test="bussType != null">BUSS_TYPE = #{bussType},</if>
+            <if test="flowRuid != null">FLOW_RUID = #{flowRuid},</if>
+            <if test="msgTitle != null">MSG_TITLE = #{msgTitle},</if>
+            <if test="msgContext != null">MSG_CONTEXT = #{msgContext},</if>
+            <if test="msgType != null">MSG_TYPE = #{msgType},</if>
+            <if test="msgUrl != null">MSG_URL = #{msgUrl},</if>
+            <if test="applyName != null">APPLY_NAME = #{applyName},</if>
+            <if test="currentOid != null">CURRENT_OID = #{currentOid},</if>
+            <if test="pcOid != null">PC_OID = #{pcOid},</if>
+            <if test="backCol1 != null">BACK_COL1 = #{backCol1},</if>
+            <if test="backCol2 != null">BACK_COL2 = #{backCol2},</if>
+            <if test="backCol3 != null">BACK_COL3 = #{backCol3},</if>
+            <if test="flowStatus != null">FLOW_STATUS = #{flowStatus},</if>
+            <if test="sort != null">sort = #{sort},</if>
+            <if test="updateBy != null">update_by = #{updateBy},</if>
+            <if test="updateTime != null">update_time = #{updateTime},</if>
+        </trim>
+        where ID = #{id}
+          and create_by = #{createBy}
+          and del_flag = '0'
+    </update>
+
+    <update id="deleteFlowApplyInfoByIdForOwner">
+        update flow_apply_info
+        set del_flag = '1'
+        where ID = #{id}
+          and create_by = #{createBy}
+          and del_flag = '0'
+    </update>
+
+    <update id="deleteFlowApplyInfoByIdsForOwner">
+        update flow_apply_info
+        set del_flag = '1'
+        where create_by = #{createBy}
+          and del_flag = '0'
+          and ID in
+        <foreach item="id" collection="ids" open="(" separator="," close=")">
+            #{id}
+        </foreach>
+    </update>
+
     <update id="deleteFlowApplyInfoById" parameterType="String">
         update flow_apply_info set del_flag = '1' where ID = #{id}
     </update>

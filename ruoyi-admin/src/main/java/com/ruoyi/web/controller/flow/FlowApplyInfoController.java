@@ -61,6 +61,8 @@ public class FlowApplyInfoController extends BaseController
     @GetMapping("/export")
     public AjaxResult export(FlowApplyInfo flowApplyInfo)
     {
+        // This endpoint has no dedicated export permission in the menu seed; keep the export self-scoped.
+        flowApplyInfo.setCreateBy(SecurityUtils.getUserId());
         List<FlowApplyInfo> list = flowApplyInfoService.selectFlowApplyInfoList(flowApplyInfo);
         ExcelUtil<FlowApplyInfo> util = new ExcelUtil<FlowApplyInfo>(FlowApplyInfo.class);
         return util.exportExcel(list, "我的申请数据");
@@ -69,11 +71,21 @@ public class FlowApplyInfoController extends BaseController
     /**
      * 获取我的申请详细信息
      */
-    // @PreAuthorize("@ss.hasPermi('flow:applyinfo:query')")
+    @PreAuthorize("@ss.hasPermi('flow:applyinfo:query')")
     @GetMapping(value = "/{id}")
     public AjaxResult getInfo(@PathVariable("id") String id)
     {
-        return AjaxResult.success(flowApplyInfoService.selectFlowApplyInfoById(id));
+        FlowApplyInfo applyInfo = flowApplyInfoService.selectFlowApplyInfoById(id);
+        if (applyInfo == null || !"0".equals(applyInfo.getDelFlag()))
+        {
+            return AjaxResult.error("申请不存在或无权查看");
+        }
+        if (!flowApplyInfoService.isCreatedByCurrentUser(applyInfo)
+                && !SecurityUtils.hasPermi("flow:applyinfo:list"))
+        {
+            return AjaxResult.error("申请不存在或无权查看");
+        }
+        return AjaxResult.success(applyInfo);
     }
 
     /**
