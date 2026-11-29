@@ -11,7 +11,6 @@ import (
 
 func TestBehaviorSpecIdentityHandlerReturnsExactContract(t *testing.T) {
 	t.Setenv("BEHAVIOR_SPEC_ENVIRONMENT_ID", "behavior-spec-isolated")
-	t.Setenv("BEHAVIOR_SPEC_GO_BUILD_REF", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa")
 
 	identityHandler, err := newBehaviorSpecIdentityHandler(
 		"behavior-spec-isolated",
