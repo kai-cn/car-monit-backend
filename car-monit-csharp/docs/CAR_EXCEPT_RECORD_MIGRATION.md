@@ -22,6 +22,6 @@
 
 ## 待完成/待集成
 
-- GET /export 与 /exportOrgId 已用原 exportCarExcept.xlsx 模板实现，保留 3 层分组表头、21 列占位及 Java 的 car_type/car_vehicle/escaped_type 字典翻译。多表头 Excel 导入尚未迁移；它还依赖 car_info、ODS 收费站数据及多个字典转换，应单独验收。
+- GET /export 与 /exportOrgId 已用原 exportCarExcept.xlsx 模板实现，保留 3 层分组表头、21 列占位及 Java 的 car_type/car_vehicle/escaped_type 字典翻译。POST /import 已按 carExceptExport.xlsx 三层表头与 22 个逻辑位置迁移（数据字段按 Java strNum 跳过汇总列），导入最大 10 MiB/10000 行/100 条错误；按 car_type_change、plate_color、escaped_type 字典转换，使用 ods_szdn_toll 的收费站名/编号，并按车牌+入口时间 upsert。
 - 真实 MySQL SERIALIZABLE 区间并发、补缴删除竞态与跨模块 car_info 汇总需在集成环境验证。
 - Java 侧通过事务事件/其他服务更新状态的调用路径需要进一步搜索，确认 C# 的 UpdateStatusAsync 已被完整接入对应补缴业务。

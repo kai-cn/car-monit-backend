@@ -11,9 +11,10 @@ namespace CarMonit.Api.Controllers;
 /// <summary>异常车辆流水管理入口，对应 Java /manager/exceptrecord。</summary>
 /// <param name="service">异常流水业务服务。</param>
 /// <param name="excelService">原 Java exportCarExcept.xlsx 模板导出服务。</param>
+/// <param name="importService">原 Java 22 逻辑列/三行表头 XLSX 导入服务。</param>
 [ApiController]
 [Route("/manager/exceptrecord")]
-public sealed class CarExceptRecordController(ICarExceptRecordService service, ICarExceptRecordExcelService excelService) : ControllerBase
+public sealed class CarExceptRecordController(ICarExceptRecordService service, ICarExceptRecordExcelService excelService, ICarExceptRecordImportService importService) : ControllerBase
 {
     /// <summary>按异常车辆流水条件查询列表。</summary>
     /// <param name="query">与 Java CarExceptRecordMapper 默认列表筛选项对应。</param>
@@ -174,6 +175,32 @@ public sealed class CarExceptRecordController(ICarExceptRecordService service, I
     {
         var confirmId=await service.GetConfirmIdAsync(id,cancellationToken).ConfigureAwait(false);
         return Ok(AjaxResult.Success(confirmId));
+    }
+
+    /// <summary>导入 Java carExceptExport.xlsx 多级表头异常流水，完成字典/车牌/收费站转换后按车牌和入口时间 upsert。</summary>
+    /// <param name="file">原始 xlsx 文件，必须包含三行表头及 21 列数据区域。</param>
+    /// <param name="cancellationToken">文件、字典、ODS 查询和数据库写入取消信号。</param>
+    /// <returns>AjaxResult.data 为导入记录；校验失败时为最多 100 条 Excel 行级错误。</returns>
+    /// <remarks>文件最大 10 MiB，最多处理 10000 行；全部校验通过后才开始车辆和流水写入。</remarks>
+    [HttpPost("import")]
+    [Consumes("multipart/form-data")]
+    [RequestSizeLimit(10 * 1024 * 1024)]
+    public async Task<ActionResult<AjaxResult>> Import(
+        [FromForm] IFormFile? file,CancellationToken cancellationToken=default)
+    {
+        if(file is null||file.Length<=0)
+            return Ok(AjaxResult.Error("请上传Excel文件(.xlsx)"));
+        if(file.Length>10*1024*1024)
+            return StatusCode(StatusCodes.Status413PayloadTooLarge,AjaxResult.Error("Excel 文件不能超过 10 MiB。"));
+        if(!string.Equals(Path.GetExtension(file.FileName),".xlsx",StringComparison.OrdinalIgnoreCase))
+            return Ok(AjaxResult.Error("请上传Excel文件(.xlsx)"));
+
+        await using var input=file.OpenReadStream();
+        var result=await importService.ImportAsync(
+            input,GetUserId(),GetEpsId(),GetTenantId(),cancellationToken).ConfigureAwait(false);
+        if(result.Errors.Count>0)
+            return Ok(AjaxResult.Error("error",result.Errors));
+        return Ok(AjaxResult.Success("数据导入成功",result.Items));
     }
 
     private async Task<ActionResult<TableDataInfo>> PageAsync(
