@@ -54,18 +54,20 @@ class DataScopeAspectSecurityTest
     }
 
     @Test
-    void emptyRoleSetRemovesCallerSuppliedSqlFragment()
+    void emptyRoleSetFailsClosedInsteadOfRemovingOnlyFilter()
     {
         SysUser user = user(100L, 20L);
         SysRole query = queryWithUntrustedScope();
 
         DataScopeAspect.dataScopeFilter(joinPoint(query), user, "d", "u");
 
-        assertFalse(query.getParams().containsKey(DataScopeAspect.DATA_SCOPE));
+        String scope = query.getParams().get(DataScopeAspect.DATA_SCOPE).toString();
+        assertTrue(scope.contains("1=0"));
+        assertFalse(scope.contains(ATTACKER_SQL));
     }
 
     @Test
-    void nullRoleCollectionRemovesCallerSuppliedSqlFragment()
+    void nullRoleCollectionFailsClosed()
     {
         SysUser user = user(100L, 20L);
         user.setRoles(null);
@@ -73,7 +75,30 @@ class DataScopeAspectSecurityTest
 
         DataScopeAspect.dataScopeFilter(joinPoint(query), user, "d", "u");
 
-        assertFalse(query.getParams().containsKey(DataScopeAspect.DATA_SCOPE));
+        assertTrue(query.getParams().get(DataScopeAspect.DATA_SCOPE).toString().contains("1=0"));
+    }
+
+    @Test
+    void unknownRoleScopeFailsClosed()
+    {
+        SysUser user = user(100L, 20L, role(30L, "unknown"));
+        SysRole query = queryWithUntrustedScope();
+
+        DataScopeAspect.dataScopeFilter(joinPoint(query), user, "d", "u");
+
+        String scope = query.getParams().get(DataScopeAspect.DATA_SCOPE).toString();
+        assertTrue(scope.contains("1=0"));
+        assertFalse(scope.contains(ATTACKER_SQL));
+    }
+
+    @Test
+    void nullUserFailsClosed()
+    {
+        SysRole query = queryWithUntrustedScope();
+
+        DataScopeAspect.dataScopeFilter(joinPoint(query), null, "d", "u");
+
+        assertTrue(query.getParams().get(DataScopeAspect.DATA_SCOPE).toString().contains("1=0"));
     }
 
     @Test
