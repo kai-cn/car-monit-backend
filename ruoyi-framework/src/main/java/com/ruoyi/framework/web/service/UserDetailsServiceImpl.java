@@ -15,9 +15,13 @@ import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.stereotype.Service;
 
 /**
- * 用户验证处理
+ * 根据登录账号加载认证所需的用户资料和菜单权限。
  *
- * @author ruoyiloadUserByUsername
+ * <p>账号不存在、已删除或已停用时分别抛出对应认证异常；通过这些检查后，
+ * 使用用户资料及 SysPermissionService#getMenuPermission 构造 LoginUser。
+ * 账号状态检查发生在本服务中，而不是依赖 LoginUser 的 UserDetails 状态标志方法。</p>
+ *
+ * @author ruoyi
  */
 @Service
 public class UserDetailsServiceImpl implements UserDetailsService
@@ -30,6 +34,14 @@ public class UserDetailsServiceImpl implements UserDetailsService
     @Autowired
     private SysPermissionService permissionService;
 
+    /**
+     * 加载账号并检查删除、停用状态。
+     *
+     * @param username 登录账号
+     * @return 包含用户资料和菜单权限的认证主体
+     * @throws UsernameNotFoundException 账号不存在时抛出
+     * @throws BaseException 账号已删除或已停用时抛出
+     */
     @Override
     public UserDetails loadUserByUsername(String username) throws UsernameNotFoundException
     {
@@ -53,6 +65,12 @@ public class UserDetailsServiceImpl implements UserDetailsService
         return createLoginUser(user);
     }
 
+    /**
+     * 将用户实体和当前菜单权限集合封装为登录主体。
+     *
+     * @param user 已完成账号状态检查的用户实体
+     * @return Spring Security 用户详情对象
+     */
     public UserDetails createLoginUser(SysUser user)
     {
         return new LoginUser(user, permissionService.getMenuPermission(user));
