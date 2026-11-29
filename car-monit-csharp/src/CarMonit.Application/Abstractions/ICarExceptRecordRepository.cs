@@ -1,5 +1,5 @@
 /*
- * @description 定义异常追缴流水的只读列表、分页和详情仓储边界。
+ * @description 定义异常追缴流水查询、分页与原子保存仓储边界。
  * @author GPT-6
  * @date 2026-11-29
  */
@@ -11,10 +11,40 @@ namespace CarMonit.Application.Abstractions;
 /// <summary>异常追缴记录仓储接口。</summary>
 public interface ICarExceptRecordRepository
 {
-    /// <summary>按 Mapper 筛选条件查询异常追缴记录。</summary>
+    /// <summary>按 Mapper 筛选条件查询有效异常流水。</summary>
+    /// <param name="query">查询条件。</param>
+    /// <param name="cancellationToken">操作取消信号。</param>
+    /// <returns>查询结果。</returns>
     Task<IReadOnlyList<CarExceptRecord>> QueryAsync(CarExceptRecordQuery query, CancellationToken cancellationToken = default);
-    /// <summary>分页查询异常追缴记录。</summary>
+
+    /// <summary>按默认排序分页查询异常流水。</summary>
+    /// <param name="query">查询条件。</param>
+    /// <param name="pageNum">一基页码。</param>
+    /// <param name="pageSize">页大小。</param>
+    /// <param name="cancellationToken">操作取消信号。</param>
+    /// <returns>分页结果。</returns>
     Task<(IReadOnlyList<CarExceptRecord> Rows, long Total)> QueryPageAsync(CarExceptRecordQuery query, int pageNum, int pageSize, CancellationToken cancellationToken = default);
-    /// <summary>按主键查询单条异常追缴记录。</summary>
+
+    /// <summary>按机构范围和差额倒序分页查询异常流水。</summary>
+    /// <param name="query">包含 OrgId 的查询条件。</param>
+    /// <param name="pageNum">一基页码。</param>
+    /// <param name="pageSize">页大小。</param>
+    /// <param name="cancellationToken">操作取消信号。</param>
+    /// <returns>分页结果。</returns>
+    Task<(IReadOnlyList<CarExceptRecord> Rows, long Total)> QueryOrganizationPageAsync(CarExceptRecordQuery query, int pageNum, int pageSize, CancellationToken cancellationToken = default);
+
+    /// <summary>按主键读取记录。</summary>
+    /// <param name="id">异常流水 ID。</param>
+    /// <param name="cancellationToken">操作取消信号。</param>
+    /// <returns>记录或 null。</returns>
     Task<CarExceptRecord?> FindByIdAsync(string id, CancellationToken cancellationToken = default);
+
+    /// <summary>执行时间冲突检查、流水 upsert 和车辆摘要刷新。</summary>
+    /// <param name="item">异常流水实体。</param>
+    /// <param name="userId">操作者 ID。</param>
+    /// <param name="epsId">管理中心 ID。</param>
+    /// <param name="tenantId">租户 ID。</param>
+    /// <param name="cancellationToken">操作取消信号。</param>
+    /// <returns>保存状态和记录 ID。</returns>
+    Task<CarExceptRecordSaveResult> SaveAsync(CarExceptRecord item, long userId, long? epsId, long? tenantId, CancellationToken cancellationToken = default);
 }
