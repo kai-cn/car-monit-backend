@@ -16,6 +16,7 @@ var (
 // BehaviorSpecBuildIdentity 暴露最小、只读的部署身份，不读取业务依赖或认证状态。
 func BehaviorSpecBuildIdentity() gin.HandlerFunc {
 	return func(c *gin.Context) {
+		c.Header("Cache-Control", "no-store")
 		buildRef := os.Getenv("BEHAVIOR_SPEC_BUILD_REF")
 		environmentID := os.Getenv("BEHAVIOR_SPEC_ENVIRONMENT_ID")
 		if !behaviorBuildRefPattern.MatchString(buildRef) ||
