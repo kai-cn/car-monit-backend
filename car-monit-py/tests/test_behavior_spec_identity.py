@@ -2,6 +2,8 @@ from __future__ import annotations
 
 import asyncio
 import json
+import importlib.util
+from pathlib import Path
 
 import pytest
 
@@ -10,6 +12,20 @@ from app.api.common.behavior_spec_identity_controller import (
     build_identity_payload,
     create_behavior_spec_identity_router,
 )
+
+
+_BUILD_SCRIPT = Path(__file__).parents[1] / "scripts" / "embed_build_info.py"
+_BUILD_SPEC = importlib.util.spec_from_file_location("embed_build_info", _BUILD_SCRIPT)
+_BUILD_MODULE = importlib.util.module_from_spec(_BUILD_SPEC)
+assert _BUILD_SPEC.loader is not None
+_BUILD_SPEC.loader.exec_module(_BUILD_MODULE)
+
+
+def test_python_build_info_is_embedded_from_build_argument() -> None:
+    rendered = _BUILD_MODULE.render_build_info("a" * 40)
+    assert 'BUILD_REF = "' + ("a" * 40) + '"' in rendered
+    with pytest.raises(ValueError):
+        _BUILD_MODULE.render_build_info("latest")
 
 
 def test_identity_payload_contains_exact_contract_fields() -> None:
