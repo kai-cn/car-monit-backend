@@ -8,7 +8,8 @@
 - .NET 10 solution、CI、RuoYi AjaxResult/TableDataInfo/PageDomain 和 Java 时间戳适配。
 - 登录安全基础链路：HS512/JJWT0.9.1 Base64 key 语义、Redis LoginUser、BCrypt、验证码、登录/注销审计、菜单动态路由、角色 policy、DataScope SQL 构造器。
 - 系统参数配置 `/system/config`：MySQL CRUD、唯一键检查、内置项删除保护、旧 `sys_config:` Redis key。
-- 系统字典数据 `/system/dict/data`：查询、按类型/多类型读取、CRUD、旧 `sys_dict:` Redis cache、字典版本递增。
+- 系统字典数据 `/system/dict/data`：MySQL COUNT/LIMIT 分页、按类型/多类型读取、CRUD、旧 `sys_dict:` Redis cache、sysdict/plate_color 版本递增。
+- 系统字典类型 `/system/dict/type`：分页、选项、详情、CRUD；类型改名与 sys_dict_data 子表同步在一个 MySQL 事务，引用保护删除，旧缓存与字典版本主动失效。
 - 系统字典类型 `/system/dict/type`：列表、选项、详情、CRUD、引用保护、同一 MySQL 事务内类型改名+子表字典项同步。
 - BigScreen 聚合 API 和 traffic API HTTP 客户端，Redis/MemoryCache 的分层缓存与大数据查询 API 边界。
 - 初始 CarInfo DTO（63 字段），但尚无完整车辆管理 CRUD。
