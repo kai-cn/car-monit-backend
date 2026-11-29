@@ -208,6 +208,10 @@ class FlowApplyInfoServiceOwnershipTest
                 {
                     continue;
                 }
+                if (query.getBillOid() != null && !query.getBillOid().equals(value.getBillOid()))
+                {
+                    continue;
+                }
                 if (query.getCreateBy() != null && !query.getCreateBy().equals(value.getCreateBy()))
                 {
                     continue;
