@@ -31,6 +31,8 @@ public sealed class ReplenishmentEscapeStat
 {
     /// <summary>逃费类型字典值。</summary>
     public string? EscapedType { get; init; }
+    /// <summary>逃费类型字典标签。</summary>
+    public string? EscapedTypeName { get; init; }
     /// <summary>该逃费类型车辆数（按不同车牌去重）。</summary>
     public int Number { get; init; }
     /// <summary>该逃费类型差额金额合计。</summary>
@@ -69,33 +71,33 @@ public sealed class PcCarStatistics
     /// <summary>管理中心名称。</summary>
     public string? OrgName { get; init; }
     /// <summary>少轴类型 10 车辆数。</summary>
-    public int EscapedType10Num { get; init; }
+    public int EscapedType10Num { get; set; }
     /// <summary>少轴类型 10 金额。</summary>
-    public decimal EscapedType10Amount { get; init; }
+    public decimal EscapedType10Amount { get; set; }
     /// <summary>屏蔽类型 20 车辆数。</summary>
-    public int EscapedType20Num { get; init; }
+    public int EscapedType20Num { get; set; }
     /// <summary>屏蔽类型 20 金额。</summary>
-    public decimal EscapedType20Amount { get; init; }
+    public decimal EscapedType20Amount { get; set; }
     /// <summary>货车客标类型 30 车辆数。</summary>
-    public int EscapedType30Num { get; init; }
+    public int EscapedType30Num { get; set; }
     /// <summary>货车客标类型 30 金额。</summary>
-    public decimal EscapedType30Amount { get; init; }
+    public decimal EscapedType30Amount { get; set; }
     /// <summary>有入无出类型 40 车辆数。</summary>
-    public int EscapedType40Num { get; init; }
+    public int EscapedType40Num { get; set; }
     /// <summary>有入无出类型 40 金额。</summary>
-    public decimal EscapedType40Amount { get; init; }
+    public decimal EscapedType40Amount { get; set; }
     /// <summary>绿通换挂类型 50 车辆数。</summary>
-    public int EscapedType50Num { get; init; }
+    public int EscapedType50Num { get; set; }
     /// <summary>绿通换挂类型 50 金额。</summary>
-    public decimal EscapedType50Amount { get; init; }
+    public decimal EscapedType50Amount { get; set; }
     /// <summary>其他逃费类型 60 车辆数。</summary>
-    public int EscapedType60Num { get; init; }
+    public int EscapedType60Num { get; set; }
     /// <summary>其他逃费类型 60 金额。</summary>
-    public decimal EscapedType60Amount { get; init; }
+    public decimal EscapedType60Amount { get; set; }
     /// <summary>全部类型车辆数总计。</summary>
-    public int TotalNum { get; init; }
+    public int TotalNum { get; set; }
     /// <summary>全部类型金额总计。</summary>
-    public decimal TotalAmount { get; init; }
+    public decimal TotalAmount { get; set; }
 }
 
 /// <summary>PC 端按单位汇总的补缴增收统计结果。</summary>
