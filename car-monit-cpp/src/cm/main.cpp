@@ -12,6 +12,8 @@
 #include <csignal>
 #include <cstdio>
 #include <cstring>
+#include <cstdlib>
+#include <regex>
 #include <string>
 #include <thread>
 
@@ -47,6 +49,16 @@ int envInt(const char* name, int def) {
     } catch (...) {
         return def;
     }
+}
+
+bool validBuildRef(const std::string& value) {
+    static const std::regex pattern(R"(^(?:[0-9a-f]{40}|[0-9a-f]{64}|sha256:[0-9a-f]{64})$)");
+    return std::regex_match(value, pattern);
+}
+
+bool validEnvironmentId(const std::string& value) {
+    static const std::regex pattern(R"(^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$)");
+    return std::regex_match(value, pattern);
 }
 
 } // namespace
@@ -157,6 +169,35 @@ int main(int argc, char** argv) {
                  }
                  j["redis"] = redis_ok ? "UP" : "DOWN";
                  return cm::http::ApiResponse::json(j);
+             })
+        .permitAll();
+
+    // P25: 只返回部署摘要的匿名端点，不访问业务依赖。
+    cm::web::router()
+        .get("/.well-known/behavior-spec-build",
+             [](cm::web::RequestContext&) -> cm::http::ApiResponse {
+                 const char* rawBuildRef = std::getenv("BEHAVIOR_SPEC_BUILD_REF");
+                 const char* rawEnvironmentId = std::getenv("BEHAVIOR_SPEC_ENVIRONMENT_ID");
+                 const std::string buildRef = rawBuildRef ? rawBuildRef : "";
+                 const std::string environmentId = rawEnvironmentId ? rawEnvironmentId : "";
+                 cm::http::ApiResponse response;
+                 response.headers["Cache-Control"] = "no-store";
+                 if (!validBuildRef(buildRef) || !validEnvironmentId(environmentId)) {
+                     cm::Json error = cm::Json::object();
+                     error["error"] = "build identity is not configured";
+                     response = cm::http::ApiResponse::json(error);
+                     response.status = 503;
+                     response.headers["Cache-Control"] = "no-store";
+                     return response;
+                 }
+                 cm::Json identity = cm::Json::object();
+                 identity["schema_version"] = "1.0.0";
+                 identity["variant"] = "cpp";
+                 identity["build_ref"] = buildRef;
+                 identity["environment_id"] = environmentId;
+                 response = cm::http::ApiResponse::json(identity);
+                 response.headers["Cache-Control"] = "no-store";
+                 return response;
              })
         .permitAll();
 

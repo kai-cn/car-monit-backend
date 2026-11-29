@@ -52,6 +52,8 @@ func Setup(a *app.App) *gin.Engine {
 	// SysIndexController:24 用的是 @RequestMapping("/")（不限方法），故这里注册全部方法；
 	// 之前只注册 GET，导致 POST/PUT/DELETE/PATCH / 在 Go 侧 404、Java 侧 200 文本。
 	engine.Any("/", authH.Index)
+	// P25: 匿名只读构建身份端点，不访问业务依赖。
+	engine.GET("/.well-known/behavior-spec-build", handler.BehaviorSpecBuildIdentity())
 	engine.GET("/healthz", handler.Health(a))
 	engine.GET("/captchaImage", authH.CaptchaImage)
 	engine.POST("/login", authH.Login)

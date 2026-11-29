@@ -23,6 +23,11 @@ pub enum Access {
 
 /// 按 SecurityConfig 的声明顺序判断。
 pub fn access(method: &Method, path: &str) -> Access {
+    // P25: 只返回部署摘要的匿名端点。
+    if path == "/.well-known/behavior-spec-build" {
+        return Access::PermitAll;
+    }
+
     // .antMatchers("/login", "/captchaImage").permitAll()
     if path == "/login" || path == "/captchaImage" {
         return Access::PermitAll;

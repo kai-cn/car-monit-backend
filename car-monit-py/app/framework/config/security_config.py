@@ -157,6 +157,8 @@ AUTHORIZATION_RULES: Tuple[UrlRule, ...] = (
     #: every Java rule and *before* the catch-all, so it can never shadow Java behaviour --
     #: no Java pattern matches ``/health``. Recorded in ``COMPATIBILITY.md``.
     UrlRule("/health", AccessMode.PERMIT_ALL),
+    # P25: 仅返回构建摘要与隔离环境 ID，不包含业务或基础设施信息。
+    UrlRule("/.well-known/behavior-spec-build", AccessMode.PERMIT_ALL),
 )
 
 #: The fall-through ``anyRequest().authenticated()``.

@@ -103,6 +103,8 @@ fn api_routes_without_oss() -> Router<AppState> {
             "/logout",
             any(|| async { response::AjaxResult::success_msg("退出成功") }),
         )
+        // P25: 匿名只读部署身份端点，不访问业务依赖。
+        .route("/.well-known/behavior-spec-build", get(api::build_identity::handler))
         // Java 各切片控制器（附录 B 的 501 条端点）
         .merge(api::system::routes())
         .merge(api::monitor::routes())
