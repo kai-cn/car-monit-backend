@@ -52,4 +52,6 @@ public sealed class CarExceptRecord : AuditedEntity
     public string? BackCol2 { get; set; }
     /// <summary>status (varchar) 字段。</summary>
     public string? Status { get; set; }
+    /// <summary>创建人部门名称与昵称拼接展示值，对应 Java Mapper 的 createInfo 列。</summary>
+    public string? CreateInfo { get; set; }
 }

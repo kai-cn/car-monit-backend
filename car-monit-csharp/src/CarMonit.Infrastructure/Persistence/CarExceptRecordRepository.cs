@@ -24,7 +24,7 @@ public sealed partial class CarExceptRecordRepository(IDbConnectionFactory conne
         var parts = CarExceptRecordSqlBuilder.Build(query);
         await using var connection = await connectionFactory.OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
         await using var command = connection.CreateCommand();
-        command.CommandText = "SELECT " + Columns + " " + parts.FromSql + " " + parts.WhereSql + " " + parts.OrderBySql;
+        command.CommandText = "SELECT " + Columns + ", CONCAT(sd.dept_name, ' ', su.nick_name) AS create_info " + parts.FromSql + " " + parts.WhereSql + " " + parts.OrderBySql;
         AddParameters(command, parts.Parameters);
         return await ReadRowsAsync(command, cancellationToken).ConfigureAwait(false);
     }
@@ -41,7 +41,7 @@ public sealed partial class CarExceptRecordRepository(IDbConnectionFactory conne
         AddParameters(countCommand, parts.Parameters);
         var total = Convert.ToInt64(await countCommand.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false) ?? 0L, CultureInfo.InvariantCulture);
         await using var command = connection.CreateCommand();
-        command.CommandText = "SELECT " + Columns + " " + parts.FromSql + " " + parts.WhereSql + " " + parts.OrderBySql + " LIMIT @pageSize OFFSET @offset";
+        command.CommandText = "SELECT " + Columns + ", CONCAT(sd.dept_name, ' ', su.nick_name) AS create_info " + parts.FromSql + " " + parts.WhereSql + " " + parts.OrderBySql + " LIMIT @pageSize OFFSET @offset";
         AddParameters(command, parts.Parameters);
         AddParameter(command, "@pageSize", size);
         AddParameter(command, "@offset", offset);
@@ -54,7 +54,7 @@ public sealed partial class CarExceptRecordRepository(IDbConnectionFactory conne
         ArgumentException.ThrowIfNullOrWhiteSpace(id);
         await using var connection = await connectionFactory.OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
         await using var command = connection.CreateCommand();
-        command.CommandText = "SELECT " + Columns + " FROM car_except_record WHERE id = @id LIMIT 1";
+        command.CommandText = "SELECT " + Columns + ", CONCAT(sd.dept_name, ' ', su.nick_name) AS create_info FROM car_except_record t LEFT JOIN sys_user su ON su.user_id = t.create_by LEFT JOIN sys_dept sd ON sd.dept_id = t.eps_id WHERE t.id = @id LIMIT 1";
         AddParameter(command, "@id", id);
         await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
         return await reader.ReadAsync(cancellationToken).ConfigureAwait(false) ? Map(reader) : null;
@@ -99,7 +99,8 @@ public sealed partial class CarExceptRecordRepository(IDbConnectionFactory conne
         CreateTime = ReadDateTime(reader, "create_time"),
         UpdateBy = ReadLong(reader, "update_by"),
         UpdateTime = ReadDateTime(reader, "update_time"),
-        TenantId = ReadLong(reader, "tenant_id")
+        TenantId = ReadLong(reader, "tenant_id"),
+        CreateInfo = ReadString(reader, "create_info")
     };
 
     private static string? ReadString(DbDataReader r, string n) => r[n] is DBNull ? null : Convert.ToString(r[n], CultureInfo.InvariantCulture);
