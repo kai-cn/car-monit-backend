@@ -102,6 +102,21 @@ public sealed class RuoYiLoginController(
             // Java SysUser.getPassword() 带有 JsonIgnore；不允许把 Redis LoginUser 中的 BCrypt hash 回传前端。
             var safeUser = JsonNode.Parse(user.GetRawText()) as JsonObject;
             safeUser?.Remove("password");
+            if (safeUser is not null)
+            {
+                safeUser["params"] = new JsonObject { ["@type"] = "java.util.HashMap" };
+                if (safeUser["dept"] is JsonObject department)
+                {
+                    department["params"] = new JsonObject { ["@type"] = "java.util.HashMap" };
+                }
+                if (safeUser["roles"] is JsonArray nestedRoles)
+                {
+                    foreach (var nestedRole in nestedRoles.OfType<JsonObject>())
+                    {
+                        nestedRole["params"] = new JsonObject { ["@type"] = "java.util.HashMap" };
+                    }
+                }
+            }
             result["user"] = safeUser;
             result["roles"] = roleKeys;
             result["permissions"] = permissionValues;

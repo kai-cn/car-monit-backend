@@ -1,25 +1,31 @@
 # 迁移状态
 
-更新时间：2026-11-29（API/Redis 适配阶段）  
+更新时间：2026-11-29（认证和动态菜单迁移阶段）  
 当前代码分支：backend-csharp
 
 | 领域 | 进度 | 状态/证据 |
 |---|---|---|
 | Java 项目静态扫描 | 6 个 Maven 模块/742 个 Java 文件 | 首轮完成 |
-| .NET 10 solution | 4 个应用类项目 + 契约测试项目 | 已建立，CI 需修复测试项目配置 |
-| AjaxResult/TableDataInfo/PageDomain | 初始 C# 映射 | 有 NUnit 测试源码，运行待验证 |
+| .NET 10 solution | API/Application/Domain/Infrastructure + NUnit 契约测试 | 已建立；CI 正在持续修复/验证 |
+| AjaxResult/TableDataInfo/PageDomain | 初始 C# 映射 | 契约测试源码已建立，最终 CI 状态以 Actions 为准 |
 | BasePlusEntityInputNew | 审计字段初始映射 | 日期/时区差异未验证 |
-| CarInfo | 63 个属性初始 DTO 映射 | 无 repository/controller/service |
+| CarInfo | 63 个属性初始 DTO 映射 | 尚无完整 repository/controller/service |
 | CarInfo API/SQL | list/listAll/export/detail/add/edit/delete/import | 未迁移 C3 |
 | suspicious/track/warning | 业务域 | 未迁移 C3 |
-| base/flow/system/monitor | 业务域 | 未迁移 C3 |
-| framework/security | JWT/权限/filter/interceptor | 未迁移，生产阻塞 |
+| base/flow/system/monitor | 业务域 | 仅迁移部分登录、菜单路由、BigScreen/traffic clients |
+| framework/security | HS512 JWT、Redis Session、BCrypt login、角色菜单读取、getInfo/getRouters/logout | 主链路部分已实现；captchaImage、登录审计、DataScope、完整角色过滤器及真实互通测试仍缺 |
 | quartz/generator | 任务与代码生成 | 未迁移 |
-| Redis | 跨服务 JSON cache | 适配器已建立；未连接真实实例，键/库/TTL 对照待做 | 
-| Kafka/ES/OSS/SMS/HTTP | 外部集成 | 未迁移；Kafka/ES 为 API 数据层职责，backend 仅按 HTTP 访问 |
-| 数据库 driver/SQL/transaction/HA | MySQL vs openGauss 冲突 | 阻塞 |
-| car-monit-api 查询 | 三表列表、深分页、统计、导出客户端 | 初始适配及 HTTP 契约测试已写；真实 API 联调待执行 |
-| Java API golden/differential | 样本/差异 | 未采集/未执行 |
+| Redis | 共享 JSON cache + Java 登录状态键 | 适配器和 login/session 状态操作已实现；未连真实 Redis，Fastjson 样本差分待做 |
+| Kafka/ES/OSS/SMS/HTTP | 外部集成 | backend 通过 car-monit-api 使用大表 HTTP；其余集成未迁移 |
+| 数据库 driver/SQL/transaction/HA | backend MySQL + API GaussDB | MySqlConnector Provider 已配置入 C# host；真实 schema/SQL/transaction/HA 测试未完成 |
+| car-monit-api 查询 | 三表列表、深分页、统计、导出客户端 | HTTP 适配及契约测试已写；真实 API 联调待执行 |
+| Java API golden/differential | 样本/差异 | 未完成 |
 | 性能/安全/HA/回滚 | 上线验收 | 未执行 |
 
-总体结论：**迁移未完成**。骨架、少量公共契约和模型不是迁移验收；不存在生产可用或 1:1 兼容的结论。
+## 架构边界
+
+- backend 的用户、角色、菜单和管理业务数据库是 MySQL。
+- 车辆抓拍、收费流水、轨迹等亿级数据由 car-monit-api 访问 GaussDB/ES；C# backend 不直接对大表做全量 LIKE。
+- Redis 是共享轻量状态层。Java 登录会话继续沿用 `login_tokens:{uuid}` 等原始 key，不能迁移为新命名空间。
+
+总体结论：**迁移未完成，当前不能切生产**。骨架、初始 DTO 和部分认证/数据适配模块不是完整迁移验收。
