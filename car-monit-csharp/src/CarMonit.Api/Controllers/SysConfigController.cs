@@ -206,6 +206,6 @@ public sealed class SysConfigController(ISysConfigService service) : ControllerB
     private static string Csv(string? value)
     {
         var content = value ?? "";
-        return """ + content.Replace(""", """", StringComparison.Ordinal) + """;
+        return "\"" + content.Replace("\"", "\"\"", StringComparison.Ordinal) + "\"";
     }
 }
