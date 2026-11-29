@@ -94,7 +94,11 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
 
 
 
-		<!-- 数据范围过滤 ${params.dataScope}-->
+		<!--
+			DataScopeAspect 生成的过滤片段预留位置。
+			注意：当前内容位于 XML 注释内，MyBatis 不会将 params.dataScope 拼接到本查询；
+			因此本 selectDeptList 查询不能据此认为已应用 @DataScope 的部门范围过滤。
+		-->
 
 		order by d.parent_id, d.order_num
     </select>
