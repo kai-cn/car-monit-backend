@@ -82,6 +82,10 @@ public class DataScopeAspect
 
     protected void handleDataScope(final JoinPoint joinPoint)
     {
+        // dataScope 是供 Mapper XML 原样拼接的内部 SQL 片段，必须先清除请求参数中可能预置的同名值。
+        // 该清理必须发生在管理员、未登录用户和全部数据权限等提前返回路径之前。
+        clearDataScopeParameter(joinPoint);
+
         // 获得注解
         DataScope controllerDataScope = getAnnotationLog(joinPoint);
         if (controllerDataScope == null)
@@ -122,6 +126,9 @@ public class DataScopeAspect
      */
     public static void dataScopeFilter(JoinPoint joinPoint, SysUser user, String deptAlias, String userAlias)
     {
+        // 同时保护直接调用该静态方法的场景，确保 SQL 片段只能由本次权限计算生成。
+        clearDataScopeParameter(joinPoint);
+
         StringBuilder sqlString = new StringBuilder();
 
         for (SysRole role : user.getRoles())
@@ -170,6 +177,27 @@ public class DataScopeAspect
                 BaseEntity baseEntity = (BaseEntity) params;
                 baseEntity.getParams().put(DATA_SCOPE, " AND (" + sqlString.substring(4) + ")");
             }
+        }
+    }
+
+    /**
+     * 移除第一个 BaseEntity 参数中可能由请求绑定或其他调用方预置的 dataScope。
+     *
+     * <p>该字段会被 Mapper XML 通过 ${params.dataScope} 原样拼接，不能将调用方传入值
+     * 当作可信 SQL。后续只有数据权限计算逻辑可以重新写入该字段。</p>
+     *
+     * @param joinPoint 被拦截的方法调用及参数
+     */
+    static void clearDataScopeParameter(JoinPoint joinPoint)
+    {
+        if (joinPoint == null)
+        {
+            return;
+        }
+        Object[] args = joinPoint.getArgs();
+        if (args != null && args.length > 0 && args[0] instanceof BaseEntity)
+        {
+            ((BaseEntity) args[0]).getParams().remove(DATA_SCOPE);
         }
     }
 
