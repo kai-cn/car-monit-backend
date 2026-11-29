@@ -31,6 +31,7 @@ public class FlowApplyInfoController extends BaseController
     /**
      * 查询我的申请列表
      */
+    @PreAuthorize("@ss.hasPermi('flow:applyinfo:query')")
     @GetMapping("/list")
     public TableDataInfo list(FlowApplyInfo flowApplyInfo)
     {
@@ -56,7 +57,7 @@ public class FlowApplyInfoController extends BaseController
     /**
      * 导出我的申请列表
      */
-    // @PreAuthorize("@ss.hasPermi('flow:applyinfo:export')")
+    @PreAuthorize("@ss.hasPermi('flow:applyinfo:query')")
     @Log(title = "我的申请", businessType = BusinessType.EXPORT)
     @GetMapping("/export")
     public AjaxResult export(FlowApplyInfo flowApplyInfo)
@@ -91,7 +92,7 @@ public class FlowApplyInfoController extends BaseController
     /**
      * 新增我的申请
      */
-    // @PreAuthorize("@ss.hasPermi('flow:applyinfo:add')")
+    @PreAuthorize("@ss.hasPermi('flow:applyinfo:query')")
     @Log(title = "我的申请", businessType = BusinessType.INSERT)
     @PostMapping
     public AjaxResult add(@RequestBody FlowApplyInfo flowApplyInfo)
@@ -102,7 +103,7 @@ public class FlowApplyInfoController extends BaseController
     /**
      * 修改我的申请
      */
-    // @PreAuthorize("@ss.hasPermi('flow:applyinfo:edit')")
+    @PreAuthorize("@ss.hasPermi('flow:applyinfo:query')")
     @Log(title = "我的申请", businessType = BusinessType.UPDATE)
     @PutMapping
     public AjaxResult edit(@RequestBody FlowApplyInfo flowApplyInfo)
@@ -113,7 +114,7 @@ public class FlowApplyInfoController extends BaseController
     /**
      * 删除我的申请
      */
-    // @PreAuthorize("@ss.hasPermi('flow:applyinfo:remove')")
+    @PreAuthorize("@ss.hasPermi('flow:applyinfo:query')")
     @Log(title = "我的申请", businessType = BusinessType.DELETE)
 	@DeleteMapping("/{ids}")
     public AjaxResult remove(@PathVariable String[] ids)
