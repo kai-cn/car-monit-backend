@@ -108,6 +108,49 @@ public sealed class RuoYiAuthenticationTests
         Assert.That(session!.ExpireTimeUnixMs, Is.EqualTo(newExpire));
     }
 
+    /// <summary>验证角色权限更新后只替换 LoginUser 用户/角色/permissions 快照，并保留原 Fastjson 类型和未知字段。</summary>
+    [Test]
+    public void SessionJsonUpdater_RefreshesRolesAndPermissionsWithoutDroppingFastJsonMetadata()
+    {
+        var original = CreateSessionJson(DateTimeOffset.UtcNow.AddMinutes(60).ToUnixTimeMilliseconds());
+        var updatedUser = new Dictionary<string, object?>(StringComparer.Ordinal)
+        {
+            ["@type"] = "com.ruoyi.common.core.domain.entity.SysUser",
+            ["userId"] = 100,
+            ["userName"] = "admin",
+            ["nickName"] = "更新后的管理员",
+            ["deptId"] = 101,
+            ["tenantId"] = 1,
+            ["status"] = "0",
+            ["delFlag"] = "0"
+        };
+        var roles = new[]
+        {
+            new RuoYiLoginRoleRecord("2", "部门审计员", "deptAudit", "2", "4", "0", "0")
+        };
+        var permissions = new HashSet<string>(["system:role:list", "system:role:edit"], StringComparer.Ordinal);
+
+        var updated = RuoYiLoginSessionJsonUpdater.TryUpdate(
+            original, updatedUser, roles, permissions, out var json);
+
+        Assert.That(updated, Is.True);
+        using var document = JsonDocument.Parse(json);
+        var root = document.RootElement;
+        Assert.That(root.GetProperty("@type").GetString(),
+            Is.EqualTo("com.ruoyi.common.core.domain.model.LoginUser"));
+        Assert.That(root.GetProperty("customExtension").GetString(), Is.EqualTo("keep-me"));
+        Assert.That(root.GetProperty("token").GetString(), Is.EqualTo(SessionUuid));
+        Assert.That(root.GetProperty("user").GetProperty("@type").GetString(),
+            Is.EqualTo("com.ruoyi.common.core.domain.entity.SysUser"));
+        Assert.That(root.GetProperty("user").GetProperty("nickName").GetString(), Is.EqualTo("更新后的管理员"));
+        Assert.That(root.GetProperty("user").GetProperty("roles")[0].GetProperty("dataScope").GetString(),
+            Is.EqualTo("4"));
+        Assert.That(root.GetProperty("permissions").EnumerateArray().Select(value => value.GetString()),
+            Is.EquivalentTo(permissions));
+        Assert.That(root.GetProperty("expireTime").GetInt64(),
+            Is.EqualTo(DateTimeOffset.UtcNow.AddMinutes(60).ToUnixTimeMilliseconds()).Within(5000));
+    }
+
     private static string CreateSessionJson(long expireTime) =>
         $$"""
         {
