@@ -8,12 +8,12 @@
 Java                            Method / Path                   权限点
 ==============================  ==============================  ==============================
 ``genList``                     GET ``/list``                   ``tool:gen:list``
-``getAllGenerateTableList``     GET ``/all/list``               **无**（登录即可）
+``getAllGenerateTableList``     GET ``/all/list``               ``tool:gen:list``
 ``getInfo``                     GET ``/{talbleId}``             ``tool:gen:query``
 ``dataList``                    GET ``/db/list``                ``tool:gen:list``
 ``columnList``                  GET ``/column/{talbleId}``      ``tool:gen:list``
-``getColumnList``               POST ``/getColumnList``         **无**
-``getAllColumnList``            POST ``/getAllColumnList``      **无**
+``getColumnList``               POST ``/getColumnList``         ``tool:gen:list``
+``getAllColumnList``            POST ``/getAllColumnList``      ``tool:gen:list``
 ``importTableSave``             POST ``/importTable``           ``tool:gen:list``
 ``editSave``                    PUT ``""``                      ``tool:gen:edit``
 ``remove``                      DELETE ``/{tableIds}``          ``tool:gen:remove``
@@ -24,12 +24,10 @@ Java                            Method / Path                   权限点
 ``batchGenCode``                GET ``/batchGenCode``           ``tool:gen:code``
 ==============================  ==============================  ==============================
 
-三条**没有** ``@PreAuthorize`` 的映射
--------------------------------------
-``getAllGenerateTableList`` / ``getColumnList`` / ``getAllColumnList`` 源码上就没有注解，
-``SecurityConfig`` 里也没有一条规则命中 ``/tool/**``，于是它们落到
-``anyRequest().authenticated()`` —— **登录即可**。前端"生成配置"页在保存前要读全量表名，
-权限点补上去会让只有查看权限的账号白屏，别"顺手"补。
+三个辅助查询端点的权限
+------------------------
+``getAllGenerateTableList`` / ``getColumnList`` / ``getAllColumnList`` 统一要求
+``tool:gen:list``。它们返回代码生成表结构或字段配置，不再仅凭登录态开放。
 
 ``columnList`` 的路径变量是**死的**
 -----------------------------------
