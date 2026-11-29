@@ -16,13 +16,22 @@ fn main() {
     // Cargo creates ignored target/build artifacts during CI. They do not alter the
     // source revision, so inspect tracked changes only; modified or staged source
     // files still make the build fail closed.
-    let worktree_clean = Command::new("git")
+    let status = Command::new("git")
         .args(["status", "--porcelain", "--untracked-files=no"])
+        .current_dir(env!("CARGO_MANIFEST_DIR"))
         .output()
-        .ok()
-        .filter(|output| output.status.success())
-        .map(|output| output.stdout.is_empty())
+        .ok();
+    let worktree_clean = status
+        .as_ref()
+        .map(|output| output.status.success() && output.stdout.is_empty())
         .unwrap_or(false);
+    if !worktree_clean {
+        let diagnostic = status
+            .as_ref()
+            .map(|output| String::from_utf8_lossy(&output.stdout).trim().to_string())
+            .unwrap_or_else(|| "git status could not be executed".to_string());
+        println!("cargo:warning=Build identity is unknown because the tracked checkout is not clean: {diagnostic}");
+    }
 
     let build_ref = if worktree_clean
         && revision.len() == 40
