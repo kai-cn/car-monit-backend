@@ -9,6 +9,8 @@ namespace CarMonit.Api.Controllers;
 
 /// <summary>确认补缴单管理入口，对应 Java /manager/confimfree。</summary>
 /// <param name="service">确认补缴单聚合业务服务。</param>
+/// <param name="statisticsService">PC 大屏统计服务。</param>
+/// <param name="excelService">确认补缴及统计 XLSX 导出服务。</param>
 /// <param name="statisticsService">补缴金额和逃费统计业务服务。</param>
 [ApiController]
 [Route("/manager/confimfree")]
