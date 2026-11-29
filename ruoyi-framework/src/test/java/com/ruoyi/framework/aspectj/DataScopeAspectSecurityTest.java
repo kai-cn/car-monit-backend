@@ -1,6 +1,7 @@
 package com.ruoyi.framework.aspectj;
 
 import com.ruoyi.common.core.domain.BaseEntity;
+import com.ruoyi.common.core.domain.entity.SysDept;
 import com.ruoyi.common.core.domain.entity.SysRole;
 import com.ruoyi.common.core.domain.entity.SysUser;
 import org.apache.ibatis.mapping.BoundSql;
@@ -121,7 +122,7 @@ class DataScopeAspectSecurityTest
     @Test
     void mapperBoundSqlDoesNotRetainUntrustedFragmentAfterScopeEvaluation() throws Exception
     {
-        Configuration configuration = roleMapperConfiguration();
+        Configuration configuration = mapperConfiguration();
         SysRole query = queryWithUntrustedScope();
         SysUser adminScope = user(100L, 20L, role(1L, DataScopeAspect.DATA_SCOPE_ALL));
 
@@ -142,6 +143,34 @@ class DataScopeAspectSecurityTest
     }
 
     @Test
+    void userDepartmentAndRoleMapperQueriesApplyGeneratedScope() throws Exception
+    {
+        Configuration configuration = mapperConfiguration();
+
+        SysUser user = new SysUser();
+        user.getParams().put(DataScopeAspect.DATA_SCOPE, " AND (d.dept_id = 20 AND u.user_id = 100)");
+        String userSql = configuration
+                .getMappedStatement("com.ruoyi.system.mapper.SysUserMapper.selectUserList")
+                .getBoundSql(user).getSql();
+        assertTrue(userSql.contains("d.dept_id = 20"));
+        assertTrue(userSql.contains("u.user_id = 100"));
+
+        SysDept dept = new SysDept();
+        dept.getParams().put(DataScopeAspect.DATA_SCOPE, " AND (d.dept_id = 20)");
+        String deptSql = configuration
+                .getMappedStatement("com.ruoyi.system.mapper.SysDeptMapper.selectDeptList")
+                .getBoundSql(dept).getSql();
+        assertTrue(deptSql.contains("d.dept_id = 20"));
+
+        SysRole role = new SysRole();
+        role.getParams().put(DataScopeAspect.DATA_SCOPE, " AND (d.dept_id = 20)");
+        String roleSql = configuration
+                .getMappedStatement("com.ruoyi.system.mapper.SysRoleMapper.selectRoleList")
+                .getBoundSql(role).getSql();
+        assertTrue(roleSql.contains("d.dept_id = 20"));
+    }
+
+    @Test
     void dataScopeCleanupHandlesMissingOrNonEntityArguments()
     {
         JoinPoint noArgs = joinPoint();
@@ -155,14 +184,23 @@ class DataScopeAspectSecurityTest
                 user(100L, 20L, role(10L, DataScopeAspect.DATA_SCOPE_DEPT)), "d", "u");
     }
 
-    private static Configuration roleMapperConfiguration() throws Exception
+    private static Configuration mapperConfiguration() throws Exception
     {
         Configuration configuration = new Configuration();
         configuration.getTypeAliasRegistry().registerAlias("SysRole", SysRole.class);
-        String resource = "mapper/system/SysRoleMapper.xml";
-        try (InputStream input = Resources.getResourceAsStream(resource))
+        configuration.getTypeAliasRegistry().registerAlias("SysUser", SysUser.class);
+        configuration.getTypeAliasRegistry().registerAlias("SysDept", SysDept.class);
+        String[] resources = {
+                "mapper/system/SysRoleMapper.xml",
+                "mapper/system/SysUserMapper.xml",
+                "mapper/system/SysDeptMapper.xml"
+        };
+        for (String resource : resources)
         {
-            new XMLMapperBuilder(input, configuration, resource, configuration.getSqlFragments()).parse();
+            try (InputStream input = Resources.getResourceAsStream(resource))
+            {
+                new XMLMapperBuilder(input, configuration, resource, configuration.getSqlFragments()).parse();
+            }
         }
         return configuration;
     }
