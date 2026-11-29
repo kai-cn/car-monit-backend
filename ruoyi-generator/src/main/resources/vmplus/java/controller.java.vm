@@ -69,7 +69,9 @@ public class ${ClassName}Controller extends BaseController {
     }
 
     /**
-     * 获取${functionName}详细信息
+     * 获取${functionName}详细信息。
+     *
+     * <p>当前模板未为该详情接口生成 @PreAuthorize；生成后应根据业务数据权限要求补充方法级授权。</p>
      */
     @GetMapping(value = "/{${pkColumn.javaField}}")
     public AjaxResult getInfo(@PathVariable("${pkColumn.javaField}") ${pkColumn.javaType} ${pkColumn.javaField}) {

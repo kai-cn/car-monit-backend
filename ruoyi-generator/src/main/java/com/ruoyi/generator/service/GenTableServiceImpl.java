@@ -39,7 +39,11 @@ import java.util.zip.ZipEntry;
 import java.util.zip.ZipOutputStream;
 
 /**
- * 业务 服务层实现
+ * 代码生成元数据管理、Velocity 模板渲染及生成文件输出服务。
+ *
+ * <p>模板上下文来自已导入的表/列元数据和生成配置；预览与下载在内存中渲染，
+ * 自定义路径生成会将渲染结果写入文件系统。生成路径和模板中使用的表/列标识
+ * 应视为受信任的管理配置，调用权限不能替代路径与元数据校验。</p>
  *
  * @author ruoyi
  */
@@ -158,9 +162,11 @@ public class GenTableServiceImpl implements IGenTableService {
     }
 
     /**
-     * 导入表结构
+     * 将已选数据库表导入代码生成元数据，并逐表读取数据库列定义后保存列配置。
      *
-     * @param tableList 导入表列表
+     * <p>表元数据和列元数据写入由本方法的 Spring 事务管理；异常被包装为 CustomException 后抛出。</p>
+     *
+     * @param tableList 已从数据库元数据查询出的待导入表列表
      */
     @Override
     @Transactional
@@ -186,10 +192,12 @@ public class GenTableServiceImpl implements IGenTableService {
     }
 
     /**
-     * 预览代码
+     * 根据已保存的表配置准备 Velocity 上下文并渲染所选模板，返回模板路径到源码文本的映射。
      *
-     * @param tableId 表编号
-     * @return 预览数据列表
+     * <p>预览只生成内存中的文本，不在此方法中写入目标项目文件。</p>
+     *
+     * @param tableId 代码生成表配置 ID
+     * @return 模板资源路径到渲染后源码的映射
      */
     @Override
     public Map<String, String> previewCode(Long tableId) {
@@ -243,9 +251,12 @@ public class GenTableServiceImpl implements IGenTableService {
     }
 
     /**
-     * 生成代码（自定义路径）
+     * 将表配置渲染为源码文件并写入 GenTable.genPath 指定的目录。
      *
-     * @param tableName 表名称
+     * <p>输出路径由 getGenPath 直接组合 genPath 与模板相对文件名；本方法未对 genPath
+     * 执行规范化路径/目录边界校验，因此 genPath 必须来自受信任的生成配置，不应直接接受不可信请求路径。</p>
+     *
+     * @param tableName 已导入的数据库表名
      */
     @Override
     public void generatorCode(String tableName) {
@@ -780,6 +791,16 @@ public class GenTableServiceImpl implements IGenTableService {
      * @param table    业务表信息
      * @param template 模板文件路径
      * @return 生成地址
+     */
+    /**
+     * 组合生成根目录与模板输出文件名。
+     *
+     * <p>genPath 为斜杠时输出到当前项目 src 目录；其他值直接作为根目录使用。
+     * 此处没有调用 canonical/normalize 检查路径是否仍位于允许的生成根目录内。</p>
+     *
+     * @param table 业务表及生成路径配置
+     * @param template 模板资源路径
+     * @return 生成文件的目标路径
      */
     public static String getGenPath(GenTable table, String template) {
         String genPath = table.getGenPath();

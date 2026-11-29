@@ -24,6 +24,9 @@ import java.util.List;
 /**
  * ${functionName}Service业务层处理
  *
+ * <p>模板生成的 save 和 delete 方法声明 Exception 回滚规则；主子表关联写入是否纳入事务，
+ * 以生成后的实际调用链及 Spring 代理边界为准。</p>
+ *
  * @author ${author}
  * @date ${datetime}
  */

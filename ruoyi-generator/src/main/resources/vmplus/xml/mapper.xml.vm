@@ -1,6 +1,10 @@
 <?xml version="1.0" encoding="UTF-8" ?>
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="${packageName}.mapper.${ClassName}Mapper">
+    <!--
+        表名、列名及关联表标识由代码生成元数据渲染为 SQL 标识符。
+        Velocity 模板变量插值用于生成 SQL 结构标识符，不是 MyBatis 参数绑定；生成配置必须来自受信任的表结构元数据。
+    -->
 
     <resultMap type="${packageName}.domain.${ClassName}" id="${ClassName}Result">
 #foreach ($column in $columns)
