@@ -54,7 +54,7 @@ public sealed class CarSplitRecordService(ICarSplitRecordRepository repository) 
 
         if (item.Amount.HasValue &&
             (decimal.Round(item.Amount.Value, 2) != item.Amount.Value ||
-             decimal.Abs(item.Amount.Value) >= 10_000_000_000_000_000_000m))
+             decimal.Abs(item.Amount.Value) >= 100_000_000_000_000_000m))
         {
             throw new ArgumentOutOfRangeException(nameof(item.Amount), "拆分金额必须符合 decimal(19,2) 精度和范围。");
         }

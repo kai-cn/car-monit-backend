@@ -80,7 +80,7 @@ public sealed class CarSplitRecordMigrationTests
             await service.SaveAsync(new CarSplitRecord { Amount = 1.234m }, 100, null, null));
 
         await Assert.ThrowsAsync<ArgumentOutOfRangeException>(async () =>
-            await service.SaveAsync(new CarSplitRecord { Amount = 10_000_000_000_000_000_000m }, 100, null, null));
+            await service.SaveAsync(new CarSplitRecord { Amount = 100_000_000_000_000_000m }, 100, null, null));
 
         await Assert.ThrowsAsync<ArgumentOutOfRangeException>(async () =>
             await service.SaveAsync(new CarSplitRecord { CarNo = new string('A', 101) }, 100, null, null));
