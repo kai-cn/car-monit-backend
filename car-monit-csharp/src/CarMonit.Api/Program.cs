@@ -211,6 +211,8 @@ builder.Services.AddScoped<ISysConfigRepository, SysConfigRepository>();
 builder.Services.AddScoped<ISysConfigService, SysConfigService>();
 builder.Services.AddScoped<ISysDictDataRepository, SysDictDataRepository>();
 builder.Services.AddScoped<ISysDictDataService, SysDictDataService>();
+builder.Services.AddScoped<ISysDictTypeRepository, SysDictTypeRepository>();
+builder.Services.AddScoped<ISysDictTypeService, SysDictTypeService>();
 builder.Services.AddScoped<IRuoYiLoginUserRepository, RuoYiLoginUserRepository>();
 builder.Services.AddScoped<IRuoYiLoginService, RuoYiLoginService>();
 builder.Services.AddSingleton<RuoYiLoginAuditQueue>();

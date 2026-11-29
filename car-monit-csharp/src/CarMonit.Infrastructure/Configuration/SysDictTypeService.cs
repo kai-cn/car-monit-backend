@@ -98,7 +98,7 @@ public sealed class SysDictTypeService(
         await TryRemoveCacheAsync(keys, cancellationToken).ConfigureAwait(false);
 
         await BumpVersionsAsync("sysdict", cancellationToken).ConfigureAwait(false);
-        if (before.Any(type => ids.Contains(type.DictId) && type.DictType == "plate_color"))
+        if (before.Any(type => type.DictId.HasValue && ids.Contains(type.DictId.Value) && type.DictType == "plate_color"))
             await BumpVersionsAsync("plate_color", cancellationToken).ConfigureAwait(false);
         return deleted;
     }
