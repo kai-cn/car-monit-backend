@@ -1,0 +1,123 @@
+{
+  "contractVersion": "1.0.0",
+  "contractId": "security.observability",
+  "domain": "security.audit-and-request-guard",
+  "description": "Sensitive-data redaction, safe unexpected-error responses, opt-in SQL parameter logging, and atomic duplicate-submit reservation.",
+  "cases": [
+    {
+      "id": "operation-request-secrets-redacted",
+      "purpose": "Credentials and personal fields are omitted from operation request parameters.",
+      "priority": "P0",
+      "input": {
+        "requestFields": {
+          "password": "secret",
+          "accessToken": "secret",
+          "authorization": "secret",
+          "phone": "private",
+          "email": "private",
+          "safeField": "visible"
+        }
+      },
+      "expected": {
+        "redactedFields": ["password", "accessToken", "authorization", "phone", "email"],
+        "retainedFields": ["safeField"]
+      }
+    },
+    {
+      "id": "operation-response-secrets-redacted",
+      "purpose": "The same sensitive-field policy applies to serialized response data.",
+      "priority": "P0",
+      "input": {
+        "responseFields": {
+          "refreshToken": "secret",
+          "cookie": "secret",
+          "idCard": "private",
+          "safeField": "visible"
+        }
+      },
+      "expected": {
+        "redactedFields": ["refreshToken", "cookie", "idCard"],
+        "retainedFields": ["safeField"]
+      }
+    },
+    {
+      "id": "unexpected-exception-message-masked",
+      "purpose": "Unexpected exceptions do not expose SQL, filesystem paths, credentials, or implementation details to clients.",
+      "priority": "P0",
+      "input": {
+        "exceptionKind": "unexpected",
+        "internalMessage": "jdbc password=secret /srv/private/config.yml"
+      },
+      "expected": {
+        "responseCategory": "generic_error",
+        "internalMessageExposed": false
+      }
+    },
+    {
+      "id": "business-exception-message-preserved",
+      "purpose": "Expected business validation messages remain user-facing.",
+      "priority": "P1",
+      "input": {
+        "exceptionKind": "business",
+        "businessMessage": "岗位名称已存在"
+      },
+      "expected": {
+        "responseCategory": "business_error",
+        "businessMessageExposed": true
+      }
+    },
+    {
+      "id": "duplicate-submit-atomic-reservation",
+      "purpose": "Concurrent identical requests with the same identity and URI allow exactly one reservation.",
+      "priority": "P0",
+      "input": {
+        "concurrentIdenticalRequests": 16,
+        "sameIdentity": true,
+        "sameUri": true,
+        "sameRequestContent": true,
+        "intervalMilliseconds": 5000
+      },
+      "expected": {
+        "allowedCount": 1,
+        "rejectedAsDuplicateCount": 15,
+        "reservationAtomic": true
+      }
+    },
+    {
+      "id": "duplicate-submit-identities-isolated",
+      "purpose": "Different authenticated identities do not share the same duplicate-submit reservation.",
+      "priority": "P1",
+      "input": {
+        "identities": ["user-A", "user-B"],
+        "sameUri": true,
+        "sameRequestContent": true
+      },
+      "expected": {
+        "independentReservations": 2
+      }
+    },
+    {
+      "id": "redis-repeat-key-hides-raw-values",
+      "purpose": "Redis keys do not contain raw bearer tokens or request bodies.",
+      "priority": "P0",
+      "input": {
+        "token": "raw-token",
+        "requestContent": "password=raw-secret"
+      },
+      "expected": {
+        "keyContainsRawToken": false,
+        "keyContainsRawRequestContent": false,
+        "keyUsesFixedLengthDigest": true
+      }
+    },
+    {
+      "id": "sql-parameter-logging-opt-in",
+      "purpose": "SQL logging records placeholder SQL by default and only includes bound values after explicit opt-in.",
+      "priority": "P0",
+      "input": { "printFullSqlConfigured": false },
+      "expected": {
+        "boundParameterValuesLogged": false
+      }
+    }
+  ]
+}
