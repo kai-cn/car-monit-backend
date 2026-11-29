@@ -27,7 +27,10 @@ import java.text.SimpleDateFormat;
 import java.util.*;
 
 /**
- * 可疑车辆Service业务层处理
+ * 可疑车辆业务处理，维护可疑车辆记录、人工核验详情及异常流水。
+ *
+ * <p>部分核验/同步操作会同时写入关系业务表并刷新 Redis 车辆缓存；
+ * Redis 操作不属于本类声明的数据库事务资源。</p>
  *
  * @author ruoyi
  * @date 2025-08-18
@@ -208,10 +211,14 @@ public class CarSuspiciousServiceImpl extends ServiceImpl<CarSuspiciousMapper, C
     }
 
     /**
-     * 车俩核实
+     * 完成人工核验：清理该可疑记录原有核验详情和异常流水，按核验结果重建相关记录并更新主记录状态。
      *
-     * @param carSuspicious 可疑车辆
-     * @return 结果
+     * <p>数据库写入由本方法声明的事务统一管理；方法末尾还会调用车辆服务刷新 Redis 车辆列表，
+     * 该 Redis 副作用不随数据库事务自动回滚。当前实现会遍历传入的 checkList，
+     * 因此调用方应确保该集合非 null；当确认逃费时还要求集合非空。</p>
+     *
+     * @param carSuspicious 核验结果及人工核验详情
+     * @return 核验操作结果
      */
     @Override
     @Transactional(rollbackFor = Exception.class)
@@ -373,9 +380,16 @@ public class CarSuspiciousServiceImpl extends ServiceImpl<CarSuspiciousMapper, C
     }
 
     /**
-     * 可疑车俩
+     * 根据传入轨迹列表生成待核验可疑车辆记录，并批量新增或更新未核验记录。
      *
-     * @return 结果
+     * <p>方法声明 Exception 回滚规则，数据库批量写入在事务中执行。白名单车辆会被跳过，
+     * 已核验记录不会进入本次新增/更新集合。虽然方法前段按 addFlag 可能读取 Redis 轨迹，
+     * 随后 trailInfoList 会被参数 paraTrailInfoList 覆盖，因此最终处理的数据来自该参数；
+     * 当前方法未删除已读取的 Redis 轨迹键。</p>
+     *
+     * @param addFlag 数据读取分支标识；为 redis 时会先尝试读取当日 Redis 轨迹
+     * @param paraTrailInfoList 实际用于处理的轨迹列表
+     * @return 批量处理结果
      */
     @Transactional(rollbackFor = Exception.class)
     public AjaxResult syncSuspiciousCar(String addFlag,List<TrailInfo> paraTrailInfoList) {

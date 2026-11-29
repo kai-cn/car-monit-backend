@@ -23,8 +23,11 @@ import com.ruoyi.system.mapper.SysUserRoleMapper;
 import com.ruoyi.system.service.ISysRoleService;
 
 /**
- * 角色 业务层处理
- * 
+ * 角色、角色菜单关联及角色部门数据权限关联的业务处理。
+ *
+ * <p>角色新增、修改、数据权限替换和删除方法使用 Spring 声明式事务，
+ * 以协调角色主记录与对应关联表的数据库写入。</p>
+ *
  * @author ruoyi
  */
 @Service
@@ -176,10 +179,12 @@ public class SysRoleServiceImpl implements ISysRoleService
     }
 
     /**
-     * 新增保存角色信息
-     * 
-     * @param role 角色信息
-     * @return 结果
+     * 新增角色主记录，并根据传入的 menuIds 写入角色菜单关联。
+     *
+     * <p>主记录和菜单关联在同一事务中执行；关联写入失败时，运行时异常按 Spring 默认规则回滚。</p>
+     *
+     * @param role 角色信息及菜单 ID 集合
+     * @return 角色主记录写入结果
      */
     @Override
     @Transactional
@@ -191,10 +196,12 @@ public class SysRoleServiceImpl implements ISysRoleService
     }
 
     /**
-     * 修改保存角色信息
-     * 
-     * @param role 角色信息
-     * @return 结果
+     * 更新角色主记录，先删除原角色菜单关联，再按传入的 menuIds 重建关联。
+     *
+     * <p>主记录更新和关联替换由同一事务管理，避免正常事务执行期间只完成其中一部分数据库写入。</p>
+     *
+     * @param role 角色信息及新的菜单 ID 集合
+     * @return 角色主记录更新结果
      */
     @Override
     @Transactional
@@ -220,10 +227,10 @@ public class SysRoleServiceImpl implements ISysRoleService
     }
 
     /**
-     * 修改数据权限信息
-     * 
-     * @param role 角色信息
-     * @return 结果
+     * 替换角色的数据权限部门关联：更新角色信息、删除旧部门关联并写入新的关联集合。
+     *
+     * @param role 角色信息及新的部门数据权限集合
+     * @return 新增角色部门关联的写入结果
      */
     @Override
     @Transactional
@@ -303,10 +310,13 @@ public class SysRoleServiceImpl implements ISysRoleService
     }
 
     /**
-     * 批量删除角色信息
-     * 
-     * @param roleIds 需要删除的角色ID
-     * @return 结果
+     * 批量删除角色及其菜单、部门关联。
+     *
+     * <p>删除前逐个检查角色是否允许删除以及是否仍分配给用户；检查全部通过后才批量删除关联和角色主记录。
+     * 本方法的事务覆盖这些数据库操作。</p>
+     *
+     * @param roleIds 需要删除的角色 ID
+     * @return 角色主记录删除结果
      */
     @Override
     @Transactional

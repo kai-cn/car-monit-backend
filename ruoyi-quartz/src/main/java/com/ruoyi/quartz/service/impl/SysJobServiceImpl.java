@@ -18,8 +18,11 @@ import com.ruoyi.quartz.util.CronUtils;
 import com.ruoyi.quartz.util.ScheduleUtils;
 
 /**
- * 定时任务调度信息 服务层
- * 
+ * 定时任务数据库记录与 Quartz Scheduler 状态之间的协调服务。
+ *
+ * <p>新增、删除、暂停、恢复和更新操作会同时调用数据库 Mapper 与 Quartz Scheduler。
+ * Spring 数据库事务不能自动回滚已成功执行的 Scheduler 副作用；两侧状态一致性需结合异常处理和后续同步机制评估。</p>
+ *
  * @author ruoyi
  */
 @Service
@@ -70,9 +73,12 @@ public class SysJobServiceImpl implements ISysJobService
     }
 
     /**
-     * 暂停任务
-     * 
-     * @param job 调度信息
+     * 将任务数据库状态更新为暂停；仅当数据库更新行数大于零时调用 Quartz 暂停对应 Job。
+     *
+     * <p>数据库更新处于 Spring 事务中，但 Scheduler 操作不是同一数据库事务资源。</p>
+     *
+     * @param job 调度信息，需包含任务 ID 和任务组
+     * @return 数据库更新行数
      */
     @Override
     @Transactional
@@ -90,9 +96,12 @@ public class SysJobServiceImpl implements ISysJobService
     }
 
     /**
-     * 恢复任务
-     * 
-     * @param job 调度信息
+     * 将任务数据库状态更新为正常；仅当数据库更新行数大于零时调用 Quartz 恢复对应 Job。
+     *
+     * <p>数据库更新处于 Spring 事务中，但 Scheduler 操作不是同一数据库事务资源。</p>
+     *
+     * @param job 调度信息，需包含任务 ID 和任务组
+     * @return 数据库更新行数
      */
     @Override
     @Transactional
@@ -110,9 +119,12 @@ public class SysJobServiceImpl implements ISysJobService
     }
 
     /**
-     * 删除任务后，所对应的trigger也将被删除
-     * 
-     * @param job 调度信息
+     * 删除任务数据库记录；仅当数据库删除行数大于零时，再从 Quartz Scheduler 删除对应 Job。
+     *
+     * <p>数据库删除与 Scheduler 删除不构成一个原子事务；任一侧失败时需检查两侧实际状态。</p>
+     *
+     * @param job 调度信息，需包含任务 ID 和任务组
+     * @return 数据库删除行数
      */
     @Override
     @Transactional
@@ -129,10 +141,13 @@ public class SysJobServiceImpl implements ISysJobService
     }
 
     /**
-     * 批量删除调度信息
-     * 
-     * @param jobIds 需要删除的任务ID
-     * @return 结果
+     * 按任务 ID 顺序查询任务记录并逐个调用 deleteJob 删除数据库记录和 Quartz Job。
+     *
+     * <p>批量方法自身开启数据库事务；内部对 deleteJob 的 this 调用不会再次经过 Spring 事务代理，
+     * 但仍在本方法已开启的事务上下文中执行数据库操作。Quartz 删除副作用不受数据库回滚自动恢复。</p>
+     *
+     * @param jobIds 需要删除的任务 ID
+     * @throws SchedulerException Quartz 删除任务失败时抛出
      */
     @Override
     @Transactional
@@ -186,9 +201,14 @@ public class SysJobServiceImpl implements ISysJobService
     }
 
     /**
-     * 新增任务
-     * 
-     * @param job 调度信息 调度信息
+     * 先将任务状态设为暂停并写入数据库；数据库插入成功后再创建 Quartz Job。
+     *
+     * <p>数据库写入由 Spring 事务管理，Quartz 创建操作不属于该数据库事务。</p>
+     *
+     * @param job 调度信息
+     * @return 数据库插入行数
+     * @throws SchedulerException Quartz 调度操作失败时抛出
+     * @throws TaskException 任务配置或调度创建失败时抛出
      */
     @Override
     @Transactional
@@ -204,9 +224,14 @@ public class SysJobServiceImpl implements ISysJobService
     }
 
     /**
-     * 更新任务的时间表达式
-     * 
-     * @param job 调度信息
+     * 先读取原任务组，再更新数据库任务信息；数据库更新成功后同步更新 Quartz Job。
+     *
+     * <p>数据库事务不会自动撤销已经成功执行的 Scheduler 更新。</p>
+     *
+     * @param job 新的任务调度信息
+     * @return 数据库更新行数
+     * @throws SchedulerException Quartz 调度操作失败时抛出
+     * @throws TaskException 任务配置或调度更新失败时抛出
      */
     @Override
     @Transactional
