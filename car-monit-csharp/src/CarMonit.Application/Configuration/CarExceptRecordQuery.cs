@@ -76,12 +76,12 @@ public sealed class CarExceptRecordQuery
     public string? applyTime4 { get; set; }
     /// <summary>carNoQuery 筛选条件。</summary>
     public string? carNoQuery { get; set; }
-    /// <summary>exceptIds 筛选条件。</summary>
-    public string? exceptIds { get; set; }
+    /// <summary>逗号分隔的异常流水 ID 集合，用于补缴单详情读取。</summary>
+    public string? ExceptIds { get; set; }
     /// <summary>item 筛选条件。</summary>
     public string? item { get; set; }
     /// <summary>fkId 筛选条件。</summary>
     public string? fkId { get; set; }
-    /// <summary>orgId 筛选条件。</summary>
-    public string? orgId { get; set; }
+    /// <summary>管理中心 ID，对应异常流水 eps_id。</summary>
+    public long? OrgId { get; set; }
 }
