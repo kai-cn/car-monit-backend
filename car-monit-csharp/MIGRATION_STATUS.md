@@ -81,3 +81,13 @@
 - `roleIds` 按 Java `SysRoleMapper.selectRoleListByUserId` 的 sys_user_role 关联查询；`postIds` 复用已迁移的岗位关联查询。
 - 为避免 Java 详情查询没有 DataScope 所导致的跨部门读取，C# 用户 data 查询复用当前身份的双别名 DataScope；角色/岗位选项只在 `system:user:query` 授权下返回。
 - 用户增改、角色/岗位关联事务替换、删除/重置密码仍未完成。
+
+
+## 2026-11-29 增量迁移记录（用户维护写入域）
+
+- 新增 Java 对应的用户新增、编辑、删除、状态切换和重置密码端点，继续沿用 system:user:add/edit/remove/resetPwd 权限。
+- 新增和编辑的 sys_user 主记录与 sys_user_role、sys_user_post 关联维护置于同一 MySQL 事务；编辑按提交的 roleIds/postIds 完整替换旧关系。
+- 新增检查账号、手机号、邮箱唯一性；编辑只检查 Java 实际检查的手机号/邮箱唯一性。部门 ID 有值时从 sys_dept 重新获取部门名称和 tenant_id，拒绝伪造租户归属。
+- 密码按 Java CommonUtil.checkPassword 规则验证并以 BCrypt work factor 10 存储；普通用户资料更新不接受明文密码字段，密码更改走独立 resetPwd。
+- 删除采用 del_flag='1' 软删除并清理关系表；用户 ID 1 在所有变更端点受到超级管理员保护。
+- 真实 MySQL 并发唯一性、事务回滚、外键/索引及登录会话撤销尚需集成环境验证；此增量 CI 只覆盖构建、契约测试和依赖审计。

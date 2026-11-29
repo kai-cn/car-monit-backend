@@ -29,4 +29,15 @@ public interface ISysUserService
     Task<(IReadOnlyList<SysUser> Rows, long Total)> QueryAsync(
         SysUserQuery query, RuoYiDataScopeFilter dataScope, int pageNum, int pageSize,
         CancellationToken cancellationToken = default);
+
+    /// <summary>新增用户并按 Java BCrypt 格式加密初始密码。</summary>
+    Task<long> CreateAsync(SysUserMutation user, string? actor, CancellationToken cancellationToken = default);
+    /// <summary>更新用户资料并事务性替换角色、岗位关系；拒绝普通编辑修改明文密码。</summary>
+    Task<bool> UpdateAsync(SysUserMutation user, string? actor, CancellationToken cancellationToken = default);
+    /// <summary>批量逻辑删除用户；保护超级管理员用户 ID 1。</summary>
+    Task<int> DeleteAsync(IReadOnlyList<long> userIds, CancellationToken cancellationToken = default);
+    /// <summary>切换用户状态；保护超级管理员用户 ID 1。</summary>
+    Task<bool> ChangeStatusAsync(long userId, string status, string? actor, CancellationToken cancellationToken = default);
+    /// <summary>校验密码强度并将新密码按 Java BCrypt 格式保存。</summary>
+    Task<bool> ResetPasswordAsync(long userId, string password, string? actor, CancellationToken cancellationToken = default);
 }

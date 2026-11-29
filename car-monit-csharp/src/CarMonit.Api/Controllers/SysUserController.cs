@@ -10,6 +10,7 @@ using CarMonit.Application.Configuration;
 using CarMonit.Application.Security;
 using CarMonit.Domain.Contracts;
 using CarMonit.Domain.Entities;
+using CarMonit.Infrastructure.Configuration;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
@@ -97,6 +98,117 @@ public sealed class SysUserController(
         }
 
         return Ok(result);
+    }
+
+
+    /// <summary>新增用户，先检查唯一性和 Java 密码策略，再原子保存用户、角色和岗位。</summary>
+    /// <param name="user">用户基本资料、初始密码及角色/岗位 ID。</param>
+    /// <param name="cancellationToken">MySQL 事务取消令牌。</param>
+    /// <returns>AjaxResult 业务成功或错误消息。</returns>
+    /// <remarks>异常：唯一性和参数错误转为 AjaxResult；数据库错误向 ASP.NET Core 传播。副作用：写入 sys_user、sys_user_role 和 sys_user_post。</remarks>
+    [Authorize(Policy = "perm:system:user:add")]
+    [HttpPost]
+    public async Task<ActionResult<AjaxResult>> Add(
+        [FromBody] SysUserMutation user, CancellationToken cancellationToken)
+    {
+        try
+        {
+            await service.CreateAsync(user, User.Identity?.Name, cancellationToken).ConfigureAwait(false);
+            return Ok(AjaxResult.Success());
+        }
+        catch (SysUserConflictException exception) { return Ok(AjaxResult.Error(exception.Message)); }
+        catch (ArgumentException exception) { return Ok(AjaxResult.Error(exception.Message)); }
+    }
+
+    /// <summary>更新用户资料并以单一 MySQL 事务替换角色、岗位关联。</summary>
+    /// <param name="user">用户主键、用户资料和新的关联 ID 列表。</param>
+    /// <param name="cancellationToken">MySQL 事务取消令牌。</param>
+    /// <returns>AjaxResult 业务成功或错误消息。</returns>
+    /// <remarks>异常：重复手机号/邮箱、非法输入或管理员保护转为业务错误；数据库异常向上传播。副作用：更新 sys_user 并替换 sys_user_role/sys_user_post。</remarks>
+    [Authorize(Policy = "perm:system:user:edit")]
+    [HttpPut]
+    public async Task<ActionResult<AjaxResult>> Edit(
+        [FromBody] SysUserMutation user, CancellationToken cancellationToken)
+    {
+        try
+        {
+            var updated = await service.UpdateAsync(user, User.Identity?.Name, cancellationToken).ConfigureAwait(false);
+            return Ok(updated ? AjaxResult.Success() : AjaxResult.Error("用户不存在或已删除。"));
+        }
+        catch (SysUserForbiddenException exception) { return Ok(AjaxResult.Error(exception.Message)); }
+        catch (SysUserConflictException exception) { return Ok(AjaxResult.Error(exception.Message)); }
+        catch (ArgumentException exception) { return Ok(AjaxResult.Error(exception.Message)); }
+    }
+
+    /// <summary>批量逻辑删除用户并清理角色、岗位关联。</summary>
+    /// <param name="userIds">逗号分隔的用户主键。</param>
+    /// <param name="cancellationToken">MySQL 事务取消令牌。</param>
+    /// <returns>AjaxResult 业务状态。</returns>
+    /// <remarks>异常：试图操作超级管理员时返回业务错误；数据库异常传播。副作用：删除关联并将 sys_user.del_flag 设为 1。</remarks>
+    [Authorize(Policy = "perm:system:user:remove")]
+    [HttpDelete("{userIds}")]
+    public async Task<ActionResult<AjaxResult>> Remove(string userIds, CancellationToken cancellationToken)
+    {
+        var ids = ParseIds(userIds);
+        if (ids.Count == 0) return Ok(AjaxResult.Error("用户 ID 不能为空或格式无效。"));
+        try
+        {
+            var affected = await service.DeleteAsync(ids, cancellationToken).ConfigureAwait(false);
+            return Ok(affected > 0 ? AjaxResult.Success(affected) : AjaxResult.Error());
+        }
+        catch (SysUserForbiddenException exception) { return Ok(AjaxResult.Error(exception.Message)); }
+    }
+
+    /// <summary>修改用户启用/停用状态。</summary>
+    /// <param name="request">目标用户主键和状态值。</param>
+    /// <param name="cancellationToken">MySQL 更新取消信号。</param>
+    /// <returns>AjaxResult 业务状态。</returns>
+    /// <remarks>异常：超级管理员保护和状态验证转为业务错误；数据库错误传播。副作用：仅更新 sys_user.status、update_by 和 update_time。</remarks>
+    [Authorize(Policy = "perm:system:user:edit")]
+    [HttpPut("changeStatus")]
+    public async Task<ActionResult<AjaxResult>> ChangeStatus(
+        [FromBody] SysUserStatusChange request, CancellationToken cancellationToken)
+    {
+        try
+        {
+            var changed = await service.ChangeStatusAsync(
+                request.UserId, request.Status, User.Identity?.Name, cancellationToken).ConfigureAwait(false);
+            return Ok(changed ? AjaxResult.Success() : AjaxResult.Error("用户不存在或已删除。"));
+        }
+        catch (SysUserForbiddenException exception) { return Ok(AjaxResult.Error(exception.Message)); }
+        catch (ArgumentException exception) { return Ok(AjaxResult.Error(exception.Message)); }
+    }
+
+    /// <summary>重置用户密码，按 Java BCryptPasswordEncoder 默认工作因子 10 重新散列。</summary>
+    /// <param name="request">目标用户主键和新密码。</param>
+    /// <param name="cancellationToken">MySQL 更新取消信号。</param>
+    /// <returns>AjaxResult 业务状态，不回传密码散列。</returns>
+    /// <remarks>异常：密码复杂度、管理员保护失败返回业务错误；数据库错误传播。副作用：只更新密码散列、update_by 和 update_time。</remarks>
+    [Authorize(Policy = "perm:system:user:resetPwd")]
+    [HttpPut("resetPwd")]
+    public async Task<ActionResult<AjaxResult>> ResetPassword(
+        [FromBody] SysUserPasswordReset request, CancellationToken cancellationToken)
+    {
+        try
+        {
+            var changed = await service.ResetPasswordAsync(
+                request.UserId, request.Password, User.Identity?.Name, cancellationToken).ConfigureAwait(false);
+            return Ok(changed ? AjaxResult.Success() : AjaxResult.Error("用户不存在或已删除。"));
+        }
+        catch (SysUserForbiddenException exception) { return Ok(AjaxResult.Error(exception.Message)); }
+        catch (ArgumentException exception) { return Ok(AjaxResult.Error(exception.Message)); }
+    }
+
+    private static IReadOnlyList<long> ParseIds(string input)
+    {
+        var ids = new List<long>();
+        foreach (var part in input.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+        {
+            if (!long.TryParse(part, NumberStyles.None, CultureInfo.InvariantCulture, out var id) || id <= 0)
+                return [];
+            ids.Add(id);
+        }
+        return ids.Distinct().ToArray();
     }
 
     private RuoYiDataScopeFilter BuildDataScope()

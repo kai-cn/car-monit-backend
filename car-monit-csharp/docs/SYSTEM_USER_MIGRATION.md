@@ -25,7 +25,7 @@
 
 ## 未在本切片开放的 Java 功能
 
-- 新增/编辑、BCrypt 密码校验、账号/手机/邮箱唯一性、角色及岗位关系同事务替换。
+- 用户新增、编辑、逻辑删除、状态修改和重置密码；BCrypt work factor 10 与 Java 密码复杂度规则；账号/手机/邮箱唯一性；角色及岗位关系同事务替换。
 - 删除、重置密码、状态修改、CA/UKY 绑定。
 - listAll/listTenantIdAll/listutil/listSameUtil/listMy/list/dept 等依赖租户、单位和旧业务 flag 的扩展路由。
 - Excel 导出、Excel 导入与导入模板。
