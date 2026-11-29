@@ -13,8 +13,11 @@ fn main() {
         .map(|value| value.trim().to_string())
         .unwrap_or_default();
 
+    // Cargo creates ignored target/build artifacts during CI. They do not alter the
+    // source revision, so inspect tracked changes only; modified or staged source
+    // files still make the build fail closed.
     let worktree_clean = Command::new("git")
-        .args(["status", "--porcelain"])
+        .args(["status", "--porcelain", "--untracked-files=no"])
         .output()
         .ok()
         .filter(|output| output.status.success())
