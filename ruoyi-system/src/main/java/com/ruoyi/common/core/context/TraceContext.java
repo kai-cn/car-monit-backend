@@ -151,6 +151,13 @@ public class TraceContext {
      *
      * @param traceId 传入的TraceId，可为null（表示新请求）
      */
+    /**
+     * 初始化 MDC 链路上下文；非空 traceId 会原样作为关联标识写入，不在此方法中校验其来源或格式。
+     *
+     * <p>TraceId 仅用于日志关联，不得用作认证、授权或可信用户身份依据。</p>
+     *
+     * @param traceId 上游传入的关联标识；为空时生成新的 UUID 标识
+     */
     public static void init(String traceId) {
         // 优先使用传入的TraceId（支持链路传递），否则生成新的
         String effectiveTraceId = (traceId != null && !traceId.trim().isEmpty())
