@@ -30,6 +30,8 @@ public static partial class RuoYiDataScopeSqlBuilder
         ArgumentNullException.ThrowIfNull(roles);
         ArgumentException.ThrowIfNullOrWhiteSpace(userId);
         ArgumentNullException.ThrowIfNull(departmentAlias);
+        if (!string.IsNullOrWhiteSpace(departmentAlias) && !AliasPattern.IsMatch(departmentAlias))
+            throw new ArgumentException("deptAlias 必须是可信 SQL 标识符。", nameof(departmentAlias));
         if (!string.IsNullOrWhiteSpace(userAlias) && !AliasPattern.IsMatch(userAlias))
             throw new ArgumentException("userAlias 必须是可信 SQL 标识符。", nameof(userAlias));
 
