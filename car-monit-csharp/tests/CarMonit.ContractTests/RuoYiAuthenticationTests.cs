@@ -67,7 +67,7 @@ public sealed class RuoYiAuthenticationTests
     {
         var expired = CreateSessionJson(DateTimeOffset.UtcNow.AddMinutes(-1).ToUnixTimeMilliseconds());
         var disabled = CreateSessionJson(DateTimeOffset.UtcNow.AddMinutes(60).ToUnixTimeMilliseconds())
-            .Replace("\"status\":\"0\"", "\"status\":\"1\"", StringComparison.Ordinal);
+            .Replace("\"status\": \"0\"", "\"status\": \"1\"", StringComparison.Ordinal);
 
         Assert.That(RuoYiLoginSessionReader.TryRead(expired, SessionUuid, DateTimeOffset.UtcNow, out _), Is.False);
         Assert.That(RuoYiLoginSessionReader.TryRead(CreateSessionJson(DateTimeOffset.UtcNow.AddMinutes(60).ToUnixTimeMilliseconds()),
@@ -80,8 +80,8 @@ public sealed class RuoYiAuthenticationTests
     public void SessionReader_OnlyTreatsDeletedFlagTwoAsDeleted()
     {
         var active = CreateSessionJson(DateTimeOffset.UtcNow.AddMinutes(60).ToUnixTimeMilliseconds())
-            .Replace("\"delFlag\":\"0\"", "\"delFlag\":\"1\"", StringComparison.Ordinal);
-        var deleted = active.Replace("\"delFlag\":\"1\"", "\"delFlag\":\"2\"", StringComparison.Ordinal);
+            .Replace("\"delFlag\": \"0\"", "\"delFlag\": \"1\"", StringComparison.Ordinal);
+        var deleted = active.Replace("\"delFlag\": \"1\"", "\"delFlag\": \"2\"", StringComparison.Ordinal);
 
         Assert.That(RuoYiLoginSessionReader.TryRead(active, SessionUuid, DateTimeOffset.UtcNow, out _), Is.True);
         Assert.That(RuoYiLoginSessionReader.TryRead(deleted, SessionUuid, DateTimeOffset.UtcNow, out _), Is.False);
