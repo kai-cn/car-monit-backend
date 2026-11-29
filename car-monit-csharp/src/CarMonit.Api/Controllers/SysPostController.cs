@@ -8,6 +8,8 @@ using ClosedXML.Excel;
 using CarMonit.Application.Abstractions;
 using CarMonit.Application.Configuration;
 using CarMonit.Domain.Contracts;
+using CarMonit.Domain.Entities;
+using CarMonit.Infrastructure.Configuration;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
@@ -93,7 +95,7 @@ public sealed class SysPostController(ISysPostService service) : ControllerBase
     /// <returns>AjaxResult 业务成功/失败响应。</returns>
     [Authorize(Policy = "perm:system:post:add")]
     [HttpPost]
-    public async Task<ActionResult<AjaxResult>> Add([FromBody] Domain.Entities.SysPost post, CancellationToken cancellationToken)
+    public async Task<ActionResult<AjaxResult>> Add([FromBody] SysPost post, CancellationToken cancellationToken)
     {
         post.CreateBy = User.Identity?.Name;
         try
