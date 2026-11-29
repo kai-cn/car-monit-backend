@@ -59,3 +59,11 @@
 - 收藏详情、更新、删除均限定当前 userId；批量替换在事务内校验目标菜单的角色授权并更新收藏。
 - BaseUuidEntity 字符串 UUID ID 在 C# 端按字符串路由处理，避免 Java Controller Long 参数与 UUID 实体不一致。
 - 真正的 MySQL schema、前端 UUID ID 联调和并发授权变化测试仍需隔离环境验收。
+
+
+## 系统升级信息迁移增量（2026-11-29）
+
+- 新增 `/system/upgradeInfo` 列表、最新记录、详情、新增、修改、批量软删除和 XLSX 导出。
+- 列表筛选保持 Java Mapper 的精确相等语义；当前租户由认证会话覆盖，新增记录由服务端生成 UUID 并写入 userId/epsId/tenantId 审计字段。
+- 详情、更新与软删除增加 tenantId 条件，避免跨租户使用 UUID 访问/修改记录；最新标记记录保留 Java Mapper 的全局 `back_col1=1` 查询语义。
+- 真实 DDL、UUID、租户边界和 XLSX 与 Java 样本差分仍待隔离环境验收。
