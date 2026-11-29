@@ -14,6 +14,7 @@ def test_build_identity_returns_exact_non_secret_runtime_metadata(
     response = client.get("/.well-known/behavior-spec-build")
 
     assert response.status_code == 200
+    assert response.headers["cache-control"] == "no-store"
     assert response.json() == {
         "schema_version": "1.0.0",
         "variant": "python",
