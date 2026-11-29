@@ -107,6 +107,10 @@ public sealed class RuoYiJwtAuthenticationHandler(
             AddClaim(claims, "ruoyi:dept_id", session.DepartmentId);
             AddClaim(claims, "ruoyi:tenant_id", session.TenantId);
             AddClaim(claims, "ruoyi:eps_id", session.EpsId);
+            foreach (var role in session.Roles)
+            {
+                claims.Add(new Claim(ClaimTypes.Role, role));
+            }
             foreach (var permission in session.Permissions)
             {
                 claims.Add(new Claim(PermissionClaim, permission));

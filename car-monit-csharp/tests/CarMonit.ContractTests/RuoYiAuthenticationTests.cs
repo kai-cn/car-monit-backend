@@ -57,6 +57,7 @@ public sealed class RuoYiAuthenticationTests
         Assert.That(session.UserName, Is.EqualTo("admin"));
         Assert.That(session.Permissions, Does.Contain("manager:bigscreen:list"));
         Assert.That(session.DepartmentId, Is.EqualTo("101"));
+        Assert.That(session!.Roles, Does.Contain("admin"));
         Assert.That(session.TenantId, Is.EqualTo("1"));
     }
 

@@ -109,6 +109,7 @@ builder.Services.AddAuthentication("RuoYiJwt")
     .AddScheme<AuthenticationSchemeOptions, RuoYiJwtAuthenticationHandler>("RuoYiJwt", _ => { });
 builder.Services.AddSingleton<IAuthorizationPolicyProvider, RuoYiPermissionPolicyProvider>();
 builder.Services.AddSingleton<IAuthorizationHandler, RuoYiPermissionAuthorizationHandler>();
+builder.Services.AddSingleton<IAuthorizationHandler, RuoYiRoleAuthorizationHandler>();
 builder.Services.AddAuthorization(options =>
 {
     // NOTE: 业务路由默认要求已验证的 Java 兼容会话；health endpoints 单独显式 AllowAnonymous。

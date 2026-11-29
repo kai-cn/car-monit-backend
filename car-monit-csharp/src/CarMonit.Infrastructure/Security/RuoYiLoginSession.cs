@@ -18,6 +18,7 @@ public sealed record RuoYiLoginSession(
     string? DepartmentId,
     string? TenantId,
     string? EpsId,
+    IReadOnlySet<string> Roles,
     IReadOnlySet<string> Permissions,
     long ExpireTimeUnixMs,
     long LoginTimeUnixMs);
@@ -57,6 +58,19 @@ public static class RuoYiLoginSessionReader
             var delFlag = ReadOptionalString(user, "delFlag");
             if ((!string.IsNullOrEmpty(status) && status != "0") || delFlag == "2") return false;
 
+            var roles = new HashSet<string>(StringComparer.Ordinal);
+            if (user.TryGetProperty("roles", out var userRoles) && userRoles.ValueKind == JsonValueKind.Array)
+            {
+                foreach (var role in userRoles.EnumerateArray())
+                {
+                    if (role.ValueKind == JsonValueKind.Object &&
+                        TryReadString(role, "roleKey", out var roleKey))
+                    {
+                        roles.Add(roleKey);
+                    }
+                }
+            }
+
             var permissions = new HashSet<string>(StringComparer.Ordinal);
             if (root.TryGetProperty("permissions", out var array) && array.ValueKind == JsonValueKind.Array)
             {
@@ -71,7 +85,7 @@ public static class RuoYiLoginSessionReader
                 ReadOptionalString(user, "deptId"),
                 ReadOptionalString(user, "tenantId"),
                 ReadOptionalString(user, "epsId"),
-                permissions, expireTime, loginTime);
+                roles, permissions, expireTime, loginTime);
             return true;
         }
         catch (Exception exception) when (exception is JsonException or InvalidOperationException)

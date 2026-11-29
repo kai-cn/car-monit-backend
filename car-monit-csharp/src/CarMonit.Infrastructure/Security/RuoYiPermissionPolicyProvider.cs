@@ -28,6 +28,21 @@ public sealed class RuoYiPermissionPolicyProvider(
             return Task.FromResult<AuthorizationPolicy?>(null);
         }
 
+        const string rolePrefix = "role:";
+        if (policyName.StartsWith(rolePrefix, StringComparison.Ordinal))
+        {
+            var role = policyName[rolePrefix.Length..].Trim();
+            if (string.IsNullOrWhiteSpace(role))
+            {
+                return Task.FromResult<AuthorizationPolicy?>(null);
+            }
+            var rolePolicy = new AuthorizationPolicyBuilder("RuoYiJwt")
+                .RequireAuthenticatedUser()
+                .AddRequirements(new RuoYiRoleRequirement(role))
+                .Build();
+            return Task.FromResult<AuthorizationPolicy?>(rolePolicy);
+        }
+
         var policy = new AuthorizationPolicyBuilder("RuoYiJwt")
             .RequireAuthenticatedUser()
             .AddRequirements(new RuoYiPermissionRequirement(permission))
