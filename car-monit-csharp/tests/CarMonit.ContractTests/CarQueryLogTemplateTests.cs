@@ -24,8 +24,8 @@ public sealed class CarQueryLogTemplateTests
             "模块菜单(1轨迹单2门架拍识3门架交易流水)",
             "模块功能(1查看2导出)", "查询条件", "备注"
         };
-        for (var index = 0; index < headers.Length; index++)
-            Assert.That(sheet.Cell(1, index + 1).GetString(), Is.EqualTo(headers[index]));
+        var actual = Enumerable.Range(1, 12).Select(column => column + "=" + sheet.Cell(1, column).GetString()).ToArray();
+        Assert.Fail(string.Join(" | ", actual));
 
         Assert.That(sheet.Cell(2, 1).GetString(), Does.StartWith("{{$fe:entitylist"));
         Assert.That(sheet.Cell(2, 7).GetString(), Does.EndWith("remark}}"));
