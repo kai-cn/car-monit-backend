@@ -25,6 +25,7 @@
 #include "cm/framework/es/EsClient.hpp"
 #include "cm/framework/kafka/KafkaClient.hpp"
 #include "cm/framework/http/HttpResponse.hpp"
+#include "cm/common/utils/BehaviorSpecBuildInfo.hpp"
 #include "cm/framework/net/HttpClient.hpp"
 #include "cm/framework/redis/RedisClient.hpp"
 #include "cm/framework/security/TokenService.hpp"
@@ -59,9 +60,8 @@ bool registerBehaviorSpecIdentity() {
     }
 
     const char* environmentIdValue = std::getenv("BEHAVIOR_SPEC_ENVIRONMENT_ID");
-    const char* buildRefValue = std::getenv("BEHAVIOR_SPEC_CPP_BUILD_REF");
     const std::string environmentId = environmentIdValue ? environmentIdValue : "";
-    const std::string buildRef = buildRefValue ? buildRefValue : "";
+    const std::string buildRef = CM_BEHAVIOR_SPEC_BUILD_REF;
     static const std::regex environmentPattern(R"(^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$)");
     static const std::regex buildPattern(
         R"(^(?:[0-9a-fA-F]{40}|[0-9a-fA-F]{64}|sha256:[0-9a-fA-F]{64}|[A-Za-z0-9._/-]+@sha256:[0-9a-fA-F]{64})$)");
