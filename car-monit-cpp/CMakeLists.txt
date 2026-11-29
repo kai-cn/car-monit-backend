@@ -25,7 +25,7 @@ execute_process(
     RESULT_VARIABLE CAR_MONIT_GIT_REVISION_RESULT
 )
 execute_process(
-    COMMAND git status --porcelain --untracked-files=no
+    COMMAND git status --porcelain
     WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}
     OUTPUT_VARIABLE CAR_MONIT_GIT_STATUS
     OUTPUT_STRIP_TRAILING_WHITESPACE
