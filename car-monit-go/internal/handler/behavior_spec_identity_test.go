@@ -13,7 +13,10 @@ func TestBehaviorSpecIdentityHandlerReturnsExactContract(t *testing.T) {
 	t.Setenv("BEHAVIOR_SPEC_ENVIRONMENT_ID", "behavior-spec-isolated")
 	t.Setenv("BEHAVIOR_SPEC_GO_BUILD_REF", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa")
 
-	identityHandler, err := NewBehaviorSpecIdentityHandler()
+	identityHandler, err := newBehaviorSpecIdentityHandler(
+		"behavior-spec-isolated",
+		"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+	)
 	if err != nil {
 		t.Fatalf("NewBehaviorSpecIdentityHandler() error = %v", err)
 	}
@@ -61,8 +64,7 @@ func TestBehaviorSpecIdentityHandlerRejectsInvalidEnvironmentOrBuild(t *testing.
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
 			t.Setenv("BEHAVIOR_SPEC_ENVIRONMENT_ID", test.environmentID)
-			t.Setenv("BEHAVIOR_SPEC_GO_BUILD_REF", test.buildRef)
-			if _, err := NewBehaviorSpecIdentityHandler(); err == nil {
+			if _, err := newBehaviorSpecIdentityHandler(test.environmentID, test.buildRef); err == nil {
 				t.Fatal("NewBehaviorSpecIdentityHandler() error = nil, want validation error")
 			}
 		})
