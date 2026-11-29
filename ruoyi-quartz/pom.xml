@@ -41,6 +41,13 @@
             <artifactId>ruoyi-system</artifactId>
         </dependency>
 
+        <!-- JUnit 5: reflective Quartz target security regression tests -->
+        <dependency>
+            <groupId>org.junit.jupiter</groupId>
+            <artifactId>junit-jupiter</artifactId>
+            <scope>test</scope>
+        </dependency>
+
     </dependencies>
 
 </project>
