@@ -231,6 +231,11 @@ public sealed class SysDeptRepository(IDbConnectionFactory connectionFactory) : 
 
             var merged = Merge(existing, item);
             merged.ParentId = parentId;
+            if (parentId == 0)
+            {
+                // Java SysDeptServiceImpl 约定根节点始终代表一个独立单位。
+                merged.IsUint = "1";
+            }
             merged.TreeLeavel = newTreeLevel;
             merged.Ancestors = newAncestors;
             merged.SubCode = newSubCode;
@@ -553,12 +558,8 @@ public sealed class SysDeptRepository(IDbConnectionFactory connectionFactory) : 
         return Convert.ToInt32(value ?? 0, CultureInfo.InvariantCulture);
     }
 
-    private static string BuildSubCode(string? parentCode, bool isRoot, int sequence)
-    {
-        if (sequence <= 0) throw new ArgumentOutOfRangeException(nameof(sequence));
-        var suffix = sequence.ToString("D3", CultureInfo.InvariantCulture);
-        return isRoot ? suffix : (parentCode ?? throw new InvalidOperationException("父部门缺少 sub_code。")) + "-" + suffix;
-    }
+    private static string BuildSubCode(string? parentCode, bool isRoot, int sequence) =>
+        SysDeptSubCodeBuilder.Build(parentCode, isRoot, sequence);
 
     private static bool IsAncestorId(string? ancestors, long deptId) =>
         SplitAncestors(ancestors).Any(value =>

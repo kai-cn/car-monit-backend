@@ -129,7 +129,7 @@ public sealed class RuoYiAuthenticationTests
             "deptId": 101,
             "tenantId": 1,
             "status": "0",
-            "delFlag": "0",
+            "delFlag": "0"
           }
         }
         """;
