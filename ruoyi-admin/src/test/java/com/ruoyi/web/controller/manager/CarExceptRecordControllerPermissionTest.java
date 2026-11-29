@@ -1,7 +1,6 @@
 package com.ruoyi.web.controller.manager;
 
-import com.ruoyi.common.core.domain.AjaxResult;
-import com.ruoyi.system.domain.CarExceptRecord;
+import com.ruoyi.manager.domain.CarExceptRecord;
 import org.junit.jupiter.api.Test;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.multipart.MultipartFile;
