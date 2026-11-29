@@ -323,7 +323,9 @@ def _get_controller_method_description(
         _set_request_value(controller_log, oper_log, request, ordered_args)
     # Java: StringUtils.isNotNull(jsonResult)
     if controller_log.is_save_response_data and json_result is not None:
-        oper_log.json_result = substring(_json_for_result(json_result), 0, CONTENT_MAX)
+        oper_log.json_result = substring(
+            _json_for_result(json_result, controller_log.exclude_param_names), 0, CONTENT_MAX
+        )
 
 
 def _set_request_value(
@@ -435,13 +437,13 @@ def _json_for_params(params_map: Dict[str, str], exclude_param_names: Tuple[str,
     return _dumps(params_map, exclude_param_names, sort_keys=False)
 
 
-def _json_for_result(json_result: Any) -> str:
-    """序列化返回值. Java: ``JSON.toJSONString(Object)``.
+def _json_for_result(json_result: Any, exclude_param_names: Sequence[str] = ()) -> str:
+    """序列化返回值；默认敏感字段与注解附加排除字段共同生效。
 
     ``AjaxResult`` 在 Java 里是 ``HashMap``（``msg`` 先于 ``code`` 出现是哈希顺序使然），
-    Python 的 ``dict`` 保持插入顺序，因此这一步不做排序 —— 排序只会让两边更不像。
+    Python 的 ``dict`` 保持插入顺序，因此这一步不做排序。
     """
-    return _dumps(json_result, (), sort_keys=False)
+    return _dumps(json_result, tuple(exclude_param_names), sort_keys=False)
 
 
 def _dumps(value: Any, exclude_param_names: Tuple[str, ...], sort_keys: bool) -> str:
