@@ -9,8 +9,12 @@ import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.annotation.JsonInclude;
 
 /**
- * Entity基类
- * 
+ * 持久化实体和查询条件对象的公共字段基类。
+ *
+ * <p>params 是通用 Map，可承载时间范围、扩展查询条件及切面生成的 SQL 片段。
+ * 它不是天然可信的内部存储：如果实体用于 Web 参数绑定，应将客户端可提交的 params
+ * 与 Mapper XML 中的原样 SQL 插值严格区分，不能直接把请求值作为 SQL 片段。</p>
+ *
  * @author ruoyi
  */
 public class BaseEntity implements Serializable
@@ -102,6 +106,14 @@ public class BaseEntity implements Serializable
         this.remark = remark;
     }
 
+    /**
+     * 获取扩展参数 Map；首次访问时延迟创建。
+     *
+     * <p>DataScopeAspect 等内部组件会向此 Map 写入派生参数；调用方不能假定其中所有值
+     * 都由服务端生成，因为实体也可能经由请求绑定填充该属性。</p>
+     *
+     * @return 扩展参数 Map
+     */
     public Map<String, Object> getParams()
     {
         if (params == null)
