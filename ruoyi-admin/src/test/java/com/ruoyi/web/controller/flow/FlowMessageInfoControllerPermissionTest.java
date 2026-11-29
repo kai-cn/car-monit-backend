@@ -31,6 +31,15 @@ class FlowMessageInfoControllerPermissionTest
     }
 
     @Test
+    void personalMessageViewsRequireExistingQueryOrListPermission() throws Exception
+    {
+        assertReadPermission("list", new Class<?>[] { FlowMessageInfo.class });
+        assertReadPermission("listyb", new Class<?>[] { FlowMessageInfo.class });
+        assertReadPermission("listyj", new Class<?>[] { FlowMessageInfo.class });
+        assertReadPermission("listxx", new Class<?>[] { FlowMessageInfo.class });
+    }
+
+    @Test
     void destructiveMessageDeleteRequiresTheExistingManagementPermission() throws Exception
     {
         Method method = FlowMessageInfoController.class.getMethod("remove", String[].class);
