@@ -1,0 +1,144 @@
+{
+  "contractVersion": "1.0.0",
+  "contractId": "security.datascope",
+  "domain": "authorization.data-scope",
+  "description": "Observable row-scope decisions, trusted predicate construction, and fail-closed behavior.",
+  "cases": [
+    {
+      "id": "admin-clears-stale-predicate",
+      "purpose": "Administrator bypasses row filtering but caller-supplied predicate text is discarded.",
+      "priority": "P0",
+      "input": {
+        "principal": { "authenticated": true, "administrator": true, "userId": 1, "roles": [] },
+        "requestParameters": { "dataScope": " OR 1=1 --" }
+      },
+      "expected": {
+        "decision": "unrestricted",
+        "trustedPredicatePresent": false,
+        "requestPredicateRetained": false
+      }
+    },
+    {
+      "id": "all-grant-clears-stale-predicate",
+      "purpose": "An explicit all-data grant bypasses the row predicate without retaining caller SQL.",
+      "priority": "P0",
+      "input": {
+        "principal": { "authenticated": true, "administrator": false, "userId": 100, "roles": [{ "scope": "ALL" }] },
+        "requestParameters": { "dataScope": " OR 1=1 --" }
+      },
+      "expected": {
+        "decision": "unrestricted",
+        "trustedPredicatePresent": false,
+        "requestPredicateRetained": false
+      }
+    },
+    {
+      "id": "empty-roles-deny-all",
+      "purpose": "An authenticated non-administrator with no roles receives no rows.",
+      "priority": "P0",
+      "input": {
+        "principal": { "authenticated": true, "administrator": false, "userId": 100, "departmentId": 20, "roles": [] },
+        "requestParameters": { "dataScope": " OR 1=1 --" }
+      },
+      "expected": {
+        "decision": "deny_all",
+        "requestPredicateRetained": false
+      }
+    },
+    {
+      "id": "unknown-scope-deny-all",
+      "purpose": "An unrecognized scope value cannot accidentally disable authorization.",
+      "priority": "P0",
+      "input": {
+        "principal": { "authenticated": true, "administrator": false, "userId": 100, "departmentId": 20, "roles": [{ "roleId": 30, "scope": "UNKNOWN" }] }
+      },
+      "expected": {
+        "decision": "deny_all"
+      }
+    },
+    {
+      "id": "department-scope",
+      "purpose": "Department scope restricts rows to the principal's department.",
+      "priority": "P1",
+      "input": {
+        "principal": { "authenticated": true, "administrator": false, "userId": 100, "departmentId": 20, "roles": [{ "scope": "DEPT" }] },
+        "queryAliases": { "department": "d", "user": "u" }
+      },
+      "expected": {
+        "decision": "filtered",
+        "predicate": { "op": "eq", "field": "department.id", "value": 20 }
+      }
+    },
+    {
+      "id": "self-scope",
+      "purpose": "Self-only scope restricts rows to the principal's user identifier.",
+      "priority": "P1",
+      "input": {
+        "principal": { "authenticated": true, "administrator": false, "userId": 100, "departmentId": 20, "roles": [{ "scope": "SELF" }] },
+        "queryAliases": { "department": "d", "user": "u" }
+      },
+      "expected": {
+        "decision": "filtered",
+        "predicate": { "op": "eq", "field": "user.id", "value": 100 }
+      }
+    },
+    {
+      "id": "self-scope-without-user-alias-deny-all",
+      "purpose": "Self-only scope cannot become unrestricted when the query cannot express a user predicate.",
+      "priority": "P0",
+      "input": {
+        "principal": { "authenticated": true, "administrator": false, "userId": 100, "roles": [{ "scope": "SELF" }] },
+        "queryAliases": { "department": "d", "user": "" }
+      },
+      "expected": {
+        "decision": "deny_all"
+      }
+    },
+    {
+      "id": "multiple-roles-union",
+      "purpose": "Multiple role grants are combined as a logical OR union.",
+      "priority": "P1",
+      "input": {
+        "principal": { "authenticated": true, "administrator": false, "userId": 100, "departmentId": 20, "roles": [{ "scope": "DEPT" }, { "scope": "SELF" }] },
+        "queryAliases": { "department": "d", "user": "u" }
+      },
+      "expected": {
+        "decision": "filtered",
+        "predicate": {
+          "op": "or",
+          "children": [
+            { "op": "eq", "field": "department.id", "value": 20 },
+            { "op": "eq", "field": "user.id", "value": 100 }
+          ]
+        }
+      }
+    },
+    {
+      "id": "custom-department-scope",
+      "purpose": "Custom scope resolves department grants from the role-to-department relation.",
+      "priority": "P1",
+      "input": {
+        "principal": { "authenticated": true, "administrator": false, "userId": 100, "roles": [{ "roleId": 30, "scope": "CUSTOM" }] },
+        "roleDepartmentGrants": { "30": [20, 21] }
+      },
+      "expected": {
+        "decision": "filtered",
+        "predicate": { "op": "in", "field": "department.id", "values": [20, 21] }
+      }
+    },
+    {
+      "id": "all-user-department-role-mappers-apply-filter",
+      "purpose": "Every list query declared as data-scoped must apply the generated predicate to its result set.",
+      "priority": "P0",
+      "input": {
+        "queries": ["user.list", "department.list", "role.list"],
+        "principal": { "authenticated": true, "administrator": false, "userId": 100, "departmentId": 20, "roles": [{ "scope": "DEPT" }] }
+      },
+      "expected": {
+        "decision": "filtered",
+        "allQueriesApplyPredicate": true,
+        "unfilteredQueries": []
+      }
+    }
+  ]
+}
