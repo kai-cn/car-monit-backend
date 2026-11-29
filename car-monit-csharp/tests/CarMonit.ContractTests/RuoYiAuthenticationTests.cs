@@ -6,6 +6,7 @@
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
+using CarMonit.Application.Security;
 using CarMonit.Infrastructure.Security;
 using NUnit.Framework;
 
