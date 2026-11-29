@@ -20,6 +20,7 @@ using Microsoft.AspNetCore.Authorization;
 using CarMonit.Infrastructure.Security;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
+using MySqlConnector;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -29,6 +30,9 @@ builder.Services.AddControllers().AddJsonOptions(options =>
     options.JsonSerializerOptions.Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping;
     options.JsonSerializerOptions.DictionaryKeyPolicy = null;
 });
+
+// NOTE: 后台业务库是 MySQL；GaussDB 大表通过 car-monit-api HTTP 查询。
+DbProviderFactories.RegisterFactory("MySqlConnector", MySqlConnectorFactory.Instance);
 
 builder.Services.AddSingleton<IDbConnectionFactory>(services =>
 {
@@ -64,15 +68,25 @@ if (redisOptions.Enabled)
         return ConnectionMultiplexer.Connect(redisConfiguration);
     });
     builder.Services.AddSingleton<ISharedJsonCache, SharedRedisJsonCache>();
-    builder.Services.AddSingleton<IRuoYiSessionStore, RuoYiRedisSessionStore>();
+    builder.Services.AddSingleton<RuoYiRedisSessionStore>();
+    builder.Services.AddSingleton<IRuoYiSessionStore>(services => services.GetRequiredService<RuoYiRedisSessionStore>());
+    builder.Services.AddSingleton<IRuoYiLoginStateStore>(services => services.GetRequiredService<RuoYiRedisSessionStore>());
     builder.Services.AddSingleton<Microsoft.Extensions.Diagnostics.HealthChecks.IHealthCheck, RedisConnectivityHealthCheck>();
 }
 else
 {
     builder.Services.AddSingleton<ISharedJsonCache, DisabledSharedJsonCache>();
-    builder.Services.AddSingleton<IRuoYiSessionStore, UnavailableRuoYiSessionStore>();
+    builder.Services.AddSingleton<UnavailableRuoYiSessionStore>();
+    builder.Services.AddSingleton<IRuoYiSessionStore>(services => services.GetRequiredService<UnavailableRuoYiSessionStore>());
+    builder.Services.AddSingleton<IRuoYiLoginStateStore>(services => services.GetRequiredService<UnavailableRuoYiSessionStore>());
     builder.Logging.AddConsole();
 }
+
+builder.Services.AddOptions<RuoYiLoginOptions>()
+    .Bind(builder.Configuration.GetSection(RuoYiLoginOptions.SectionName))
+    .Validate(options => options.MaxRetryCount is > 0 and <= 20 && options.LockTimeMinutes is > 0 and <= 1440,
+        "登录密码重试次数或锁定时长配置无效。")
+    .ValidateOnStart();
 
 builder.Services.AddOptions<RuoYiAuthenticationOptions>()
     .Bind(builder.Configuration.GetSection(RuoYiAuthenticationOptions.SectionName))
@@ -176,6 +190,10 @@ builder.Services.AddHttpClient<ITrafficDataApiClient, TrafficApiClient>((service
         PooledConnectionLifetime = TimeSpan.FromMinutes(5)
     };
 });
+
+builder.Services.AddHttpContextAccessor();
+builder.Services.AddScoped<IRuoYiLoginUserRepository, RuoYiLoginUserRepository>();
+builder.Services.AddScoped<IRuoYiLoginService, RuoYiLoginService>();
 
 builder.Services.AddScoped<IFullExportApprovalPolicy, DenyUnapprovedFullExportPolicy>();
 builder.Services.AddMemoryCache();
