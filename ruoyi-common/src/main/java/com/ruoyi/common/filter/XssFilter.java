@@ -15,8 +15,11 @@ import com.ruoyi.common.utils.StringUtils;
 import com.ruoyi.common.enums.HttpMethod;
 
 /**
- * 防止XSS攻击的过滤器
- * 
+ * 对非排除路径的写请求包装 HttpServletRequest，以便读取参数时执行 XSS 字符处理。
+ *
+ * <p>当前实现直接放行 GET、DELETE 请求及 excludes 配置命中的路径；
+ * 该过滤器不是对所有 HTTP 方法、所有输出上下文的完整 XSS 防护，输出编码仍需由调用方负责。</p>
+ *
  * @author ruoyi
  */
 public class XssFilter implements Filter
@@ -55,6 +58,13 @@ public class XssFilter implements Filter
         chain.doFilter(xssRequest, response);
     }
 
+    /**
+     * 判断请求是否绕过 XSS 请求包装。
+     *
+     * @param request 当前 HTTP 请求
+     * @param response 当前 HTTP 响应
+     * @return GET、DELETE、无方法或命中排除列表时返回 true
+     */
     private boolean handleExcludeURL(HttpServletRequest request, HttpServletResponse response)
     {
         String url = request.getServletPath();
