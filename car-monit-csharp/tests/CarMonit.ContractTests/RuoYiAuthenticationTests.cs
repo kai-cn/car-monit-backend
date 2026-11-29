@@ -130,7 +130,6 @@ public sealed class RuoYiAuthenticationTests
             "tenantId": 1,
             "status": "0",
             "delFlag": "0",
-            "roles": [{"@type":"com.ruoyi.common.core.domain.entity.SysRole","roleKey":"admin"}]
           }
         }
         """;
