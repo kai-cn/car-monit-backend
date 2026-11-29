@@ -33,6 +33,9 @@ import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.IOException;
 import java.io.StringWriter;
+import java.nio.file.InvalidPathException;
+import java.nio.file.Path;
+import java.nio.file.Paths;
 import java.util.*;
 import java.util.stream.Collectors;
 import java.util.zip.ZipEntry;
@@ -803,10 +806,42 @@ public class GenTableServiceImpl implements IGenTableService {
      * @return 生成文件的目标路径
      */
     public static String getGenPath(GenTable table, String template) {
-        String genPath = table.getGenPath();
-        if (StringUtils.equals(genPath, "/")) {
-            return System.getProperty("user.dir") + File.separator + "src" + File.separator + VelocityUtils.getFileName(template, table);
+        if (table == null) {
+            throw new CustomException("代码生成表配置不能为空");
         }
-        return genPath + File.separator + VelocityUtils.getFileName(template, table);
+
+        String allowedRootValue = System.getProperty("ruoyi.generator.allowed-root");
+        if (StringUtils.isBlank(allowedRootValue)) {
+            allowedRootValue = System.getenv("RUOYI_GENERATOR_ALLOWED_ROOT");
+        }
+        if (StringUtils.isBlank(allowedRootValue)) {
+            allowedRootValue = System.getProperty("user.dir");
+        }
+
+        try {
+            Path allowedRoot = Paths.get(allowedRootValue).toAbsolutePath().normalize();
+            String genPath = table.getGenPath();
+            Path outputRoot;
+            if (StringUtils.isBlank(genPath) || StringUtils.equals(genPath, "/")) {
+                outputRoot = allowedRoot.resolve("src").normalize();
+            } else {
+                Path requestedRoot = Paths.get(genPath);
+                outputRoot = requestedRoot.isAbsolute()
+                        ? requestedRoot.toAbsolutePath().normalize()
+                        : allowedRoot.resolve(requestedRoot).normalize();
+            }
+
+            if (!outputRoot.startsWith(allowedRoot)) {
+                throw new CustomException("代码生成路径超出允许的输出目录");
+            }
+
+            Path target = outputRoot.resolve(VelocityUtils.getFileName(template, table)).normalize();
+            if (!target.startsWith(outputRoot) || !target.startsWith(allowedRoot)) {
+                throw new CustomException("代码生成文件路径超出允许的输出目录");
+            }
+            return target.toString();
+        } catch (InvalidPathException e) {
+            throw new CustomException("代码生成路径格式不正确");
+        }
     }
 }
