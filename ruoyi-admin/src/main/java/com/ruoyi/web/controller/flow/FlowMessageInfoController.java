@@ -52,6 +52,7 @@ public class FlowMessageInfoController extends BaseController
     /**
      * 查询系统内部消息列表 -- 我的待办
      */
+    @PreAuthorize("@ss.hasPermi('flow:messageinfo:query') or @ss.hasPermi('flow:messageinfo:list')")
     @GetMapping("/list")
     public TableDataInfo list(FlowMessageInfo flowMessageInfo)
     {
@@ -66,6 +67,7 @@ public class FlowMessageInfoController extends BaseController
     /**
      * 查询系统内部消息列表 -- 我的已办
      */
+    @PreAuthorize("@ss.hasPermi('flow:messageinfo:query') or @ss.hasPermi('flow:messageinfo:list')")
     @GetMapping("/listyb")
     public TableDataInfo listyb(FlowMessageInfo flowMessageInfo)
     {
@@ -79,6 +81,7 @@ public class FlowMessageInfoController extends BaseController
     /**
      * 查询系统内部消息列表 -- 我的已结
      */
+    @PreAuthorize("@ss.hasPermi('flow:messageinfo:query') or @ss.hasPermi('flow:messageinfo:list')")
     @GetMapping("/listyj")
     public TableDataInfo listyj(FlowMessageInfo flowMessageInfo)
     {
@@ -93,6 +96,7 @@ public class FlowMessageInfoController extends BaseController
     /**
      * 查询系统内部消息列表 -- 我的消息
      */
+    @PreAuthorize("@ss.hasPermi('flow:messageinfo:query') or @ss.hasPermi('flow:messageinfo:list')")
     @GetMapping("/listxx")
     public TableDataInfo listxx(FlowMessageInfo flowMessageInfo)
     {
