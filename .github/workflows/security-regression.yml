@@ -6,6 +6,7 @@ on:
     branches:
       - security/quartz-invoke-allowlist-v2
       - security/generator-path-boundary
+      - contracts/security-behavior-v1
 
 permissions:
   contents: read
@@ -74,3 +75,34 @@ jobs:
 
       - name: Run all tests in generator dependency modules
         run: mvn -B -pl ruoyi-generator -am test
+
+  python-parity-regression:
+    name: Python security behavior parity (Python 3.15)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: car-monit-py
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.15
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.15.2'
+          cache: pip
+          cache-dependency-path: car-monit-py/requirements.txt
+
+      - name: Install application and test dependencies
+        run: python -m pip install -q -r requirements.txt
+
+      - name: Run security behavior adapters and contract fixtures
+        run: >-
+          python -m pytest
+          tests/test_behavior_contract_fixtures.py
+          tests/test_data_scope_aspect.py
+          tests/test_quartz_cron_and_schedule.py
+          tests/test_gen_table_service.py
+          tests/test_gen_controller.py
+          tests/test_gen_path_security.py
+          -q
