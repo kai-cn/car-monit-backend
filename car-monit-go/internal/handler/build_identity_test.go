@@ -35,8 +35,8 @@ func TestBehaviorSpecBuildIdentityReturnsExactRuntimeMetadata(t *testing.T) {
 	}
 	want := map[string]string{
 		"schema_version": "1.0.0",
-		"variant": "go",
-		"build_ref": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+		"variant":        "go",
+		"build_ref":      "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
 		"environment_id": "behavior-spec-isolated",
 	}
 	if len(actual) != len(want) {
