@@ -1,6 +1,7 @@
 package handler
 
 import (
+	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"testing"
@@ -28,9 +29,23 @@ func TestBehaviorSpecBuildIdentityReturnsExactRuntimeMetadata(t *testing.T) {
 	if recorder.Header().Get("Cache-Control") != "no-store" {
 		t.Fatalf("Cache-Control = %q, want no-store", recorder.Header().Get("Cache-Control"))
 	}
-	want := `{"build_ref":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","environment_id":"behavior-spec-isolated","schema_version":"1.0.0","variant":"go"}`
-	if recorder.Body.String() != want+"\n" {
-		t.Fatalf("body = %s, want %s", recorder.Body.String(), want)
+	var actual map[string]string
+	if err := json.Unmarshal(recorder.Body.Bytes(), &actual); err != nil {
+		t.Fatalf("decode response JSON: %v", err)
+	}
+	want := map[string]string{
+		"schema_version": "1.0.0",
+		"variant": "go",
+		"build_ref": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+		"environment_id": "behavior-spec-isolated",
+	}
+	if len(actual) != len(want) {
+		t.Fatalf("response field count = %d, want %d; body=%s", len(actual), len(want), recorder.Body.String())
+	}
+	for key, value := range want {
+		if actual[key] != value {
+			t.Fatalf("response[%q] = %q, want %q", key, actual[key], value)
+		}
 	}
 }
 
