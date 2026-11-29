@@ -21,7 +21,7 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * DataScope 权限片段生成与 Mapper 原样 SQL 插值信任边界回归测试。
+ * DataScope 权限片段生成、用户/部门/角色 Mapper SQL 生效情况与原样插值信任边界回归测试。
  */
 class DataScopeAspectSecurityTest
 {
