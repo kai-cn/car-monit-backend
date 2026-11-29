@@ -1,0 +1,83 @@
+{
+  "contractVersion": "1.0.0",
+  "contractId": "security.generator-path",
+  "domain": "code-generation.filesystem",
+  "description": "Generated output path resolution and allowed-root containment.",
+  "cases": [
+    {
+      "id": "default-output-under-src",
+      "purpose": "A blank or slash default path writes under the allowed root's src directory.",
+      "priority": "P1",
+      "input": {
+        "allowedRoot": "/workspace/project",
+        "configuredOutput": "/",
+        "templateRelativePath": "main/java/example/domain/Vehicle.java"
+      },
+      "expected": {
+        "decision": "allow",
+        "absoluteOutput": "/workspace/project/src/main/java/example/domain/Vehicle.java",
+        "withinAllowedRoot": true
+      }
+    },
+    {
+      "id": "relative-custom-output-allowed",
+      "purpose": "A relative custom output directory resolves below the allowed root.",
+      "priority": "P1",
+      "input": {
+        "allowedRoot": "/workspace/project",
+        "configuredOutput": "generated",
+        "templateRelativePath": "main/java/example/domain/Vehicle.java"
+      },
+      "expected": {
+        "decision": "allow",
+        "absoluteOutput": "/workspace/project/generated/main/java/example/domain/Vehicle.java",
+        "withinAllowedRoot": true
+      }
+    },
+    {
+      "id": "absolute-output-outside-root-rejected",
+      "purpose": "An absolute output directory outside the configured root is rejected.",
+      "priority": "P0",
+      "input": {
+        "allowedRoot": "/workspace/project",
+        "configuredOutput": "/etc",
+        "templateRelativePath": "main/java/example/domain/Vehicle.java"
+      },
+      "expected": { "decision": "reject", "withinAllowedRoot": false }
+    },
+    {
+      "id": "template-class-name-traversal-rejected",
+      "purpose": "A template-derived class name containing parent-directory segments cannot escape the output root.",
+      "priority": "P0",
+      "input": {
+        "allowedRoot": "/workspace/project",
+        "configuredOutput": "/",
+        "templateRelativePath": "main/java/example/domain/../../../../outside.java"
+      },
+      "expected": { "decision": "reject", "withinAllowedRoot": false }
+    },
+    {
+      "id": "template-module-name-traversal-rejected",
+      "purpose": "A module name containing parent-directory segments cannot escape the output root.",
+      "priority": "P0",
+      "input": {
+        "allowedRoot": "/workspace/project",
+        "configuredOutput": "/",
+        "templateRelativePath": "main/resources/mapper/../../../../outside/VehicleMapper.xml"
+      },
+      "expected": { "decision": "reject", "withinAllowedRoot": false }
+    },
+    {
+      "id": "symlink-escape-rejected",
+      "purpose": "An existing symbolic link inside the allowed root pointing outside is resolved and rejected.",
+      "priority": "P0",
+      "input": {
+        "allowedRoot": "/workspace/project",
+        "configuredOutput": "/workspace/project/link-to-outside",
+        "linkTarget": "/etc",
+        "templateRelativePath": "main/java/example/domain/Vehicle.java"
+      },
+      "expected": { "decision": "reject", "withinAllowedRoot": false, "symlinkResolved": true }
+    }
+  ]
+}
