@@ -14,6 +14,15 @@ public interface IRuoYiLoginStateStore
     /// <returns>验证码原文；键不存在时返回 null。</returns>
     Task<string?> ConsumeCaptchaAsync(string uuid, CancellationToken cancellationToken = default);
 
+    /// <summary>按 Java Fastjson Redis serializer 保存验证码字符串，并设置短时 TTL。</summary>
+    /// <param name="uuid">验证码 UUID。</param>
+    /// <param name="answer">图片对应答案。</param>
+    /// <param name="ttl">Java CAPTCHA_EXPIRATION，默认 2 分钟。</param>
+    /// <param name="cancellationToken">Redis 操作取消信号。</param>
+    /// <returns>Redis NX 创建成功时 true。</returns>
+    Task<bool> CreateCaptchaAsync(string uuid, string answer, TimeSpan ttl,
+        CancellationToken cancellationToken = default);
+
     /// <summary>读取指定用户名的连续密码失败次数。</summary>
     /// <param name="username">登录名。</param>
     /// <param name="cancellationToken">操作取消信号。</param>

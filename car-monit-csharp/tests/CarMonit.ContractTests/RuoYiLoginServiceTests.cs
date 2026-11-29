@@ -146,6 +146,9 @@ public sealed class RuoYiLoginServiceTests
         public int ResetCount { get; private set; }
         public int CaptchaConsumeCount { get; private set; }
 
+        public Task<bool> CreateCaptchaAsync(string uuid, string answer, TimeSpan ttl, CancellationToken cancellationToken = default) =>
+            Task.FromResult(true);
+
         public Task<string?> ConsumeCaptchaAsync(string uuid, CancellationToken cancellationToken = default)
         {
             CaptchaConsumeCount++;

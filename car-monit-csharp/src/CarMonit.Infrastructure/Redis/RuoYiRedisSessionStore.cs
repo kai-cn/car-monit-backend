@@ -8,6 +8,7 @@ using CarMonit.Application.Abstractions;
 using CarMonit.Infrastructure.Security;
 using Microsoft.Extensions.Options;
 using StackExchange.Redis;
+using System.Text.Json;
 
 namespace CarMonit.Infrastructure.Redis;
 
@@ -102,7 +103,24 @@ public sealed class RuoYiRedisSessionStore(
         var result = await _database.ScriptEvaluateAsync(
             ConsumeScript, [new RedisKey($"captcha_codes:{uuid}")])
             .WaitAsync(cancellationToken).ConfigureAwait(false);
-        return result.IsNull ? null : result.ToString();
+        if (result.IsNull) return null;
+        var raw = result.ToString();
+        // Java FastJson2JsonRedisSerializer 对 String 使用 JSON 字符串字面量（带引号）。
+        try { return JsonSerializer.Deserialize<string>(raw) ?? raw; }
+        catch (JsonException) { return raw; }
+    }
+
+    /// <inheritdoc/>
+    public async Task<bool> CreateCaptchaAsync(
+        string uuid, string answer, TimeSpan ttl, CancellationToken cancellationToken = default)
+    {
+        ValidateRedisSuffix(uuid, nameof(uuid));
+        ArgumentException.ThrowIfNullOrWhiteSpace(answer);
+        if (ttl <= TimeSpan.Zero) throw new ArgumentOutOfRangeException(nameof(ttl));
+        cancellationToken.ThrowIfCancellationRequested();
+        return await _database.StringSetAsync(
+            $"captcha_codes:{uuid}", JsonSerializer.Serialize(answer), ttl, When.NotExists)
+            .WaitAsync(cancellationToken).ConfigureAwait(false);
     }
 
     /// <inheritdoc/>

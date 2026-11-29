@@ -49,6 +49,13 @@ public sealed class UnavailableRuoYiSessionStore : IRuoYiSessionStore, IRuoYiLog
     }
 
     /// <inheritdoc/>
+    public Task<bool> CreateCaptchaAsync(string uuid, string answer, TimeSpan ttl, CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        throw Unavailable();
+    }
+
+    /// <inheritdoc/>
     public Task<long> GetPasswordFailureCountAsync(string username, CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
