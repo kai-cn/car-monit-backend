@@ -23,6 +23,7 @@ import com.ruoyi.web.util.ImportUtil;
 import org.apache.poi.ss.usermodel.Workbook;
 import org.apache.poi.xssf.usermodel.XSSFSheet;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 
@@ -60,6 +61,7 @@ public class CarExceptRecordController extends BaseController {
     /**
      * 查询异常车辆流水列表
      */
+    @PreAuthorize("@ss.hasPermi('manager:exceptrecord:list')")
     @GetMapping("/list")
     public TableDataInfo list(CarExceptRecord carExceptRecord) {
         startPage();
@@ -74,6 +76,7 @@ public class CarExceptRecordController extends BaseController {
      * @param carExceptRecord
      * @return
      */
+    @PreAuthorize("@ss.hasPermi('manager:exceptrecord:list')")
     @GetMapping("/listCarNo")
     public TableDataInfo listCarNo(CarExceptRecord carExceptRecord) {
         startPage();
@@ -89,6 +92,7 @@ public class CarExceptRecordController extends BaseController {
      * @param carExceptRecord
      * @return
      */
+    @PreAuthorize("@ss.hasPermi('manager:exceptrecord:list')")
     @GetMapping("/listCarOrgId")
     public TableDataInfo listCarOrgId(CarExceptRecord carExceptRecord) {
         startPage();
@@ -105,6 +109,7 @@ public class CarExceptRecordController extends BaseController {
      * 导出异常车辆流水列表
      */
     @Log(title = "异常车辆流水", businessType = BusinessType.EXPORT)
+    @PreAuthorize("@ss.hasPermi('manager:exceptrecord:export')")
     @GetMapping("/exportOrgId")
     public AjaxResult exportOrgId(CarExceptRecord carExceptRecord, HttpServletResponse response) {
 
@@ -190,6 +195,7 @@ public class CarExceptRecordController extends BaseController {
      * @param carExceptRecord
      * @return
      */
+    @PreAuthorize("@ss.hasPermi('manager:exceptrecord:list')")
     @GetMapping("/listExceptId")
     public TableDataInfo listExceptId(CarExceptRecord carExceptRecord) {
         startPage();
@@ -204,6 +210,7 @@ public class CarExceptRecordController extends BaseController {
     /**
      * 根据车牌号查询统计
      */
+    @PreAuthorize("@ss.hasPermi('manager:exceptrecord:list')")
     @GetMapping(value = "/exceptRecordCount")
     public AjaxResult exceptRecordCount(CarExceptRecord carExceptRecord) {
         if (CommonUtil.isBlank(carExceptRecord.getCarNo())){
@@ -218,6 +225,7 @@ public class CarExceptRecordController extends BaseController {
      * 导出异常车辆流水列表
      */
     @Log(title = "异常车辆流水", businessType = BusinessType.EXPORT)
+    @PreAuthorize("@ss.hasPermi('manager:exceptrecord:export')")
     @GetMapping("/export")
     public AjaxResult export(CarExceptRecord carExceptRecord, HttpServletResponse response) {
         List<CarExceptRecord> list = carExceptRecordService.selectCarExceptRecordList(carExceptRecord);
@@ -296,6 +304,7 @@ public class CarExceptRecordController extends BaseController {
     /**
      * 获取异常车辆流水详细信息
      */
+    @PreAuthorize("@ss.hasPermi('manager:exceptrecord:query')")
     @GetMapping(value = "/{id}")
     public AjaxResult getInfo(@PathVariable("id") String id) {
         return AjaxResult.success(carExceptRecordService.selectCarExceptRecordById(id));
@@ -305,6 +314,7 @@ public class CarExceptRecordController extends BaseController {
      * 新增异常车辆流水
      */
     @Log(title = "异常车辆流水", businessType = BusinessType.INSERT)
+    @PreAuthorize("@ss.hasPermi('manager:exceptrecord:add')")
     @PostMapping
     public AjaxResult add(@RequestBody CarExceptRecord carExceptRecord) {
         return carExceptRecordService.saveCarExceptRecord(carExceptRecord);
@@ -314,6 +324,7 @@ public class CarExceptRecordController extends BaseController {
      * 修改异常车辆流水
      */
     @Log(title = "异常车辆流水", businessType = BusinessType.UPDATE)
+    @PreAuthorize("@ss.hasPermi('manager:exceptrecord:edit')")
     @PutMapping
     public AjaxResult edit(@RequestBody CarExceptRecord carExceptRecord) {
         return carExceptRecordService.saveCarExceptRecord(carExceptRecord);
@@ -323,6 +334,7 @@ public class CarExceptRecordController extends BaseController {
      * 删除异常车辆流水
      */
     @Log(title = "异常车辆流水", businessType = BusinessType.DELETE)
+    @PreAuthorize("@ss.hasPermi('manager:exceptrecord:remove')")
     @DeleteMapping("/{ids}")
     public AjaxResult remove(@PathVariable String[] ids) {
         return carExceptRecordService.deleteCarExceptRecordByIds(ids);
@@ -331,6 +343,7 @@ public class CarExceptRecordController extends BaseController {
     /**
      * 获取confirmId
      */
+    @PreAuthorize("@ss.hasPermi('manager:exceptrecord:query')")
     @GetMapping(value = "/getConfirmId/{id}")
     public AjaxResult getConfirmId(@PathVariable("id") String id) {
         AjaxResult success = AjaxResult.success();
@@ -339,6 +352,7 @@ public class CarExceptRecordController extends BaseController {
     }
 
     @Log(title = "新增流水导入", businessType = BusinessType.IMPORT)
+    @PreAuthorize("@ss.hasPermi('manager:exceptrecord:add')")
     @PostMapping("/import")
     public AjaxResult doImport(@RequestParam("file") MultipartFile file) throws Exception {
         // 校验文件格式
