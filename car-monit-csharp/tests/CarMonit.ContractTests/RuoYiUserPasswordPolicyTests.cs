@@ -16,10 +16,11 @@ public sealed class RuoYiUserPasswordPolicyTests
     [TestCase("Aa123456!")]
     [TestCase("A1b2C3d4@e5")]
     [TestCase("RoadUser2026#")]
+    [TestCase("Aa12345 6!")]
     public void AcceptsPasswordWithAllFourCharacterClasses(string password) =>
         Assert.That(RuoYiUserPasswordPolicy.IsValid(password), Is.True);
 
-    /// <summary>缺少任一字符类别、长度越界或含空白的密码无效。</summary>
+    /// <summary>缺少任一字符类别、长度越界或包含 Java 正则不允许的下划线时密码无效。</summary>
     [TestCase("abcdefgh1!")]
     [TestCase("ABCDEFGH1!")]
     [TestCase("Abcdefgh!")]
@@ -32,7 +33,7 @@ public sealed class RuoYiUserPasswordPolicyTests
     public void RejectsPasswordOutsideJavaComplexityRule(string password) =>
         Assert.That(RuoYiUserPasswordPolicy.IsValid(password), Is.False);
 
-    /// <summary>策略不 Trim 输入，空格不会被悄悄删除后接受。</summary>
+    /// <summary>策略不 Trim 输入；Java 的非单词字符集合包含空格，因此该测试值仍符合原始规则。</summary>
     [Test]
     public void DoesNotNormalizePasswordBeforeValidation() =>
         Assert.That(RuoYiUserPasswordPolicy.IsValid(" Aa123456!"), Is.True,

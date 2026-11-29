@@ -191,7 +191,7 @@ public sealed class SysUserRepository(IDbConnectionFactory connectionFactory) : 
             AddInsert(command, columns, values, "buss_id", "@bussId", user.BussId);
             AddInsert(command, columns, values, "buss_name", "@bussName", department?.Name ?? user.BussName);
             AddInsert(command, columns, values, "eps_name", "@epsName", user.EpsName);
-            AddInsert(command, columns, values, "tenant_id", "@tenantId", department?.TenantId ?? user.TenantId);
+            AddInsert(command, columns, values, "tenant_id", "@tenantId", department is not null ? department.TenantId : user.TenantId);
             AddInsert(command, columns, values, "image_id", "@imageId", user.ImageId);
             columns.Add("create_time");
             values.Add("sysdate()");
@@ -282,7 +282,7 @@ public sealed class SysUserRepository(IDbConnectionFactory connectionFactory) : 
             AddUpdate(command, sets, "buss_id", "@bussId", user.BussId);
             AddUpdate(command, sets, "buss_name", "@bussName", department?.Name ?? user.BussName);
             AddUpdate(command, sets, "eps_name", "@epsName", user.EpsName);
-            AddUpdate(command, sets, "tenant_id", "@tenantId", department?.TenantId ?? user.TenantId);
+            AddUpdate(command, sets, "tenant_id", "@tenantId", department is not null ? department.TenantId : user.TenantId);
             AddUpdate(command, sets, "image_id", "@imageId", user.ImageId);
             AddUpdate(command, sets, "update_by", "@updateBy", actor);
             sets.Add("update_time=sysdate()");
