@@ -81,6 +81,7 @@ from app.api.flow.flow_message_info_controller import router as flow_message_inf
 from app.api.flow.flow_name_controller import router as flow_name_router
 from app.api.flow.flow_template_controller import router as flow_template_router
 from app.api.health_controller import router as health_router
+from app.api.build_identity_controller import router as build_identity_router
 from app.api.manager.buss_test_controller import router as manager_buss_test_router
 from app.api.manager.bigscreen.big_screen_controller import router as manager_big_screen_router
 from app.api.manager.bigscreen.big_screen_export_controller import (
@@ -745,6 +746,9 @@ def create_app(settings: AppSettings | None = None) -> FastAPI:
 
     if settings.app.health_endpoint_enabled:
         application.include_router(health_router)
+
+    # 行为基准只读部署身份端点，不依赖数据库、Redis 或登录态。
+    application.include_router(build_identity_router)
 
     return application
 
