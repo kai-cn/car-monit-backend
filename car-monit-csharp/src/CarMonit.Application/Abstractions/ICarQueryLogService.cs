@@ -23,6 +23,7 @@ public interface ICarQueryLogService
     /// <param name="userIp">由服务端连接上下文获取的客户端 IP。</param>
     /// <param name="epsId">用户所属单位。</param>
     /// <param name="tenantId">用户租户。</param>
+    /// <param name="cancellationToken">数据库写入取消信号。</param>
     Task RecordAsync(string queryCondition, string modelType, string menuPoint, long userId,
         string? userName, string? userIp, long? epsId, long? tenantId, CancellationToken cancellationToken = default);
     /// <summary>批量软删除审计记录。</summary>
