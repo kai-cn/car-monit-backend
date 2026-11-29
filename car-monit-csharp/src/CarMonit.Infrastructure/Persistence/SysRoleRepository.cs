@@ -10,6 +10,7 @@ using CarMonit.Application.Abstractions;
 using CarMonit.Application.Configuration;
 using CarMonit.Application.Security;
 using CarMonit.Domain.Entities;
+using CarMonit.Infrastructure.Configuration;
 
 namespace CarMonit.Infrastructure.Persistence;
 
