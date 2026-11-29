@@ -276,6 +276,7 @@ builder.Services.AddScoped<ISysDictDataService, SysDictDataService>();
 builder.Services.AddScoped<ISysDictTypeRepository, SysDictTypeRepository>();
 builder.Services.AddScoped<ISysDictTypeService, SysDictTypeService>();
 builder.Services.AddScoped<IRuoYiLoginUserRepository, RuoYiLoginUserRepository>();
+builder.Services.AddScoped<IRuoYiLoginSessionRefresher, RuoYiLoginSessionRefresher>();
 builder.Services.AddScoped<IRuoYiLoginService, RuoYiLoginService>();
 builder.Services.AddSingleton<RuoYiLoginAuditQueue>();
 builder.Services.AddSingleton<IRuoYiLoginAudit>(services => services.GetRequiredService<RuoYiLoginAuditQueue>());

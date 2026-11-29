@@ -13,6 +13,7 @@ using CarMonit.Domain.Contracts;
 using CarMonit.Domain.Entities;
 using CarMonit.Infrastructure.Configuration;
 using CarMonit.Infrastructure.Persistence;
+using Microsoft.Extensions.Logging;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
@@ -20,9 +21,14 @@ namespace CarMonit.Api.Controllers;
 
 /// <summary>系统角色管理入口，对应 Java /system/role。</summary>
 /// <param name="service">角色分页、关联菜单授权和自定义数据范围服务。</param>
+/// <param name="sessionRefresher">角色资料更新成功后同步当前操作者的 Redis LoginUser 权限快照。</param>
+/// <param name="logger">记录角色变更后会话刷新失败的诊断信息。</param>
 [ApiController]
 [Route("/system/role")]
-public sealed class SysRoleController(ISysRoleService service) : ControllerBase
+public sealed class SysRoleController(
+    ISysRoleService service,
+    IRuoYiLoginSessionRefresher sessionRefresher,
+    ILogger<SysRoleController> logger) : ControllerBase
 {
     /// <summary>分页查询角色，并通过 @DataScope(deptAlias=d) 限定当前用户可见角色。</summary>
     /// <param name="query">角色名称、权限标识和状态筛选条件。</param>
@@ -121,7 +127,29 @@ public sealed class SysRoleController(ISysRoleService service) : ControllerBase
         {
             role.UpdateBy = User.Identity?.Name;
             var updated = await service.UpdateAsync(role, cancellationToken).ConfigureAwait(false);
-            return Ok(updated ? AjaxResult.Success() : AjaxResult.Error("角色不存在或已删除。"));
+            if (!updated)
+                return Ok(AjaxResult.Error("角色不存在或已删除。"));
+
+            // Java SysRoleController.edit 在更新角色菜单后刷新当前非管理员 LoginUser 的权限快照。
+            var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+            var userName = User.Identity?.Name;
+            var sessionUuid = User.FindFirst("ruoyi:session_uuid")?.Value;
+            if (userId != "1" &&
+                !string.IsNullOrWhiteSpace(userName) &&
+                !string.IsNullOrWhiteSpace(sessionUuid))
+            {
+                var refreshed = await sessionRefresher.RefreshCurrentSessionAsync(
+                    sessionUuid, userId ?? "", userName, cancellationToken).ConfigureAwait(false);
+                if (!refreshed)
+                {
+                    // NOTE: The DB role update is already committed. Do not claim rollback; emit a repair signal.
+                    logger.LogError(
+                        "角色资料已更新，但当前 LoginUser 权限快照刷新失败；UserId={UserId}, Session={SessionUuid}",
+                        userId, sessionUuid);
+                }
+            }
+
+            return Ok(AjaxResult.Success());
         }
         catch (SysRoleConflictException exception)
         {
