@@ -16,7 +16,7 @@ namespace CarMonit.Infrastructure.Persistence;
 /// <param name="connectionFactory">管理数据库连接工厂。</param>
 public sealed partial class CarExceptRecordRepository(IDbConnectionFactory connectionFactory) : ICarExceptRecordRepository
 {
-    private const string Columns = "`id`, `car_id`, `car_no`, `car_type`, `car_vehicle`, `car_num`, `pass_type`, `in_station_id`, `in_station`, `in_time`, `out_station_id`, `out_station`, `out_time`, `total_amount`, `charge_amount`, `dif_amount`, `escaped_type`, `confirm_id`, `remark`, `back_col1`, `back_col2`, `status`, `sort`, `eps_id`, `del_flag`, `create_by`, `create_time`, `update_by`, `update_time`, `tenant_id`";
+    private const string Columns = "t.`id`, t.`car_id`, t.`car_no`, t.`car_type`, t.`car_vehicle`, t.`car_num`, t.`pass_type`, t.`in_station_id`, t.`in_station`, t.`in_time`, t.`out_station_id`, t.`out_station`, t.`out_time`, t.`total_amount`, t.`charge_amount`, t.`dif_amount`, t.`escaped_type`, t.`confirm_id`, t.`remark`, t.`back_col1`, t.`back_col2`, t.`status`, t.`sort`, t.`eps_id`, t.`del_flag`, t.`create_by`, t.`create_time`, t.`update_by`, t.`update_time`, t.`tenant_id`";
 
     /// <inheritdoc/>
     public async Task<IReadOnlyList<CarExceptRecord>> QueryAsync(CarExceptRecordQuery query, CancellationToken cancellationToken = default)

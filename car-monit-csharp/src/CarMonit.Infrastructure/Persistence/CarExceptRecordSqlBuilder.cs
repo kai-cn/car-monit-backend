@@ -57,6 +57,11 @@ public static class CarExceptRecordSqlBuilder
             where.Add("`in_station_id` = @inStationId");
             parameters["@inStationId"] = query.InStationId!.Trim();
         }
+        if (!string.IsNullOrWhiteSpace(query.InStation))
+        {
+            where.Add("t.in_station LIKE CONCAT('%', @inStation, '%')");
+            parameters["@inStation"] = query.InStation.Trim();
+        }
         if (query.InTime.HasValue)
         {
             where.Add("`in_time` = @inTime");
@@ -66,6 +71,11 @@ public static class CarExceptRecordSqlBuilder
         {
             where.Add("`out_station_id` = @outStationId");
             parameters["@outStationId"] = query.OutStationId!.Trim();
+        }
+        if (!string.IsNullOrWhiteSpace(query.OutStation))
+        {
+            where.Add("t.out_station LIKE CONCAT('%', @outStation, '%')");
+            parameters["@outStation"] = query.OutStation.Trim();
         }
         if (query.OutTime.HasValue)
         {
@@ -131,6 +141,31 @@ public static class CarExceptRecordSqlBuilder
         {
             where.Add("`out_time` >= @inTime");
             parameters["@inTime"] = query.InTime!.Value;
+        }
+        if (!string.IsNullOrWhiteSpace(query.applyTime1))
+        {
+            where.Add("t.in_time >= STR_TO_DATE(@applyTime1, '%Y-%m-%d %H:%i:%s')");
+            parameters["@applyTime1"] = query.applyTime1.Trim();
+        }
+        if (!string.IsNullOrWhiteSpace(query.applyTime2))
+        {
+            where.Add("t.out_time <= STR_TO_DATE(@applyTime2, '%Y-%m-%d %H:%i:%s')");
+            parameters["@applyTime2"] = query.applyTime2.Trim();
+        }
+        if (!string.IsNullOrWhiteSpace(query.applyTime3))
+        {
+            where.Add("t.out_time >= STR_TO_DATE(@applyTime3, '%Y-%m-%d %H:%i:%s')");
+            parameters["@applyTime3"] = query.applyTime3.Trim();
+        }
+        if (!string.IsNullOrWhiteSpace(query.applyTime4))
+        {
+            where.Add("t.out_time <= STR_TO_DATE(@applyTime4, '%Y-%m-%d %H:%i:%s')");
+            parameters["@applyTime4"] = query.applyTime4.Trim();
+        }
+        if (!string.IsNullOrWhiteSpace(query.carNoQuery))
+        {
+            where.Add("t.car_no LIKE CONCAT('%', @carNoQuery, '%')");
+            parameters["@carNoQuery"] = query.carNoQuery.Trim();
         }
         if (!string.IsNullOrWhiteSpace(query.ExceptIds))
         {
