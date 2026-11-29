@@ -42,3 +42,20 @@ Controller 使用 `@ConditionalOnProperty(name = "behavior-spec.identity.enabled
     mvn -B -pl ruoyi-admin -am -Dtest=BehaviorSpecIdentityControllerTest -Dsurefire.failIfNoSpecifiedTests=false test
 
 仓库 CI 在修改 `ruoyi-admin/**` 或根 POM 时会自动运行 Java 编译与 JUnit 测试。
+
+
+## 各语言目标实现跟踪
+
+以下实现均遵循相同的四字段协议，默认关闭，必须在隔离环境显式启用。各 PR 尚未合并时，不应把对应目标视为已具备可运行身份端点。
+
+| 目标变体 | 实现位置 | 构建引用环境变量 | 交付 PR |
+|---|---|---|---|
+| Java | `ruoyi-admin/.../BehaviorSpecIdentityController.java` | `BEHAVIOR_SPEC_JAVA_BUILD_REF` | [#29](https://github.com/kai-cn/car-monit-backend/pull/29) |
+| Go | `car-monit-go/internal/handler/behavior_spec_identity.go` | `BEHAVIOR_SPEC_GO_BUILD_REF` | [#30](https://github.com/kai-cn/car-monit-backend/pull/30) |
+| Python | `car-monit-py/app/api/common/behavior_spec_identity_controller.py` | `BEHAVIOR_SPEC_PYTHON_BUILD_REF` | [#31](https://github.com/kai-cn/car-monit-backend/pull/31) |
+| Rust | `car-monit-rust/src/api/behavior_spec_identity.rs` | `BEHAVIOR_SPEC_RUST_BUILD_REF` | [#32](https://github.com/kai-cn/car-monit-backend/pull/32) |
+| C++ | `car-monit-cpp/src/cm/main.cpp` | `BEHAVIOR_SPEC_CPP_BUILD_REF` | [#33](https://github.com/kai-cn/car-monit-backend/pull/33) |
+| Kotlin | 尚无 `.kt` 服务源码；迁移规格已补充强制契约 | `BEHAVIOR_SPEC_KOTLIN_BUILD_REF` | [#34](https://github.com/kai-cn/car-monit-backend/pull/34) |
+| C# | 尚无 `.cs` 服务源码；迁移规格已补充强制契约 | `BEHAVIOR_SPEC_CSHARP_BUILD_REF` | [#34](https://github.com/kai-cn/car-monit-backend/pull/34) |
+
+统一开关为 `BEHAVIOR_SPEC_IDENTITY_ENABLED=true`，统一环境标识为 `BEHAVIOR_SPEC_ENVIRONMENT_ID`。所有实现都必须只对身份端点匿名放行，返回 `Cache-Control: no-store`，并在启用但配置无效时阻止应用启动。
