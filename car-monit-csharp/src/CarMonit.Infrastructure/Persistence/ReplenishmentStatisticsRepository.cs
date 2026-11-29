@@ -221,12 +221,7 @@ public sealed class ReplenishmentStatisticsRepository(IDbConnectionFactory conne
         AddExact(where,parameters,"x.org_id","orgId",query.OrgId);
         AddLike(where,parameters,"x.car_no","carNo",query.CarNo);
         AddDateRange(where,parameters,"x.create_time",query.ApplyTime1,query.ApplyTime2);
-        var fromSql="FROM (" +
-            "SELECT a.org_id,d.dept_name AS org_name,a.car_no,a.amount,a.create_time,a.del_flag " +
-            "FROM car_aduit_free a LEFT JOIN sys_dept d ON d.dept_id=a.org_id WHERE a.del_flag='0' " +
-            "UNION ALL " +
-            "SELECT a.org_id,d.dept_name AS org_name,a.car_no,a.amount,a.create_time,a.del_flag " +
-            "FROM car_confim_free a LEFT JOIN sys_dept d ON d.dept_id=a.org_id WHERE a.del_flag='0') x";
+        var fromSql=ReplenishmentStatisticsSqlBuilder.BuildIncomeDetailsFromSql();
         var whereSql=" WHERE "+string.Join(" AND ",where);
         await using var count=db.CreateCommand();
         count.CommandText="SELECT COUNT(1) "+fromSql+whereSql;
