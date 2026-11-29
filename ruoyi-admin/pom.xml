@@ -66,6 +66,13 @@
             <artifactId>mysql-connector-j</artifactId>
         </dependency>
 
+        <!-- 单元测试：用于验证隔离行为测试身份端点的配置与响应契约 -->
+        <dependency>
+            <groupId>org.junit.jupiter</groupId>
+            <artifactId>junit-jupiter</artifactId>
+            <scope>test</scope>
+        </dependency>
+
         <!-- 核心模块-->
         <dependency>
             <groupId>com.ruoyi</groupId>
