@@ -34,9 +34,8 @@ import com.ruoyi.system.domain.SysOperLog;
 /**
  * 根据 Controller 方法上的 Log 注解采集操作日志，并异步提交持久化任务。
  *
- * <p>当前显式排除 password、oldPassword、newPassword、confirmPassword 字段；
- * 其他业务字段仍可能进入日志参数。日志写入通过 AsyncManager 延迟执行，
- * 不属于当前 HTTP 请求的数据库事务。</p>
+ * <p>请求参数和响应结果共用敏感字段排除列表；异常审计记录只保存异常类型。
+ * 日志写入通过 AsyncManager 延迟执行，不属于当前 HTTP 请求的数据库事务。</p>
  *
  * @author ruoyi
  */
