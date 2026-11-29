@@ -11,6 +11,7 @@ namespace CarMonit.Api.Controllers;
 
 /// <summary>车辆信息管理接口，对应 Java /manager/carinfo 路由。</summary>
 /// <param name="service">车辆档案应用服务。</param>
+/// <param name="excelService">车辆档案 XLSX 模板导入/导出应用服务。</param>
 [ApiController]
 [Route("/manager/carinfo")]
 public sealed class CarInfoController(ICarInfoService service, ICarInfoExcelService excelService) : ControllerBase
