@@ -309,3 +309,9 @@
    2. 然后按计划持续迁移，不要只给方案。
 
    本回答由 AI 生成，内容仅供参考，请仔细甄别
+
+## 行为测试基准运行时部署身份端点（强制实现项）
+
+迁移执行过程中必须实现 `GET /.well-known/behavior-spec/identity`，作为跨语言测试运行器的只读预检端点。该路由默认不存在，只有 `BEHAVIOR_SPEC_IDENTITY_ENABLED=true` 时才注册；安全规则只对该精确 GET 路径匿名放行。
+
+部署环境注入 `BEHAVIOR_SPEC_ENVIRONMENT_ID` 与 `BEHAVIOR_SPEC_KOTLIN_BUILD_REF`。响应严格为 `application/json`，只包含 `schema_version=1.0.0`、`environment_id`、`variant=kotlin`、`build_ref` 四个字段，并设置 `Cache-Control: no-store`。build ref 必须是实际部署构建的完整 Git SHA 或 SHA-256 digest，不得使用可变 tag。启用但配置缺失/无效时应用启动失败。生产环境不得启用。实现后添加单元测试并与 `behavior-spec/schemas/deployment-identity.schema.json` 对齐。
