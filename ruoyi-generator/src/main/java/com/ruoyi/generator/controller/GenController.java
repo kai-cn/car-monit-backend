@@ -59,8 +59,7 @@ public class GenController extends BaseController
     /**
      * 查询代码生成元数据列表。
      *
-     * <p>当前方法未声明方法级 @PreAuthorize；访问仍受 SecurityConfig 的全局认证要求约束，
-     * 但不会在此方法上执行 tool:gen:list 权限判断。</p>
+     * <p>需要 tool:gen:list 权限。</p>
      *
      * @param genTable 查询条件
      * @return 代码生成元数据列表
@@ -141,8 +140,7 @@ public class GenController extends BaseController
     /**
      * 分页查询代码生成列配置。
      *
-     * <p>当前方法未声明方法级 @PreAuthorize；若字段配置需要 tool:gen:list 等细粒度授权，
-     * 应在安全整改中单独评估。</p>
+     * <p>需要 tool:gen:list 权限。</p>
      *
      * @param genTableColumn 列查询条件
      * @return 分页字段列表
@@ -158,7 +156,7 @@ public class GenController extends BaseController
     /**
      * 查询代码生成列配置。
      *
-     * <p>当前方法未声明方法级 @PreAuthorize；不会在此方法上执行 tool:gen:list 权限判断。</p>
+     * <p>需要 tool:gen:list 权限。</p>
      *
      * @param genTableColumn 列查询条件
      * @return 字段列表
