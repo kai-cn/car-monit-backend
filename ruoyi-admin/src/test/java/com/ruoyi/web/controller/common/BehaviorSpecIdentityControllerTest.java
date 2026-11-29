@@ -24,7 +24,7 @@ class BehaviorSpecIdentityControllerTest
     void returnsOnlyTheFourContractFields()
     {
         BehaviorSpecIdentityController controller =
-                new BehaviorSpecIdentityController("behavior-spec-isolated", "a".repeat(40));
+                new BehaviorSpecIdentityController("behavior-spec-isolated", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa");
 
         Map<String, String> identity = controller.getIdentity();
 
@@ -32,16 +32,16 @@ class BehaviorSpecIdentityControllerTest
         assertEquals("1.0.0", identity.get("schema_version"));
         assertEquals("behavior-spec-isolated", identity.get("environment_id"));
         assertEquals("java", identity.get("variant"));
-        assertEquals("a".repeat(40), identity.get("build_ref"));
+        assertEquals("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", identity.get("build_ref"));
     }
 
     @Test
     void rejectsMissingOrInvalidEnvironmentIdentity()
     {
         assertThrows(IllegalStateException.class,
-                () -> new BehaviorSpecIdentityController("", "a".repeat(40)));
+                () -> new BehaviorSpecIdentityController("", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"));
         assertThrows(IllegalStateException.class,
-                () -> new BehaviorSpecIdentityController("invalid environment", "a".repeat(40)));
+                () -> new BehaviorSpecIdentityController("invalid environment", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"));
     }
 
     @Test
