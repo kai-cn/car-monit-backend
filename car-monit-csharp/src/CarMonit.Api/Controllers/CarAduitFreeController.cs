@@ -11,7 +11,7 @@ namespace CarMonit.Api.Controllers;
 /// <param name="service">补缴处理明细业务服务。</param>
 [ApiController]
 [Route("/manager/aduitfree")]
-public sealed class CarAduitFreeController(ICarAduitFreeService service) : ControllerBase
+public sealed class CarAduitFreeController(ICarAduitFreeService service,IReplenishmentStatisticsService statisticsService) : ControllerBase
 {
     /// <summary>分页查询补缴处理明细。</summary>
     /// <param name="query">补缴处理单位、人员、金额与确认单筛选条件。</param>
@@ -69,6 +69,40 @@ public sealed class CarAduitFreeController(ICarAduitFreeService service) : Contr
         var values=ids.Split(',',StringSplitOptions.RemoveEmptyEntries|StringSplitOptions.TrimEntries);
         if(values.Length==0||values.Any(x=>x.Length>50))return Ok(AjaxResult.Error("处理明细 ID 不能为空或格式无效。"));
         return Ok(AjaxResult.Success(await service.DeleteAsync(values,cancellationToken).ConfigureAwait(false)));
+    }
+
+    /// <summary>PC 端按单位统计堵漏增收金额和去重车牌数。</summary>
+    /// <param name="query">管理机构、车牌、月份/日期范围和 suo/zhan 统计口径。</param>
+    /// <param name="pageNum">一基页码。</param>
+    /// <param name="pageSize">每页行数，最大 200。</param>
+    /// <param name="cancellationToken">统计查询取消信号。</param>
+    /// <returns>RuoYi TableDataInfo，字段兼容 PCIncomeStaticsVO。</returns>
+    [HttpGet("incomeStatics")]
+    public async Task<ActionResult<TableDataInfo>> IncomeStatics(
+        [FromQuery] ReplenishmentStatisticsQuery query,[FromQuery] int pageNum=1,
+        [FromQuery] int pageSize=10,CancellationToken cancellationToken=default)
+    {
+        var rows=await statisticsService.GetPcIncomeStatisticsAsync(query,cancellationToken).ConfigureAwait(false);
+        var size=Math.Clamp(pageSize,1,200);
+        var page=Math.Max(1,pageNum);
+        var pageRows=rows.Skip(checked((page-1)*size)).Take(size).ToArray();
+        return Ok(TableDataInfo.From(pageRows,rows.Count));
+    }
+
+    /// <summary>按单位查询补缴处理与确认单合并后的堵漏增收明细。</summary>
+    /// <param name="query">单位 ID、车牌和日期筛选条件；未提供单位 ID 时沿用 Java -1 哨兵值。</param>
+    /// <param name="pageNum">一基页码。</param>
+    /// <param name="pageSize">每页行数，最大 200。</param>
+    /// <param name="cancellationToken">数据库查询取消信号。</param>
+    /// <returns>RuoYi TableDataInfo。</returns>
+    [HttpGet("incomeDetailList")]
+    public async Task<ActionResult<TableDataInfo>> IncomeDetailList(
+        [FromQuery] ReplenishmentStatisticsQuery query,[FromQuery] int pageNum=1,
+        [FromQuery] int pageSize=10,CancellationToken cancellationToken=default)
+    {
+        if(string.IsNullOrWhiteSpace(query.OrgId))query.OrgId="-1";
+        var page=await statisticsService.GetIncomeDetailsAsync(query,pageNum,pageSize,cancellationToken).ConfigureAwait(false);
+        return Ok(TableDataInfo.From(page.Rows,page.Total));
     }
 
     private long GetUserId()

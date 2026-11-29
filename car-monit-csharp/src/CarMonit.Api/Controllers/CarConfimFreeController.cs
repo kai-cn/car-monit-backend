@@ -11,7 +11,7 @@ namespace CarMonit.Api.Controllers;
 /// <param name="service">确认补缴单聚合业务服务。</param>
 [ApiController]
 [Route("/manager/confimfree")]
-public sealed class CarConfimFreeController(ICarConfimFreeService service) : ControllerBase
+public sealed class CarConfimFreeController(ICarConfimFreeService service,IReplenishmentStatisticsService statisticsService) : ControllerBase
 {
     /// <summary>分页查询有效确认补缴单。</summary>
     /// <param name="query">车牌、车辆类型、单位、金额、状态及时间条件。</param>
@@ -122,6 +122,24 @@ public sealed class CarConfimFreeController(ICarConfimFreeService service) : Con
     {
         var page=await service.QueryConcernedPageAsync(query,pageNum,pageSize,cancellationToken).ConfigureAwait(false);
         return Ok(TableDataInfo.From(page.Rows,page.Total));
+    }
+
+    /// <summary>PC 端按管理中心统计逃费类型、车辆数和差额金额。</summary>
+    /// <param name="query">日期、管理机构、机构编码及逃费类型筛选条件。</param>
+    /// <param name="pageNum">一基页码。</param>
+    /// <param name="pageSize">每页行数，最大 200。</param>
+    /// <param name="cancellationToken">统计查询取消信号。</param>
+    /// <returns>RuoYi TableDataInfo，字段兼容 PCCarStatisticsVO。</returns>
+    [HttpGet("carStatics")]
+    public async Task<ActionResult<TableDataInfo>> CarStatics(
+        [FromQuery] ReplenishmentStatisticsQuery query,[FromQuery] int pageNum=1,
+        [FromQuery] int pageSize=10,CancellationToken cancellationToken=default)
+    {
+        var rows=await statisticsService.GetPcCarStatisticsAsync(query,cancellationToken).ConfigureAwait(false);
+        var size=Math.Clamp(pageSize,1,200);
+        var page=Math.Max(1,pageNum);
+        var pageRows=rows.Skip(checked((page-1)*size)).Take(size).ToArray();
+        return Ok(TableDataInfo.From(pageRows,rows.Count));
     }
 
     private ActionResult<AjaxResult> SaveResponse(CarConfimFreeSaveResult result) =>
