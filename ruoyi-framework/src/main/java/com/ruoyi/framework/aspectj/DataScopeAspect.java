@@ -26,9 +26,9 @@ import java.lang.reflect.Method;
  * Mapper XML 必须显式使用 ${params.dataScope} 才会将该片段拼接到 SQL。
  * 如果 XML 中只有注释形式的占位文本，MyBatis 不会执行该过滤。</p>
  *
- * <p>超级管理员跳过过滤；角色包含全部数据范围或最终 SQL 片段为空时不写入过滤条件。
- * 因此该切面并不保证覆盖 params.dataScope 中已有的值；实体参数中的 params 可能来自请求绑定，
- * 不能把未被切面覆盖的值直接交给 Mapper 的原样 SQL 插值。</p>
+ * <p>执行权限计算前会先移除调用参数中预置的 params.dataScope，防止不可信 SQL 片段进入 Mapper。
+ * 超级管理员和明确拥有全部数据权限的角色不生成限制片段；没有有效角色授权时生成恒假条件，
+ * 其他角色仅由本切面写入计算后的 SQL 条件。</p>
  *
  * <p>实际数据范围仍取决于角色数据范围配置、注解别名及 Mapper SQL 的配合。</p>
  *
@@ -82,6 +82,10 @@ public class DataScopeAspect
 
     protected void handleDataScope(final JoinPoint joinPoint)
     {
+        // dataScope 是供 Mapper XML 原样拼接的内部 SQL 片段，必须先清除请求参数中可能预置的同名值。
+        // 该清理必须发生在管理员、未登录用户和全部数据权限等提前返回路径之前。
+        clearDataScopeParameter(joinPoint);
+
         // 获得注解
         DataScope controllerDataScope = getAnnotationLog(joinPoint);
         if (controllerDataScope == null)
@@ -103,13 +107,6 @@ public class DataScopeAspect
     }
 
     /**
-     * 数据范围过滤
-     *
-     * @param joinPoint 切点
-     * @param user 用户
-     * @param userAlias 别名
-     */
-    /**
      * 汇总用户角色的数据范围规则，并将生成的 SQL 条件写入目标方法第一个 BaseEntity 参数。
      *
      * <p>本方法只负责生成并保存 SQL 片段，不直接执行 SQL；Mapper XML 是否引用
@@ -122,14 +119,29 @@ public class DataScopeAspect
      */
     public static void dataScopeFilter(JoinPoint joinPoint, SysUser user, String deptAlias, String userAlias)
     {
-        StringBuilder sqlString = new StringBuilder();
+        // 同时保护直接调用该静态方法的场景，确保 SQL 片段只能由本次权限计算生成。
+        clearDataScopeParameter(joinPoint);
 
+        StringBuilder sqlString = new StringBuilder();
+        if (user == null || user.getRoles() == null || user.getRoles().isEmpty())
+        {
+            // 无登录用户或没有任何角色授权时默认拒绝，避免空过滤片段退化为全量查询。
+            setDataScopeParameter(joinPoint, " AND 1=0");
+            return;
+        }
+
+        boolean allDataScope = false;
         for (SysRole role : user.getRoles())
         {
+            if (role == null)
+            {
+                continue;
+            }
             String dataScope = role.getDataScope();
             if (DATA_SCOPE_ALL.equals(dataScope))
             {
                 sqlString = new StringBuilder();
+                allDataScope = true;
                 break;
             }
             else if (DATA_SCOPE_CUSTOM.equals(dataScope))
@@ -162,14 +174,52 @@ public class DataScopeAspect
             }
         }
 
-        if (StringUtils.isNotBlank(sqlString.toString()))
+        if (!allDataScope)
         {
-            Object params = joinPoint.getArgs()[0];
-            if (StringUtils.isNotNull(params) && params instanceof BaseEntity)
-            {
-                BaseEntity baseEntity = (BaseEntity) params;
-                baseEntity.getParams().put(DATA_SCOPE, " AND (" + sqlString.substring(4) + ")");
-            }
+            String predicate = StringUtils.isNotBlank(sqlString.toString())
+                    ? " AND (" + sqlString.substring(4) + ")"
+                    : " AND 1=0";
+            setDataScopeParameter(joinPoint, predicate);
+        }
+    }
+
+    /**
+     * 将服务端计算的 SQL 过滤条件写入第一个 BaseEntity 参数。
+     *
+     * @param joinPoint 被拦截的方法调用及参数
+     * @param predicate 服务端生成的 SQL 条件
+     */
+    private static void setDataScopeParameter(JoinPoint joinPoint, String predicate)
+    {
+        if (joinPoint == null)
+        {
+            return;
+        }
+        Object[] args = joinPoint.getArgs();
+        if (args != null && args.length > 0 && args[0] instanceof BaseEntity)
+        {
+            ((BaseEntity) args[0]).getParams().put(DATA_SCOPE, predicate);
+        }
+    }
+
+    /**
+     * 移除第一个 BaseEntity 参数中可能由请求绑定或其他调用方预置的 dataScope。
+     *
+     * <p>该字段会被 Mapper XML 通过 ${params.dataScope} 原样拼接，不能将调用方传入值
+     * 当作可信 SQL。后续只有数据权限计算逻辑可以重新写入该字段。</p>
+     *
+     * @param joinPoint 被拦截的方法调用及参数
+     */
+    static void clearDataScopeParameter(JoinPoint joinPoint)
+    {
+        if (joinPoint == null)
+        {
+            return;
+        }
+        Object[] args = joinPoint.getArgs();
+        if (args != null && args.length > 0 && args[0] instanceof BaseEntity)
+        {
+            ((BaseEntity) args[0]).getParams().remove(DATA_SCOPE);
         }
     }
 
