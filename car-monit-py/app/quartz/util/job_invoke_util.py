@@ -12,7 +12,7 @@
 解析规则与 Java 完全一致（见各函数 docstring），最终
 
 * ``isValidClassName(beanName) == False`` -> ``SpringUtils.getBean(beanName)`` 取单例；
-* ``isValidClassName(beanName) == True``  -> ``Class.forName(beanName).newInstance()``。
+* ``isValidClassName(beanName) == True`` -> 先验证受信任任务命名空间，再加载类并实例化。
 
 参数类型推断的**顺序**不能换
 --------------------------
@@ -41,6 +41,11 @@ Java 的 ``getDeclaredMethod`` **只找本类声明的方法**，不找父类继
 :func:`~app.common.utils.string_utils.to_under_score_case` 转换后取一次 ——
 这就是 :data:`sys_job.invoke_target` 与 Python 方法名之间的**唯一**桥。
 名字对不上时报的仍是 Java 原文名（``NoSuchMethodException: ...ryNoParams()``）。
+
+安全边界
+--------
+类名反射目标仅允许 ``app.quartz.task`` 包及其子模块；方法必须是任务类自身声明的公开实例方法。
+Spring Bean 路由保持兼容，但未知 Bean 和非公开/静态/继承方法不会被当作任务入口。
 """
 
 from __future__ import annotations
