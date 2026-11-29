@@ -321,7 +321,7 @@ public sealed class CarConfimFreeRepository(IDbConnectionFactory connectionFacto
                 await updateException.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
 
                 var carIds=exceptionRows.Select(x=>x.CarId).Where(x=>!string.IsNullOrWhiteSpace(x))
-                    .Distinct(StringComparer.Ordinal).ToArray();
+                    .Select(x=>x!).Distinct(StringComparer.Ordinal).ToArray();
                 if(carIds.Length>0)
                 {
                     await using var updateSuspicious=db.CreateCommand();
@@ -494,6 +494,24 @@ public sealed class CarConfimFreeRepository(IDbConnectionFactory connectionFacto
     private static int? ReadInt(DbDataReader r,string name)=>r[name] is DBNull?null:Convert.ToInt32(r[name],CultureInfo.InvariantCulture);
     private static long? ReadLong(DbDataReader r,string name)=>r[name] is DBNull?null:Convert.ToInt64(r[name],CultureInfo.InvariantCulture);
     private static DateTime? ReadDate(DbDataReader r,string name)=>r[name] is DBNull?null:Convert.ToDateTime(r[name],CultureInfo.InvariantCulture);
+
+    private static void Exact(
+        ICollection<string> where,IDictionary<string,object?> parameters,
+        string column,string name,object? value)
+    {
+        if(value is null||value is string text&&string.IsNullOrWhiteSpace(text))return;
+        where.Add($"{column}=@{name}");
+        parameters[$"@{name}"]=value is string input?input.Trim():value;
+    }
+
+    private static void AddLike(
+        ICollection<string> where,IDictionary<string,object?> parameters,
+        string column,string name,string? value)
+    {
+        if(string.IsNullOrWhiteSpace(value))return;
+        where.Add($"{column} LIKE CONCAT('%',@{name},'%')");
+        parameters[$"@{name}"]=value.Trim();
+    }
 
     private static string[] NormalizeIds(IEnumerable<string> ids,int maxLength)
     {
