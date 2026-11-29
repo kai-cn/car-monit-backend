@@ -5,6 +5,7 @@
  * @dependencies .NET 10、ASP.NET Core
  */
 using System.Text.Json;
+using System.Data.Common;
 using System.Text.Encodings.Web;
 using CarMonit.Api.Health;
 using CarMonit.Api.Middleware;

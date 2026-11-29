@@ -117,6 +117,7 @@ public sealed class RuoYiLoginUserRepository(IDbConnectionFactory connectionFact
             }
         }
 
+        user["admin"] = string.Equals(userId, "1", StringComparison.Ordinal);
         user["roles"] = roles.Select(ToRoleJson).ToArray();
         return new RuoYiLoginUserRecord(
             userId, userName, passwordHash, status, deleteFlag,

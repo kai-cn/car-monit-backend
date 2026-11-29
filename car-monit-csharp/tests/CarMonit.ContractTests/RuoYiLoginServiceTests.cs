@@ -132,6 +132,10 @@ public sealed class RuoYiLoginServiceTests
             QueryCount++;
             return Task.FromResult(user);
         }
+
+        public Task<IReadOnlyList<RuoYiMenuRecord>> GetRouterMenusAsync(
+            string userId, CancellationToken cancellationToken = default) =>
+            Task.FromResult<IReadOnlyList<RuoYiMenuRecord>>([]);
     }
 
     private sealed class FakeLoginState : IRuoYiLoginStateStore

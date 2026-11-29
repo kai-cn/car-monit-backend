@@ -74,7 +74,12 @@ public sealed class RuoYiLoginController(
         }
 
         var roleKeys = new List<string>();
-        if (user.TryGetProperty("roles", out var roles) && roles.ValueKind == JsonValueKind.Array)
+        if (string.Equals(User.FindFirst(ClaimTypes.NameIdentifier)?.Value, "1", StringComparison.Ordinal))
+        {
+            // Java SysPermissionService.getRolePermission 对超级管理员仅返回 admin。
+            roleKeys.Add("admin");
+        }
+        if (roleKeys.Count == 0 && user.TryGetProperty("roles", out var roles) && roles.ValueKind == JsonValueKind.Array)
         {
             foreach (var role in roles.EnumerateArray())
             {
