@@ -55,8 +55,7 @@ public static class RuoYiLoginSessionReader
 
             var status = ReadOptionalString(user, "status");
             var delFlag = ReadOptionalString(user, "delFlag");
-            if ((!string.IsNullOrEmpty(status) && status != "0") ||
-                (!string.IsNullOrEmpty(delFlag) && delFlag != "0")) return false;
+            if ((!string.IsNullOrEmpty(status) && status != "0") || delFlag == "2") return false;
 
             var permissions = new HashSet<string>(StringComparer.Ordinal);
             if (root.TryGetProperty("permissions", out var array) && array.ValueKind == JsonValueKind.Array)

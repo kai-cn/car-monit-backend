@@ -33,11 +33,10 @@ public sealed class RuoYiLoginUserRepository(IDbConnectionFactory connectionFact
         """;
 
     private const string RolesSql = """
-        SELECT r.role_id, r.role_name, r.role_key, r.role_sort, r.data_scope
+        SELECT r.role_id, r.role_name, r.role_key, r.role_sort, r.data_scope, r.status, r.del_flag
         FROM sys_role r
         INNER JOIN sys_user_role ur ON r.role_id = ur.role_id
         WHERE ur.user_id = @userId
-          AND r.status = '0'
           AND r.del_flag = '0'
         ORDER BY r.role_sort, r.role_id
         """;
@@ -91,7 +90,7 @@ public sealed class RuoYiLoginUserRepository(IDbConnectionFactory connectionFact
             permissions.Add("*:*:*");
             if (!roles.Any(role => role.RoleKey == "admin"))
             {
-                roles.Add(new RuoYiLoginRoleRecord("1", "超级管理员", "admin", "1", "1"));
+                roles.Add(new RuoYiLoginRoleRecord("1", "超级管理员", "admin", "1", "1", "0", "0"));
             }
         }
 
@@ -116,7 +115,9 @@ public sealed class RuoYiLoginUserRepository(IDbConnectionFactory connectionFact
                 ReadOptionalString(reader, "role_name") ?? "",
                 ReadOptionalString(reader, "role_key") ?? "",
                 ReadOptionalString(reader, "role_sort") ?? "0",
-                ReadOptionalString(reader, "data_scope") ?? "1"));
+                ReadOptionalString(reader, "data_scope") ?? "1",
+                ReadOptionalString(reader, "status") ?? "0",
+                ReadOptionalString(reader, "del_flag") ?? "0"));
         }
         return roles;
     }
@@ -190,8 +191,8 @@ public sealed class RuoYiLoginUserRepository(IDbConnectionFactory connectionFact
             ["roleKey"] = role.RoleKey,
             ["roleSort"] = role.RoleSort,
             ["dataScope"] = role.DataScope,
-            ["status"] = "0",
-            ["delFlag"] = "0"
+            ["status"] = role.Status,
+            ["delFlag"] = role.DeleteFlag
         };
 
     private static void AddParameter(DbCommand command, string name, object value)

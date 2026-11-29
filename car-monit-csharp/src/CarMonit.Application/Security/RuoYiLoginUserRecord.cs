@@ -31,4 +31,4 @@ public sealed record RuoYiLoginUserRecord(
 /// <param name="RoleSort">角色排序值。</param>
 /// <param name="DataScope">RuoYi 数据权限范围编码。</param>
 public sealed record RuoYiLoginRoleRecord(
-    string RoleId, string RoleName, string RoleKey, string RoleSort, string DataScope);
+    string RoleId, string RoleName, string RoleKey, string RoleSort, string DataScope, string Status, string DeleteFlag);

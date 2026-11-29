@@ -120,7 +120,7 @@ public sealed class RuoYiLoginService(
         var sessionUuid = Guid.NewGuid().ToString("N");
         var now = DateTimeOffset.UtcNow;
         var expires = now.AddMinutes(auth.ExpireMinutes);
-        var userAgent = httpContextAccessor.HttpContext?.Request.Headers.UserAgent.ToString() ?? "";
+        var userAgent = httpContextAccessor.HttpContext?.Request.Headers["User-Agent"].ToString() ?? "";
         var remoteIp = httpContextAccessor.HttpContext?.Connection.RemoteIpAddress?.ToString();
 
         var session = new Dictionary<string, object?>(StringComparer.Ordinal)
