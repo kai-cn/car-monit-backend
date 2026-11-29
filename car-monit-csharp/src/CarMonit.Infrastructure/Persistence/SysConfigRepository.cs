@@ -127,8 +127,12 @@ public sealed class SysConfigRepository(IDbConnectionFactory connectionFactory) 
                 update_by = @updateBy, remark = @remark, update_time = NOW()
             WHERE config_id = @configId
             """;
-        AddConfigParameters(command, config);
+        AddParameter(command, "@configName", config.ConfigName);
+        AddParameter(command, "@configKey", config.ConfigKey);
+        AddParameter(command, "@configValue", config.ConfigValue);
+        AddParameter(command, "@configType", config.ConfigType);
         AddParameter(command, "@updateBy", (object?)config.UpdateBy ?? DBNull.Value);
+        AddParameter(command, "@remark", (object?)config.Remark ?? DBNull.Value);
         AddParameter(command, "@configId", config.ConfigId.Value);
         return await command.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false) > 0;
     }

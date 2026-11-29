@@ -70,9 +70,9 @@ public sealed class RuoYiRedisSysConfigCache(
     private static void ValidateKey(string configKey)
     {
         if (string.IsNullOrWhiteSpace(configKey) || configKey.Length > 100 ||
-            configKey.Contains('*', StringComparison.Ordinal) ||
-            configKey.Contains('\r', StringComparison.Ordinal) ||
-            configKey.Contains('\n', StringComparison.Ordinal))
+            configKey.Contains('*') ||
+            configKey.Contains('\r') ||
+            configKey.Contains('\n'))
         {
             throw new ArgumentException("参数配置键名无效。", nameof(configKey));
         }

@@ -11,6 +11,7 @@ using CarMonit.Api.Health;
 using CarMonit.Api.Middleware;
 using CarMonit.Application.Abstractions;
 using CarMonit.Infrastructure.Persistence;
+using CarMonit.Infrastructure.Configuration;
 using CarMonit.Infrastructure.Traffic;
 using CarMonit.Infrastructure.Redis;
 using StackExchange.Redis;
@@ -69,6 +70,7 @@ if (redisOptions.Enabled)
         return ConnectionMultiplexer.Connect(redisConfiguration);
     });
     builder.Services.AddSingleton<ISharedJsonCache, SharedRedisJsonCache>();
+    builder.Services.AddSingleton<ISysConfigCache, RuoYiRedisSysConfigCache>();
     builder.Services.AddSingleton<RuoYiRedisSessionStore>();
     builder.Services.AddSingleton<IRuoYiSessionStore>(services => services.GetRequiredService<RuoYiRedisSessionStore>());
     builder.Services.AddSingleton<IRuoYiLoginStateStore>(services => services.GetRequiredService<RuoYiRedisSessionStore>());
@@ -77,6 +79,7 @@ if (redisOptions.Enabled)
 else
 {
     builder.Services.AddSingleton<ISharedJsonCache, DisabledSharedJsonCache>();
+    builder.Services.AddSingleton<ISysConfigCache, UnavailableSysConfigCache>();
     builder.Services.AddSingleton<UnavailableRuoYiSessionStore>();
     builder.Services.AddSingleton<IRuoYiSessionStore>(services => services.GetRequiredService<UnavailableRuoYiSessionStore>());
     builder.Services.AddSingleton<IRuoYiLoginStateStore>(services => services.GetRequiredService<UnavailableRuoYiSessionStore>());
@@ -200,6 +203,8 @@ builder.Services.AddHttpClient<ITrafficDataApiClient, TrafficApiClient>((service
 });
 
 builder.Services.AddHttpContextAccessor();
+builder.Services.AddScoped<ISysConfigRepository, SysConfigRepository>();
+builder.Services.AddScoped<ISysConfigService, SysConfigService>();
 builder.Services.AddScoped<IRuoYiLoginUserRepository, RuoYiLoginUserRepository>();
 builder.Services.AddScoped<IRuoYiLoginService, RuoYiLoginService>();
 builder.Services.AddSingleton<RuoYiLoginAuditQueue>();
