@@ -2,6 +2,7 @@ package com.ruoyi.web.controller.flow;
 
 import java.io.OutputStream;
 import java.util.HashMap;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 
@@ -9,6 +10,7 @@ import cn.afterturn.easypoi.excel.ExcelExportUtil;
 import cn.afterturn.easypoi.excel.entity.TemplateExportParams;
 import com.ruoyi.common.utils.DateUtils;
 import com.ruoyi.common.utils.SecurityUtils;
+import com.ruoyi.common.utils.StringUtils;
 import com.ruoyi.flow.domain.FlowList;
 import com.ruoyi.flow.service.IFlowListService;
 import org.apache.poi.ss.usermodel.Workbook;
@@ -105,11 +107,12 @@ public class FlowMessageInfoController extends BaseController
     /**
      * 导出系统内部消息列表
      */
-    // @PreAuthorize("@ss.hasPermi('flow:messageinfo:export')")
+    @PreAuthorize("@ss.hasPermi('flow:messageinfo:query') or @ss.hasPermi('flow:messageinfo:list')")
     @Log(title = "系统内部消息", businessType = BusinessType.EXPORT)
     @GetMapping("/export")
     public AjaxResult export(FlowMessageInfo flowMessageInfo)
     {
+        enforceExportScope(flowMessageInfo, SecurityUtils.getUserId());
         List<FlowMessageInfo> list = flowMessageInfoService.selectFlowMessageInfoList(flowMessageInfo);
         ExcelUtil<FlowMessageInfo> util = new ExcelUtil<FlowMessageInfo>(FlowMessageInfo.class);
         return util.exportExcel(list, "系统内部消息数据");
@@ -118,11 +121,16 @@ public class FlowMessageInfoController extends BaseController
     /**
      * 获取系统内部消息详细信息
      */
-    // @PreAuthorize("@ss.hasPermi('flow:messageinfo:query')")
+    @PreAuthorize("@ss.hasPermi('flow:messageinfo:query') or @ss.hasPermi('flow:messageinfo:list')")
     @GetMapping(value = "/{id}")
     public AjaxResult getInfo(@PathVariable("id") String id)
     {
-        return AjaxResult.success(flowMessageInfoService.selectFlowMessageInfoById(id));
+        FlowMessageInfo messageInfo = getAccessibleMessage(id);
+        if (messageInfo == null)
+        {
+            return AjaxResult.error("消息不存在或无权查看");
+        }
+        return AjaxResult.success(messageInfo);
     }
 
     /**
@@ -150,7 +158,7 @@ public class FlowMessageInfoController extends BaseController
     /**
      * 删除系统内部消息
      */
-    // @PreAuthorize("@ss.hasPermi('flow:messageinfo:remove')")
+    @PreAuthorize("@ss.hasPermi('flow:messageinfo:list')")
     @Log(title = "系统内部消息", businessType = BusinessType.DELETE)
 	@DeleteMapping("/{ids}")
     public AjaxResult remove(@PathVariable String[] ids)
@@ -158,16 +166,22 @@ public class FlowMessageInfoController extends BaseController
         return flowMessageInfoService.deleteFlowMessageInfoByIds(ids);
     }
 
+    @PreAuthorize("@ss.hasPermi('flow:messageinfo:query') or @ss.hasPermi('flow:messageinfo:list')")
     @Log(title = "导出审核日志", businessType = BusinessType.EXPORT)
     @GetMapping("/exportShrz")
     public AjaxResult exportShrz(FlowMessageInfo flowMessageInfo, HttpServletResponse response) {
+        FlowMessageInfo messageInfo = getAccessibleMessage(flowMessageInfo.getId());
+        if (messageInfo == null || StringUtils.isEmpty(messageInfo.getBillOid()))
+        {
+            return AjaxResult.error("消息不存在或无权导出");
+        }
         Map<String, Object> map = new HashMap<String, Object>();
-        FlowMessageInfo messageInfo = flowMessageInfoService.selectFlowMessageInfoById(flowMessageInfo.getId());
         map.put("applyName",messageInfo.getApplyName());
         map.put("createTime", DateUtils.parseDateToStr(DateUtils.YYYY_MM_DD,messageInfo.getCreateTime()));
         map.put("msgTitle",messageInfo.getMsgTitle());
         FlowList flowList = new FlowList();
-        flowList.setBillOid(flowMessageInfo.getBillOid());
+        // Resolve the business ID from the authorized database message, not from caller-controlled input.
+        flowList.setBillOid(messageInfo.getBillOid());
         List<FlowList> list = flowListService.selectFlowListList(flowList);
         for(int i=0;i<list.size();i++){
             FlowList fl = list.get(i);
@@ -188,5 +202,34 @@ public class FlowMessageInfoController extends BaseController
             e.printStackTrace();
         }
         return null;
+    }
+
+    /**
+     * Restrict exports to server-supported recipient views and always use the authenticated user ID.
+     */
+    static void enforceExportScope(FlowMessageInfo query, Long currentUserId)
+    {
+        if (!Arrays.asList("mydb", "myyb", "myyj", "myxx").contains(query.getFlag()))
+        {
+            query.setFlag("myxx");
+        }
+        query.setUserId(currentUserId);
+    }
+
+    /**
+     * Returns the current user's assigned message, or a cross-user message for users with the existing list permission.
+     */
+    private FlowMessageInfo getAccessibleMessage(String id)
+    {
+        FlowMessageInfo messageInfo = flowMessageInfoService.selectFlowMessageInfoByIdForCurrentUser(id);
+        if (messageInfo == null && SecurityUtils.hasPermi("flow:messageinfo:list"))
+        {
+            messageInfo = flowMessageInfoService.selectFlowMessageInfoById(id);
+            if (messageInfo != null && !"0".equals(messageInfo.getDelFlag()))
+            {
+                messageInfo = null;
+            }
+        }
+        return messageInfo;
     }
 }

@@ -46,6 +46,29 @@ public class FlowMessageInfoServiceImpl implements IFlowMessageInfoService
     }
 
     /**
+     * Loads a message only when the current user is present in its active recipient records.
+     *
+     * @param id message ID
+     * @return the message when assigned to the current user; otherwise null
+     */
+    @Override
+    public FlowMessageInfo selectFlowMessageInfoByIdForCurrentUser(String id)
+    {
+        FlowMessageInfo messageInfo = flowMessageInfoMapper.selectFlowMessageInfoById(id);
+        if (messageInfo == null || !"0".equals(messageInfo.getDelFlag()))
+        {
+            return null;
+        }
+
+        FlowMessageDispose recipientQuery = new FlowMessageDispose();
+        recipientQuery.setMid(id);
+        recipientQuery.setBussId(String.valueOf(SecurityUtils.getUserId()));
+        List<FlowMessageDispose> recipientRows =
+                flowMessageDisposeMapper.selectFlowMessageDisposeList(recipientQuery);
+        return recipientRows == null || recipientRows.isEmpty() ? null : messageInfo;
+    }
+
+    /**
      * 查询系统内部消息列表
      *
      * @param flowMessageInfo 系统内部消息

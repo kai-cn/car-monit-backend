@@ -128,7 +128,7 @@ jobs:
       - name: Verify controller permissions and flow-application ownership guards
         run: >-
           mvn -B -pl ruoyi-admin -am
-          -Dtest=SysRoleControllerPermissionTest,SysUserControllerPermissionTest,CarExceptRecordControllerPermissionTest,CarInfoControllerPermissionTest,CarSuspiciousControllerPermissionTest,FlowApplyInfoControllerPermissionTest,FlowApplyInfoServiceOwnershipTest,FlowApplyInfoMapperSqlSecurityTest,FlowCurrentNodeServiceOwnershipTest
+          -Dtest=SysRoleControllerPermissionTest,SysUserControllerPermissionTest,CarExceptRecordControllerPermissionTest,CarInfoControllerPermissionTest,CarSuspiciousControllerPermissionTest,FlowApplyInfoControllerPermissionTest,FlowApplyInfoServiceOwnershipTest,FlowApplyInfoMapperSqlSecurityTest,FlowCurrentNodeServiceOwnershipTest,FlowMessageInfoControllerPermissionTest,FlowMessageInfoServiceOwnershipTest,FlowMessageInfoControllerPermissionTest,FlowMessageInfoServiceOwnershipTest
           -Dsurefire.failIfNoSpecifiedTests=false test
 
       - name: Run all tests in admin dependency modules
