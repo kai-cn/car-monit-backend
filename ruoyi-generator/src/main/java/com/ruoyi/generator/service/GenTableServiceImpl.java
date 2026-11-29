@@ -33,6 +33,11 @@ import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.IOException;
 import java.io.StringWriter;
+import java.nio.file.Files;
+import java.nio.file.InvalidPathException;
+import java.nio.file.LinkOption;
+import java.nio.file.Path;
+import java.nio.file.Paths;
 import java.util.*;
 import java.util.stream.Collectors;
 import java.util.zip.ZipEntry;
@@ -803,10 +808,68 @@ public class GenTableServiceImpl implements IGenTableService {
      * @return 生成文件的目标路径
      */
     public static String getGenPath(GenTable table, String template) {
-        String genPath = table.getGenPath();
-        if (StringUtils.equals(genPath, "/")) {
-            return System.getProperty("user.dir") + File.separator + "src" + File.separator + VelocityUtils.getFileName(template, table);
+        if (table == null) {
+            throw new CustomException("代码生成表配置不能为空");
         }
-        return genPath + File.separator + VelocityUtils.getFileName(template, table);
+
+        String allowedRootValue = System.getProperty("ruoyi.generator.allowed-root");
+        if (StringUtils.isBlank(allowedRootValue)) {
+            allowedRootValue = System.getenv("RUOYI_GENERATOR_ALLOWED_ROOT");
+        }
+        if (StringUtils.isBlank(allowedRootValue)) {
+            allowedRootValue = System.getProperty("user.dir");
+        }
+
+        try {
+            Path allowedRoot = resolveExistingPath(Paths.get(allowedRootValue));
+            String genPath = table.getGenPath();
+            Path outputRoot;
+            if (StringUtils.isBlank(genPath) || StringUtils.equals(genPath, "/")) {
+                outputRoot = allowedRoot.resolve("src").normalize();
+            } else {
+                Path requestedRoot = Paths.get(genPath);
+                outputRoot = requestedRoot.isAbsolute()
+                        ? requestedRoot.toAbsolutePath().normalize()
+                        : allowedRoot.resolve(requestedRoot).normalize();
+            }
+
+            outputRoot = resolveExistingPath(outputRoot);
+            if (!outputRoot.startsWith(allowedRoot)) {
+                throw new CustomException("代码生成路径超出允许的输出目录");
+            }
+
+            Path target = resolveExistingPath(outputRoot.resolve(VelocityUtils.getFileName(template, table)));
+            if (!target.startsWith(outputRoot) || !target.startsWith(allowedRoot)) {
+                throw new CustomException("代码生成文件路径超出允许的输出目录");
+            }
+            return target.toString();
+        } catch (InvalidPathException e) {
+            throw new CustomException("代码生成路径格式不正确");
+        } catch (IOException e) {
+            throw new CustomException("无法安全解析代码生成路径");
+        }
+    }
+
+    /**
+     * 解析路径中已存在的最长前缀，跟随符号链接后再追加尚不存在的路径部分。
+     *
+     * <p>仅使用 normalize/startsWith 无法阻止允许根目录内的符号链接指向根目录之外；
+     * 因此必须对已存在前缀调用 toRealPath。</p>
+     *
+     * @param path 待解析路径
+     * @return 已解析物理前缀与剩余路径组合后的规范化路径
+     * @throws IOException 已存在路径无法解析时抛出
+     */
+    private static Path resolveExistingPath(Path path) throws IOException {
+        Path normalized = path.toAbsolutePath().normalize();
+        Path existing = normalized;
+        while (existing != null && !Files.exists(existing, LinkOption.NOFOLLOW_LINKS)) {
+            existing = existing.getParent();
+        }
+        if (existing == null) {
+            return normalized;
+        }
+        Path realExisting = existing.toRealPath();
+        return realExisting.resolve(existing.relativize(normalized)).normalize();
     }
 }

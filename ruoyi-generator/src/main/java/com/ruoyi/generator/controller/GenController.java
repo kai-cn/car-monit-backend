@@ -29,9 +29,8 @@ import java.util.stream.Collectors;
 /**
  * 代码生成元数据导入、配置维护、预览和文件生成入口。
  *
- * <p>部分接口使用 tool:gen 权限标识；当前 getAllGenerateTableList、getColumnList
- * 和 getAllColumnList 方法未声明方法级 @PreAuthorize，仍受全局未匹配请求的认证规则约束。
- * 审查新增辅助接口时应逐个确认其是否需要细粒度权限。</p>
+ * <p>列表、字段配置、预览、生成和编辑接口均通过方法级权限注解限制访问；新增辅助接口时
+ * 应按实际数据敏感度继续设置对应的 tool:gen 权限。</p>
  *
  * @author ruoyi
  */
@@ -60,12 +59,12 @@ public class GenController extends BaseController
     /**
      * 查询代码生成元数据列表。
      *
-     * <p>当前方法未声明方法级 @PreAuthorize；访问仍受 SecurityConfig 的全局认证要求约束，
-     * 但不会在此方法上执行 tool:gen:list 权限判断。</p>
+     * <p>需要 tool:gen:list 权限。</p>
      *
      * @param genTable 查询条件
      * @return 代码生成元数据列表
      */
+    @PreAuthorize("@ss.hasPermi('tool:gen:list')")
     @GetMapping("/all/list")
     public AjaxResult getAllGenerateTableList(GenTable genTable) {
         List<GenTable> list = genTableService.selectGenTableList(genTable);
@@ -141,12 +140,12 @@ public class GenController extends BaseController
     /**
      * 分页查询代码生成列配置。
      *
-     * <p>当前方法未声明方法级 @PreAuthorize；若字段配置需要 tool:gen:list 等细粒度授权，
-     * 应在安全整改中单独评估。</p>
+     * <p>需要 tool:gen:list 权限。</p>
      *
      * @param genTableColumn 列查询条件
      * @return 分页字段列表
      */
+    @PreAuthorize("@ss.hasPermi('tool:gen:list')")
     @PostMapping(value = "/getColumnList")
     public TableDataInfo getColumnList(@RequestBody GenTableColumn genTableColumn) {
         startPage();
@@ -157,11 +156,12 @@ public class GenController extends BaseController
     /**
      * 查询代码生成列配置。
      *
-     * <p>当前方法未声明方法级 @PreAuthorize；不会在此方法上执行 tool:gen:list 权限判断。</p>
+     * <p>需要 tool:gen:list 权限。</p>
      *
      * @param genTableColumn 列查询条件
      * @return 字段列表
      */
+    @PreAuthorize("@ss.hasPermi('tool:gen:list')")
     @PostMapping(value = "/getAllColumnList")
     public AjaxResult getAllColumnList(@RequestBody GenTableColumn genTableColumn) {
         List<GenTableColumn> list = genTableColumnService.selectGenTableColumnList(genTableColumn);
