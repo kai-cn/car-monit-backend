@@ -122,11 +122,14 @@ public class DataScopeAspect
         clearDataScopeParameter(joinPoint);
 
         StringBuilder sqlString = new StringBuilder();
-        if (user == null || user.getRoles() == null)
+        if (user == null || user.getRoles() == null || user.getRoles().isEmpty())
         {
+            // 无登录用户或没有任何角色授权时默认拒绝，避免空过滤片段退化为全量查询。
+            setDataScopeParameter(joinPoint, " AND 1=0");
             return;
         }
 
+        boolean allDataScope = false;
         for (SysRole role : user.getRoles())
         {
             if (role == null)
@@ -137,6 +140,7 @@ public class DataScopeAspect
             if (DATA_SCOPE_ALL.equals(dataScope))
             {
                 sqlString = new StringBuilder();
+                allDataScope = true;
                 break;
             }
             else if (DATA_SCOPE_CUSTOM.equals(dataScope))
@@ -169,14 +173,31 @@ public class DataScopeAspect
             }
         }
 
-        if (StringUtils.isNotBlank(sqlString.toString()) && joinPoint != null)
+        if (!allDataScope)
         {
-            Object[] args = joinPoint.getArgs();
-            if (args != null && args.length > 0 && args[0] instanceof BaseEntity)
-            {
-                BaseEntity baseEntity = (BaseEntity) args[0];
-                baseEntity.getParams().put(DATA_SCOPE, " AND (" + sqlString.substring(4) + ")");
-            }
+            String predicate = StringUtils.isNotBlank(sqlString.toString())
+                    ? " AND (" + sqlString.substring(4) + ")"
+                    : " AND 1=0";
+            setDataScopeParameter(joinPoint, predicate);
+        }
+    }
+
+    /**
+     * 将服务端计算的 SQL 过滤条件写入第一个 BaseEntity 参数。
+     *
+     * @param joinPoint 被拦截的方法调用及参数
+     * @param predicate 服务端生成的 SQL 条件
+     */
+    private static void setDataScopeParameter(JoinPoint joinPoint, String predicate)
+    {
+        if (joinPoint == null)
+        {
+            return;
+        }
+        Object[] args = joinPoint.getArgs();
+        if (args != null && args.length > 0 && args[0] instanceof BaseEntity)
+        {
+            ((BaseEntity) args[0]).getParams().put(DATA_SCOPE, predicate);
         }
     }
 
