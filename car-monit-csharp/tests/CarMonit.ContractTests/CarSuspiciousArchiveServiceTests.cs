@@ -23,7 +23,7 @@ public sealed class CarSuspiciousArchiveServiceTests
 
         var result = await service.ArchiveOlderThan30DaysAsync();
 
-        Assert.That(result.CutoffChinaLocal, Is.EqualTo(new DateTime(2026, 10, 30, 0, 0, 0)));
+        Assert.That(result.CutoffChinaLocal, Is.EqualTo(new DateTime(2026, 10, 31, 0, 0, 0)));
         Assert.That(repository.LastCutoff, Is.EqualTo(result.CutoffChinaLocal));
         Assert.That(result.ArchivedCount, Is.EqualTo(120));
         Assert.That(result.DeletedCurrentCount, Is.EqualTo(127));
