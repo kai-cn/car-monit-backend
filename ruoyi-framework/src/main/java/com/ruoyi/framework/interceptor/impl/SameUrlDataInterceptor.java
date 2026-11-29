@@ -85,7 +85,15 @@ public class SameUrlDataInterceptor extends RepeatSubmitInterceptor
             return "token:" + token;
         }
 
-        LoginUser loginUser = SecurityUtils.getLoginUser();
+        LoginUser loginUser = null;
+        try
+        {
+            loginUser = SecurityUtils.getLoginUser();
+        }
+        catch (Exception ignored)
+        {
+            // 重复提交拦截器也会运行在匿名请求上；无登录主体时继续使用 Session/IP 隔离。
+        }
         if (loginUser != null)
         {
             if (loginUser.getUser() != null && loginUser.getUser().getUserId() != null)
