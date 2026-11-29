@@ -26,7 +26,7 @@
 - 列表过滤按当前登录会话中的角色 data_scope 计算，并将部门别名 d 与用户别名 u 的 DataScope 同时附加；无可用角色范围时 fail closed，不会回退为全量用户。
 - 所有用户筛选值和 DataScope 参数都通过 ADO.NET 参数绑定。列表 SELECT 投影不取 password，用户 API 不返回认证散列。
 - 详情返回 roles/posts 选项；详情模式同时返回脱敏 data、roleIds、postIds。详情用户记录也附加当前身份的 DataScope，收紧 Java 详情 SQL 未应用 DataScope 的跨部门读取风险。
-- 新增检查登录账号、手机号、邮箱的有效用户唯一性；编辑按 Java 实际规则检查手机号和邮箱，不增加 Java 没有的登录名编辑唯一性检查。
+- 新增检查登录账号、手机号、邮箱的有效用户唯一性；编辑按 Java 实际规则检查手机号和邮箱，不增加 Java 没有的登录名编辑唯一性。基线 schema 没有唯一索引，脚本 mysql/20261129_sys_user_active_unique_indexes.sql 为 Java/C# 并行运行增加 active-only DB 唯一约束；执行前必须先处理脚本开头列出的重复数据预检结果。
 - 新增/编辑通过一个 MySQL 事务写入用户主记录和两类关联表。编辑先删除旧 sys_user_role、sys_user_post 记录，再按请求中的 roleIds、postIds 重建，任一步失败则整个事务回滚。
 - deptId 有值时，在写事务中锁定并读取 sys_dept，由服务端重算 buss_name 与 tenant_id；客户端不得覆盖部门主数据归属。
 - 删除清理用户角色/岗位关联，并把 sys_user.del_flag 设为 1，保留 Java 软删除行为。
@@ -52,5 +52,5 @@
 ## 验收
 
 - CI 验证 restore、全 solution build、契约测试和 NuGet 依赖审计。
-- 生产验收仍需隔离 MySQL 对照 Java 的列表计数、DataScope、日期边界、唯一性并发、事务回滚、角色/岗位关联与软删除。
+- 生产验收仍需隔离 MySQL 对照 Java 的列表计数、DataScope、日期边界、唯一性并发、事务回滚、角色/岗位关联与软删除；唯一索引 DDL 需 DBA 完成重复数据预检并单独部署。
 - 真实 MySQL schema/index/FK、Java Redis 会话撤销及前端页面联调未完成前，不将该模块标记为生产验收完成。

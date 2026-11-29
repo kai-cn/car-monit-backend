@@ -99,14 +99,14 @@ public sealed class SysUserService(ISysUserRepository repository) : ISysUserServ
     {
         if (requireUserName && string.IsNullOrWhiteSpace(user.UserName))
             throw new ArgumentException("用户账号不能为空。", nameof(user.UserName));
-        if (user.UserName is { Length: > 30 })
-            throw new ArgumentException("用户账号长度不能超过30个字符。", nameof(user.UserName));
-        if (user.NickName is { Length: > 30 })
-            throw new ArgumentException("用户昵称长度不能超过30个字符。", nameof(user.NickName));
+        if (user.UserName is { Length: > 50 })
+            throw new ArgumentException("用户账号长度不能超过50个字符。", nameof(user.UserName));
+        if (user.NickName is { Length: > 50 })
+            throw new ArgumentException("用户昵称长度不能超过50个字符。", nameof(user.NickName));
         if (user.Email is { Length: > 50 })
             throw new ArgumentException("邮箱长度不能超过50个字符。", nameof(user.Email));
-        if (user.Phonenumber is { Length: > 11 })
-            throw new ArgumentException("手机号码长度不能超过11个字符。", nameof(user.Phonenumber));
+        if (user.Phonenumber is { Length: > 50 })
+            throw new ArgumentException("手机号码长度不能超过50个字符。", nameof(user.Phonenumber));
         if (user.RoleIds?.Any(id => id <= 0) == true || user.PostIds?.Any(id => id <= 0) == true)
             throw new ArgumentException("角色和岗位关联 ID 只能包含正数。");
         if (user.Status is not null && user.Status is not ("0" or "1"))

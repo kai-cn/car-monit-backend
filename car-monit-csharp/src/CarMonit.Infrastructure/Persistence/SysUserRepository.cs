@@ -10,6 +10,7 @@ using CarMonit.Application.Abstractions;
 using CarMonit.Application.Configuration;
 using CarMonit.Application.Security;
 using CarMonit.Infrastructure.Configuration;
+using MySqlConnector;
 using CarMonit.Domain.Entities;
 
 namespace CarMonit.Infrastructure.Persistence;
@@ -210,6 +211,11 @@ public sealed class SysUserRepository(IDbConnectionFactory connectionFactory) : 
             await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
             return newUserId;
         }
+        catch (MySqlException exception) when (exception.Number == 1062)
+        {
+            await transaction.RollbackAsync(CancellationToken.None).ConfigureAwait(false);
+            throw new SysUserConflictException("登录账号、手机号码或邮箱已存在。");
+        }
         catch
         {
             await transaction.RollbackAsync(CancellationToken.None).ConfigureAwait(false);
@@ -291,6 +297,11 @@ public sealed class SysUserRepository(IDbConnectionFactory connectionFactory) : 
             await command.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
             await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
             return true;
+        }
+        catch (MySqlException exception) when (exception.Number == 1062)
+        {
+            await transaction.RollbackAsync(CancellationToken.None).ConfigureAwait(false);
+            throw new SysUserConflictException("登录账号、手机号码或邮箱已存在。");
         }
         catch
         {
