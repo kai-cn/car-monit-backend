@@ -228,6 +228,10 @@ builder.Services.AddScoped<ICarExceptRecordRepository, CarExceptRecordRepository
 builder.Services.AddScoped<ICarExceptRecordService, CarExceptRecordService>();
 builder.Services.AddScoped<ICarExceptRecordExcelService, CarExceptRecordExcelService>();
 builder.Services.AddScoped<ICarExceptRecordImportService, CarExceptRecordImportService>();
+builder.Services.AddScoped<ICarAduitFreeRepository, CarAduitFreeRepository>();
+builder.Services.AddScoped<ICarConfimFreeRepository, CarConfimFreeRepository>();
+builder.Services.AddScoped<ICarAduitFreeService, CarAduitFreeService>();
+builder.Services.AddScoped<ICarConfimFreeService, CarConfimFreeService>();
 builder.Services.AddScoped<IOdsSzdnTollLookup, OdsSzdnTollLookup>();
 builder.Services.AddScoped<ICarWhiteInfoRepository, CarWhiteInfoRepository>();
 builder.Services.AddScoped<ICarWhiteInfoService, CarWhiteInfoService>();
