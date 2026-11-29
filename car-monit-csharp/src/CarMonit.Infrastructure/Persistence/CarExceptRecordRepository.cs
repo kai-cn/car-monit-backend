@@ -224,9 +224,9 @@ public sealed class CarExceptRecordRepository(IDbConnectionFactory connectionFac
         {
             await using var read=db.CreateCommand();
             read.Transaction=tx;
-            read.CommandText=$"SELECT id,car_no FROM car_except_record WHERE del_flag='0' AND id IN ({string.Join(",",idNames)}) FOR UPDATE";
-            // Parameters are recreated because DbCommand owns its parameters independently.
-            for(var i=0;i<normalized.Length;i++)Add(read,$"@id{i}",normalized[i]);
+            var readNames=Enumerable.Range(0,normalized.Length).Select(index=>$"@id{index}").ToArray();
+            read.CommandText=$"SELECT id,car_no FROM car_except_record WHERE del_flag='0' AND id IN ({string.Join(",",readNames)}) FOR UPDATE";
+            for(var i=0;i<normalized.Length;i++)Add(read,readNames[i],normalized[i]);
             var oldRows=new List<(string Id,string? CarNo)>();
             await using(var reader=await read.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false))
             {
