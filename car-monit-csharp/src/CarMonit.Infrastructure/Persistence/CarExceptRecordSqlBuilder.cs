@@ -1,124 +1,153 @@
-using System.Globalization;
+/*
+ * @description 从 CarExceptRecordMapper.xml 中提取的查询条件构造为参数化 SQL。
+ * @author GPT-6
+ * @date 2026-11-29
+ */
 using CarMonit.Application.Configuration;
 
 namespace CarMonit.Infrastructure.Persistence;
 
-/// <summary>生成与 CarExceptRecordMapper.xml 一致的参数化查询条件。</summary>
+/// <summary>追缴异常记录 SQL Builder。</summary>
 public static class CarExceptRecordSqlBuilder
 {
-    /// <summary>构造默认列表或录入单位列表查询的 SQL 过滤片段。</summary>
-    /// <param name="query">异常流水查询字段。</param>
-    /// <param name="organizationMode">true 时采用单位列表的创建日范围及差额倒序业务规则。</param>
-    /// <returns>列表和 COUNT 共用的固定 FROM/WHERE 及绑定参数。</returns>
-    public static CarExceptRecordSqlParts Build(CarExceptRecordQuery query, bool organizationMode = false)
+    /// <summary>创建共用列表和 COUNT 的 FROM/WHERE/ORDER BY 语句片段。</summary>
+    public static CarExceptRecordSqlParts Build(CarExceptRecordQuery query)
     {
         ArgumentNullException.ThrowIfNull(query);
-        var where = new List<string> { "t.del_flag = '0'" };
+        var where = new List<string>();
         var parameters = new Dictionary<string, object?>(StringComparer.Ordinal);
-
-        Exact(where,parameters,"t.id","id",query.Id);
-        Exact(where,parameters,"t.car_id","carId",query.CarId);
-        Exact(where,parameters,"t.car_no","carNo",query.CarNo);
-        Exact(where,parameters,"t.car_type","carType",query.CarType);
-        Exact(where,parameters,"t.car_vehicle","carVehicle",query.CarVehicle);
-        Exact(where,parameters,"t.car_num","carNum",query.CarNum);
-        Exact(where,parameters,"t.pass_type","passType",query.PassType);
-        Exact(where,parameters,"t.in_station_id","inStationId",query.InStationId);
-        Like(where,parameters,"t.in_station","inStation",query.InStation);
-        Exact(where,parameters,"t.in_time","inTime",query.InTime);
-        Exact(where,parameters,"t.out_station_id","outStationId",query.OutStationId);
-        Like(where,parameters,"t.out_station","outStation",query.OutStation);
-        Exact(where,parameters,"t.out_time","outTime",query.OutTime);
-        Exact(where,parameters,"t.total_amount","totalAmount",query.TotalAmount);
-        Exact(where,parameters,"t.charge_amount","chargeAmount",query.ChargeAmount);
-        Exact(where,parameters,"t.dif_amount","difAmount",query.DifAmount);
-        Exact(where,parameters,"t.escaped_type","escapedType",query.EscapedType);
-        Exact(where,parameters,"t.back_col1","backCol1",query.BackCol1);
-        Exact(where,parameters,"t.back_col2","backCol2",query.BackCol2);
-        Exact(where,parameters,"t.status","status",query.Status);
-        Exact(where,parameters,"t.sort","sort",query.Sort);
-        Exact(where,parameters,"t.eps_id","epsId",query.EpsId);
-        Exact(where,parameters,"t.tenant_id","tenantId",query.TenantId);
-        Exact(where,parameters,"t.create_by","createBy",query.CreateBy);
-
-        if (organizationMode)
+        where.Add("`del_flag` = '0'");
+        if (!string.IsNullOrWhiteSpace(query.Id))
         {
-            if (!string.IsNullOrWhiteSpace(query.ApplyTime1))
-                AddDateRange(where,parameters,"t.create_time",">=","applyTime1",query.ApplyTime1,dayPrecision:true);
-            if (!string.IsNullOrWhiteSpace(query.ApplyTime2))
-                AddDateRange(where,parameters,"t.create_time","<","applyTime2",query.ApplyTime2,dayPrecision:true,exclusiveEnd:true);
-            var orgId = !string.IsNullOrWhiteSpace(query.OrgId)
-                ? query.OrgId.Trim()
-                : query.EpsId?.ToString(CultureInfo.InvariantCulture);
-            if (!string.IsNullOrWhiteSpace(orgId))
-            {
-                where.Add("t.eps_id = @orgId");
-                parameters["@orgId"] = orgId;
-            }
+            where.Add("`id` = @id");
+            parameters["@id"] = query.Id!.Trim();
         }
-        else
+        if (!string.IsNullOrWhiteSpace(query.CarId))
         {
-            if (!string.IsNullOrWhiteSpace(query.ApplyTime1))
-                AddDateRange(where,parameters,"t.in_time",">=","applyTime1",query.ApplyTime1);
-            if (!string.IsNullOrWhiteSpace(query.ApplyTime2))
-                AddDateRange(where,parameters,"t.out_time","<=","applyTime2",query.ApplyTime2);
+            where.Add("`car_id` = @carId");
+            parameters["@carId"] = query.CarId!.Trim();
         }
-
-        if (!string.IsNullOrWhiteSpace(query.ApplyTime3))
-            AddDateRange(where,parameters,"t.out_time",">=","applyTime3",query.ApplyTime3);
-        if (!string.IsNullOrWhiteSpace(query.ApplyTime4))
-            AddDateRange(where,parameters,"t.out_time","<=","applyTime4",query.ApplyTime4);
-
-        Like(where,parameters,"t.car_no","carNoQuery",query.CarNoQuery);
-        if (!string.IsNullOrWhiteSpace(query.ExceptIds))
+        if (!string.IsNullOrWhiteSpace(query.CarNo))
         {
-            where.Add("FIND_IN_SET(t.id, @exceptIds) > 0");
-            parameters["@exceptIds"] = query.ExceptIds.Trim();
+            where.Add("`car_no` = @carNo");
+            parameters["@carNo"] = query.CarNo!.Trim();
         }
-
+        if (!string.IsNullOrWhiteSpace(query.CarType))
+        {
+            where.Add("`car_type` = @carType");
+            parameters["@carType"] = query.CarType!.Trim();
+        }
+        if (!string.IsNullOrWhiteSpace(query.CarVehicle))
+        {
+            where.Add("`car_vehicle` = @carVehicle");
+            parameters["@carVehicle"] = query.CarVehicle!.Trim();
+        }
+        if (query.CarNum.HasValue)
+        {
+            where.Add("`car_num` = @carNum");
+            parameters["@carNum"] = query.CarNum!.Value;
+        }
+        if (!string.IsNullOrWhiteSpace(query.PassType))
+        {
+            where.Add("`pass_type` = @passType");
+            parameters["@passType"] = query.PassType!.Trim();
+        }
+        if (!string.IsNullOrWhiteSpace(query.InStationId))
+        {
+            where.Add("`in_station_id` = @inStationId");
+            parameters["@inStationId"] = query.InStationId!.Trim();
+        }
+        if (query.InTime.HasValue)
+        {
+            where.Add("`in_time` = @inTime");
+            parameters["@inTime"] = query.InTime!.Value;
+        }
+        if (!string.IsNullOrWhiteSpace(query.OutStationId))
+        {
+            where.Add("`out_station_id` = @outStationId");
+            parameters["@outStationId"] = query.OutStationId!.Trim();
+        }
+        if (query.OutTime.HasValue)
+        {
+            where.Add("`out_time` = @outTime");
+            parameters["@outTime"] = query.OutTime!.Value;
+        }
+        if (query.TotalAmount.HasValue)
+        {
+            where.Add("`total_amount` = @totalAmount");
+            parameters["@totalAmount"] = query.TotalAmount!.Value;
+        }
+        if (query.ChargeAmount.HasValue)
+        {
+            where.Add("`charge_amount` = @chargeAmount");
+            parameters["@chargeAmount"] = query.ChargeAmount!.Value;
+        }
+        if (query.DifAmount.HasValue)
+        {
+            where.Add("`dif_amount` = @difAmount");
+            parameters["@difAmount"] = query.DifAmount!.Value;
+        }
+        if (!string.IsNullOrWhiteSpace(query.EscapedType))
+        {
+            where.Add("`escaped_type` = @escapedType");
+            parameters["@escapedType"] = query.EscapedType!.Trim();
+        }
+        if (!string.IsNullOrWhiteSpace(query.BackCol1))
+        {
+            where.Add("`back_col1` = @backCol1");
+            parameters["@backCol1"] = query.BackCol1!.Trim();
+        }
+        if (!string.IsNullOrWhiteSpace(query.BackCol2))
+        {
+            where.Add("`back_col2` = @backCol2");
+            parameters["@backCol2"] = query.BackCol2!.Trim();
+        }
+        if (!string.IsNullOrWhiteSpace(query.Status))
+        {
+            where.Add("`status` = @status");
+            parameters["@status"] = query.Status!.Trim();
+        }
+        if (query.Sort.HasValue)
+        {
+            where.Add("`sort` = @sort");
+            parameters["@sort"] = query.Sort!.Value;
+        }
+        if (query.EpsId.HasValue)
+        {
+            where.Add("`eps_id` = @epsId");
+            parameters["@epsId"] = query.EpsId!.Value;
+        }
+        if (query.TenantId.HasValue)
+        {
+            where.Add("`tenant_id` = @tenantId");
+            parameters["@tenantId"] = query.TenantId!.Value;
+        }
+        if (query.CreateBy.HasValue)
+        {
+            where.Add("`create_by` = @createBy");
+            parameters["@createBy"] = query.CreateBy!.Value;
+        }
+        if (query.InTime.HasValue)
+        {
+            where.Add("`out_time` >= @inTime");
+            parameters["@inTime"] = query.InTime!.Value;
+        }
+        if (query.OrgId.HasValue)
+        {
+            where.Add("`eps_id` = @orgId");
+            parameters["@orgId"] = query.OrgId!.Value;
+        }
         return new CarExceptRecordSqlParts(
-            "FROM car_except_record t LEFT JOIN sys_user su ON su.user_id = t.create_by LEFT JOIN sys_dept sd ON sd.dept_id = t.eps_id",
-            "WHERE " + string.Join(" AND ",where),
+            "FROM car_except_record",
+            where.Count == 0 ? "" : "WHERE " + string.Join(" AND ", where),
             parameters,
-            organizationMode ? "ORDER BY t.dif_amount DESC, t.id" : "ORDER BY t.create_time DESC, t.id");
-    }
-
-    private static void Exact(
-        ICollection<string> where, IDictionary<string,object?> parameters,
-        string column,string name,object? value)
-    {
-        if (value is null || value is string text && string.IsNullOrWhiteSpace(text)) return;
-        where.Add($"{column} = @{name}");
-        parameters[$"@{name}"] = value is string s ? s.Trim() : value;
-    }
-
-    private static void Like(
-        ICollection<string> where, IDictionary<string,object?> parameters,
-        string column,string name,string? value)
-    {
-        if (string.IsNullOrWhiteSpace(value)) return;
-        where.Add($"{column} LIKE CONCAT('%', @{name}, '%')");
-        parameters[$"@{name}"] = value.Trim();
-    }
-
-    private static void AddDateRange(
-        ICollection<string> where, IDictionary<string,object?> parameters,
-        string column,string operation,string name,string value,
-        bool dayPrecision = false,bool exclusiveEnd = false)
-    {
-        var expression = dayPrecision
-            ? exclusiveEnd
-                ? $"DATE_ADD(STR_TO_DATE(@{name}, '%Y-%m-%d'), INTERVAL 1 DAY)"
-                : $"STR_TO_DATE(@{name}, '%Y-%m-%d')"
-            : $"STR_TO_DATE(@{name}, '%Y-%m-%d %H:%i:%s')";
-        where.Add($"{column} {operation} {expression}");
-        parameters[$"@{name}"] = value.Trim();
+            "ORDER BY t.create_time desc,t.id");
     }
 }
 
-/// <summary>异常流水 SQL 查询片段。</summary>
+/// <summary>异常追缴记录查询语句片段。</summary>
 public sealed record CarExceptRecordSqlParts(
     string FromSql,
     string WhereSql,
-    IReadOnlyDictionary<string,object?> Parameters,
+    IReadOnlyDictionary<string, object?> Parameters,
     string OrderBySql);

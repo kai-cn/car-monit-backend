@@ -1,68 +1,87 @@
+/*
+ * @description 定义 CarExceptRecordMapper 查询参数，与实际表字段保持对应。
+ * @author GPT-6
+ * @date 2026-11-29
+ */
 namespace CarMonit.Application.Configuration;
 
-/// <summary>与 Java CarExceptRecordMapper.xml 对齐的异常流水筛选项。</summary>
+/// <summary>异常追缴记录筛选条件。</summary>
 public sealed class CarExceptRecordQuery
 {
-    /// <summary>异常流水主键精确筛选。</summary>
+    /// <summary>Id 筛选条件。</summary>
     public string? Id { get; set; }
-    /// <summary>车辆档案 ID 精确筛选。</summary>
+    /// <summary>CarId 筛选条件。</summary>
     public string? CarId { get; set; }
-    /// <summary>车牌号码精确筛选。</summary>
+    /// <summary>CarNo 筛选条件。</summary>
     public string? CarNo { get; set; }
-    /// <summary>车型精确筛选。</summary>
+    /// <summary>CarType 筛选条件。</summary>
     public string? CarType { get; set; }
-    /// <summary>车种精确筛选。</summary>
+    /// <summary>CarVehicle 筛选条件。</summary>
     public string? CarVehicle { get; set; }
-    /// <summary>轴数精确筛选。</summary>
+    /// <summary>CarNum 筛选条件。</summary>
     public int? CarNum { get; set; }
-    /// <summary>通行标识精确筛选。</summary>
+    /// <summary>PassType 筛选条件。</summary>
     public string? PassType { get; set; }
-    /// <summary>入口站编码精确筛选。</summary>
+    /// <summary>InStationId 筛选条件。</summary>
     public string? InStationId { get; set; }
-    /// <summary>入口站名称包含匹配。</summary>
+    /// <summary>InStation 筛选条件。</summary>
     public string? InStation { get; set; }
-    /// <summary>入口时间精确筛选。</summary>
+    /// <summary>InTime 筛选条件。</summary>
     public DateTime? InTime { get; set; }
-    /// <summary>出口站编码精确筛选。</summary>
+    /// <summary>OutStationId 筛选条件。</summary>
     public string? OutStationId { get; set; }
-    /// <summary>出口站名称包含匹配。</summary>
+    /// <summary>OutStation 筛选条件。</summary>
     public string? OutStation { get; set; }
-    /// <summary>出口时间精确筛选。</summary>
+    /// <summary>OutTime 筛选条件。</summary>
     public DateTime? OutTime { get; set; }
-    /// <summary>应缴金额精确筛选。</summary>
+    /// <summary>TotalAmount 筛选条件。</summary>
     public decimal? TotalAmount { get; set; }
-    /// <summary>收费金额精确筛选。</summary>
+    /// <summary>ChargeAmount 筛选条件。</summary>
     public decimal? ChargeAmount { get; set; }
-    /// <summary>差额精确筛选。</summary>
+    /// <summary>DifAmount 筛选条件。</summary>
     public decimal? DifAmount { get; set; }
-    /// <summary>逃费类型编码精确筛选。</summary>
+    /// <summary>EscapedType 筛选条件。</summary>
     public string? EscapedType { get; set; }
-    /// <summary>备用字段一精确筛选。</summary>
+    /// <summary>ConfirmId 筛选条件。</summary>
+    public string? ConfirmId { get; set; }
+    /// <summary>Remark 筛选条件。</summary>
+    public string? Remark { get; set; }
+    /// <summary>BackCol1 筛选条件。</summary>
     public string? BackCol1 { get; set; }
-    /// <summary>备用字段二精确筛选。</summary>
+    /// <summary>BackCol2 筛选条件。</summary>
     public string? BackCol2 { get; set; }
-    /// <summary>补缴状态精确筛选。</summary>
+    /// <summary>Status 筛选条件。</summary>
     public string? Status { get; set; }
-    /// <summary>业务排序值筛选。</summary>
+    /// <summary>Sort 筛选条件。</summary>
     public int? Sort { get; set; }
-    /// <summary>录入单位 ID 筛选。</summary>
+    /// <summary>EpsId 筛选条件。</summary>
     public long? EpsId { get; set; }
-    /// <summary>单位列表模式的录入单位 ID。</summary>
-    public string? OrgId { get; set; }
-    /// <summary>租户 ID 筛选。</summary>
-    public long? TenantId { get; set; }
-    /// <summary>创建用户 ID 筛选。</summary>
+    /// <summary>CreateBy 筛选条件。</summary>
     public long? CreateBy { get; set; }
-    /// <summary>入口时间范围开始值（yyyy-MM-dd HH:mm:ss）。</summary>
-    public string? ApplyTime1 { get; set; }
-    /// <summary>出口时间范围结束值（yyyy-MM-dd HH:mm:ss）。</summary>
-    public string? ApplyTime2 { get; set; }
-    /// <summary>出口时间范围开始值（yyyy-MM-dd HH:mm:ss）。</summary>
-    public string? ApplyTime3 { get; set; }
-    /// <summary>出口时间范围结束值（yyyy-MM-dd HH:mm:ss）。</summary>
-    public string? ApplyTime4 { get; set; }
-    /// <summary>按车牌号包含匹配。</summary>
-    public string? CarNoQuery { get; set; }
-    /// <summary>按逗号分隔的异常流水 ID 集合匹配。</summary>
-    public string? ExceptIds { get; set; }
+    /// <summary>CreateTime 筛选条件。</summary>
+    public DateTime? CreateTime { get; set; }
+    /// <summary>UpdateBy 筛选条件。</summary>
+    public long? UpdateBy { get; set; }
+    /// <summary>UpdateTime 筛选条件。</summary>
+    public DateTime? UpdateTime { get; set; }
+    /// <summary>TenantId 筛选条件。</summary>
+    public long? TenantId { get; set; }
+    /// <summary>applyTime1 筛选条件。</summary>
+    public string? applyTime1 { get; set; }
+    /// <summary>applyTime2 筛选条件。</summary>
+    public string? applyTime2 { get; set; }
+    /// <summary>applyTime3 筛选条件。</summary>
+    public string? applyTime3 { get; set; }
+    /// <summary>applyTime4 筛选条件。</summary>
+    public string? applyTime4 { get; set; }
+    /// <summary>carNoQuery 筛选条件。</summary>
+    public string? carNoQuery { get; set; }
+    /// <summary>exceptIds 筛选条件。</summary>
+    public string? exceptIds { get; set; }
+    /// <summary>item 筛选条件。</summary>
+    public string? item { get; set; }
+    /// <summary>fkId 筛选条件。</summary>
+    public string? fkId { get; set; }
+    /// <summary>orgId 筛选条件。</summary>
+    public string? orgId { get; set; }
 }
