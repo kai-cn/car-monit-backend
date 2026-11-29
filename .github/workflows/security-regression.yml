@@ -108,6 +108,7 @@ jobs:
           tests/test_gen_path_security.py
           tests/test_log_aspect.py
           tests/test_repeat_submit_interceptor.py
+          tests/test_exception_handler_security.py
           -q
 
   observability-regression:
