@@ -28,7 +28,7 @@ def build_identity_payload(
     if not _ENVIRONMENT_ID.fullmatch(environment_id):
         raise ValueError("BEHAVIOR_SPEC_ENVIRONMENT_ID is missing or invalid")
     if not _BUILD_REF.fullmatch(build_ref):
-        raise ValueError("BEHAVIOR_SPEC_PYTHON_BUILD_REF must be an immutable commit SHA or SHA-256 digest")
+        raise ValueError("embedded Python build ref must be an immutable commit SHA or SHA-256 digest")
     return {
         "schema_version": "1.0.0",
         "environment_id": environment_id,
