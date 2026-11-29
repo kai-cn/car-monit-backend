@@ -93,9 +93,21 @@ public sealed class CarWarningInfoExcelService(
                             $"预警记录模板字段 {fields[column]} 不存在于 CarWarningInfo 模型。");
                     }
 
-                    var value = property.GetValue(rows[index]);
+                    var item = rows[index];
+                    var value = property.GetValue(item);
+                    if (value is null)
+                    {
+                        value = property.Name switch
+                        {
+                            "GantryTimeStr" => item.GantryTime,
+                            "InTimeStr" => item.InTime,
+                            "NextPassTimeStr" => item.NextPassTime,
+                            _ => null
+                        };
+                    }
+
                     var rendered = RenderValue(value, property.Name, dictionaries);
-                    target.Cell(column + 1).Value = rendered;
+                    WriteCellValue(target.Cell(column + 1), rendered);
                 }
             }
         }
@@ -121,19 +133,44 @@ public sealed class CarWarningInfoExcelService(
         IReadOnlyDictionary<string, IReadOnlyDictionary<string, string>> dictionaries)
     {
         if (value is null) return "";
+
+        if (string.Equals(propertyName, "EscapedType", StringComparison.Ordinal) &&
+            dictionaries.TryGetValue(propertyName, out var escapedTypeDictionary))
+        {
+            var labels = (Convert.ToString(value, CultureInfo.InvariantCulture) ?? "")
+                .TrimEnd(',')
+                .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+                .Where(escapedTypeDictionary.ContainsKey)
+                .Select(code => escapedTypeDictionary[code]);
+            return string.Join(',', labels);
+        }
+
         if (dictionaries.TryGetValue(propertyName, out var dictionary))
         {
             var code = Convert.ToString(value, CultureInfo.InvariantCulture) ?? "";
-            return dictionary.GetValueOrDefault(code, code);
+            return dictionary.GetValueOrDefault(code, "");
         }
+
         return value switch
         {
             DateTime dateTime => dateTime.ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture),
             DateOnly date => date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
-            decimal amount => amount.ToString("0.00", CultureInfo.InvariantCulture),
+            decimal amount => amount,
             IFormattable formattable => formattable.ToString(null, CultureInfo.InvariantCulture) ?? "",
             _ => value.ToString() ?? ""
         };
+    }
+
+    private static void WriteCellValue(IXLCell cell, object value)
+    {
+        // ClosedXML 0.105 uses XLCellValue; do not pass boxed object to Value.
+        if (value is decimal amount)
+        {
+            cell.Value = Convert.ToDouble(amount, CultureInfo.InvariantCulture);
+            return;
+        }
+
+        cell.Value = Convert.ToString(value, CultureInfo.InvariantCulture) ?? "";
     }
 
     private static XLWorkbook OpenTemplate()

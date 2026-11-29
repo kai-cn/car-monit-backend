@@ -11,6 +11,7 @@ namespace CarMonit.Api.Controllers;
 
 /// <summary>预警车辆管理入口，对应 Java /manager/carwarning 路由。</summary>
 /// <param name="service">预警车辆应用服务。</param>
+/// <param name="excelService">基于原 Java carWarningInfo.xlsx 模板的导出服务。</param>
 [ApiController]
 [Route("/manager/carwarning")]
 public sealed class CarWarningInfoController(ICarWarningInfoService service, ICarWarningInfoExcelService excelService) : ControllerBase
@@ -31,6 +32,22 @@ public sealed class CarWarningInfoController(ICarWarningInfoService service, ICa
         PrepareQuery(query);
         var page = await service.QueryPageAsync(query, pageNum, pageSize, cancellationToken).ConfigureAwait(false);
         return Ok(TableDataInfo.From(page.Rows, page.Total));
+    }
+
+    /// <summary>按 Java EasyPOI carWarningInfo.xlsx 模板导出筛选后的预警车辆记录。</summary>
+    /// <param name="query">与预警列表一致的查询条件；默认仍查询当天在线记录。</param>
+    /// <param name="cancellationToken">数据库查询和工作簿生成取消信号。</param>
+    /// <returns>保留原模板 12 列顺序的 XLSX 下载附件。</returns>
+    /// <remarks>最多导出 10000 条，超过限制时返回错误，避免无界全表加载到 API 内存。</remarks>
+    [Authorize(Policy = "perm:manager:carwarning:export")]
+    [HttpGet("export")]
+    public async Task<IActionResult> Export(
+        [FromQuery] CarWarningInfoQuery query, CancellationToken cancellationToken = default)
+    {
+        PrepareQuery(query);
+        var file = await excelService.ExportAsync(query, cancellationToken).ConfigureAwait(false);
+        return File(file.Content,
+            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", file.FileName);
     }
 
     /// <summary>按预警记录主键读取详情，并尝试补充历史轨迹中的服务区/收费站点位。</summary>

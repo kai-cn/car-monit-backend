@@ -59,6 +59,9 @@ public sealed class CarWarningInfo : AuditedEntity
     public string? BackCol2 { get; set; }
     /// <summary>状态编码；保留 Java 数据库列的 0/1 字符串值。</summary>
     public string? Status { get; set; }
+
+    /// <summary>导出预警车辆备注；Java 通过公共实体属性提供，当前 car_warning_info DDL 不含此列。</summary>
+    public string? Remark { get; set; }
     /// <summary>逃费信息，从 car_info 关联读取。</summary>
     public string? EscapedType { get; set; }
     /// <summary>逃费金额，从 car_info 关联读取。</summary>

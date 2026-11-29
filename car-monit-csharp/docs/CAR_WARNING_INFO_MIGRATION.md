@@ -24,6 +24,6 @@
 ## 未完成/待集成验证
 
 - Java Fastjson2 WriteClassName 输出与 C# 数组 @type 写入，仍需脱敏 Redis golden payload 和 Java consumer 联调。
-- Controller XLSX 导出模板和字典翻译尚待下一步迁移。
+- GET /manager/carwarning/export 使用原始 carWarningInfo.xlsx 12 列模板，车牌颜色/车型/逃费类型按启用字典翻译，日期按 Java yyyy-MM-dd HH:mm:ss 展示；导出结果限制 10000 条。
 - 轨迹缓存必须在共享 Redis 中可读；本地 Redis 未启用时详情只返回空 trailFwqList，MySQL 预警详情仍正常。
 - 真实 MySQL 数据权限/租户隔离依赖 Java 拦截器行为，尚未通过双租户集成测试。
