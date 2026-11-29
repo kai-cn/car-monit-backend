@@ -22,8 +22,11 @@ import com.ruoyi.common.utils.StringUtils;
 import com.ruoyi.common.utils.sql.SqlUtil;
 
 /**
- * web层通用数据处理
- * 
+ * Web Controller 基类，提供分页、排序、统一响应和当前登录用户快捷访问方法。
+ *
+ * <p>startPage 通过 PageHelper 设置线程级分页上下文；应紧邻目标 Mapper 查询调用，
+ * 避免同一线程后续查询意外继承分页状态。排序字段会先经过 SqlUtil.escapeOrderBySql。</p>
+ *
  * @author ruoyi
  */
 public class BaseController
@@ -48,7 +51,8 @@ public class BaseController
     }
 
     /**
-     * 设置请求分页数据
+     * 从当前请求读取分页参数并设置 PageHelper 线程级分页上下文。
+     * 调用后应尽快执行目标查询；必要时通过 clearPage 清理上下文。
      */
     protected void startPage()
     {
