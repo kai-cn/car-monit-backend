@@ -69,9 +69,13 @@ def test_identity_router_returns_no_store_json(monkeypatch: pytest.MonkeyPatch) 
         ("behavior-spec-isolated", ""),
     ],
 )
-def test_runtime_identity_does_not_read_build_ref_from_environment(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setenv("BEHAVIOR_SPEC_ENVIRONMENT_ID", "behavior-spec-isolated")
-    monkeypatch.setenv("BEHAVIOR_SPEC_PYTHON_BUILD_REF", "f" * 40)
+def test_runtime_identity_does_not_read_build_ref_from_environment(
+    monkeypatch: pytest.MonkeyPatch,
+    environment_id: str,
+    build_ref: str,
+) -> None:
+    monkeypatch.setenv("BEHAVIOR_SPEC_ENVIRONMENT_ID", environment_id)
+    monkeypatch.setenv("BEHAVIOR_SPEC_PYTHON_BUILD_REF", build_ref)
     monkeypatch.setattr(identity_controller, "BUILD_REF", "unknown")
     with pytest.raises(ValueError):
         create_behavior_spec_identity_router()
