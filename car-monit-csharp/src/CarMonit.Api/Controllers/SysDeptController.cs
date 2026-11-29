@@ -10,6 +10,8 @@ using CarMonit.Application.Configuration;
 using CarMonit.Application.Security;
 using CarMonit.Domain.Contracts;
 using CarMonit.Domain.Entities;
+using CarMonit.Infrastructure.Persistence;
+using CarMonit.Infrastructure.Configuration;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 

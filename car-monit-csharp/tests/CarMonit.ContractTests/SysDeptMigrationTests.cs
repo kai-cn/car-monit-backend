@@ -4,6 +4,7 @@
  * @date 2026-11-29
  */
 using CarMonit.Application.Security;
+using CarMonit.Application.Configuration;
 using CarMonit.Domain.Entities;
 using CarMonit.Infrastructure.Configuration;
 using CarMonit.Infrastructure.Persistence;
