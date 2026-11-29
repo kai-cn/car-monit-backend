@@ -17,6 +17,8 @@ namespace CarMonit.Api.Controllers;
 
 /// <summary>系统用户管理 HTTP 入口，对应 Java /system/user。</summary>
 /// <param name="service">用户列表分页与数据范围过滤服务。</param>
+/// <param name="roleService">加载可选角色和用户已选角色关系。</param>
+/// <param name="postService">加载可选岗位和用户已选岗位关系。</param>
 [ApiController]
 [Route("/system/user")]
 public sealed class SysUserController(

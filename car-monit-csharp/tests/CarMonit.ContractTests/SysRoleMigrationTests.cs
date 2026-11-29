@@ -211,6 +211,10 @@ public sealed class SysRoleMigrationTests
         public Task<int> CountUsersAsync(long roleId, CancellationToken cancellationToken = default) =>
             Task.FromResult(AssignedRoleIds.Contains(roleId) ? 1 : 0);
 
+        public Task<IReadOnlyList<long>> FindRoleIdsByUserAsync(
+            long userId, CancellationToken cancellationToken = default) =>
+            Task.FromResult<IReadOnlyList<long>>([]);
+
         public Task<bool> ExistsUserRoleAsync(
             long roleId, long userId, CancellationToken cancellationToken = default) =>
             Task.FromResult(AssignedRoleIds.Contains(roleId));
