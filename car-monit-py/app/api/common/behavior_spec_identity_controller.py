@@ -9,6 +9,8 @@ from typing import Any
 from fastapi import APIRouter
 from fastapi.responses import JSONResponse
 
+from app.build_info import BUILD_REF
+
 IDENTITY_PATH = "/.well-known/behavior-spec/identity"
 _ENVIRONMENT_ID = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$")
 _BUILD_REF = re.compile(
@@ -23,7 +25,7 @@ def build_identity_payload(
 ) -> dict[str, str]:
     """构造并校验 Python 服务部署身份，不读取业务数据或认证凭据。"""
     environment_id = environment_id if environment_id is not None else os.getenv("BEHAVIOR_SPEC_ENVIRONMENT_ID", "")
-    build_ref = build_ref if build_ref is not None else os.getenv("BEHAVIOR_SPEC_PYTHON_BUILD_REF", "")
+    build_ref = build_ref if build_ref is not None else BUILD_REF
     if not _ENVIRONMENT_ID.fullmatch(environment_id):
         raise ValueError("BEHAVIOR_SPEC_ENVIRONMENT_ID is missing or invalid")
     if not _BUILD_REF.fullmatch(build_ref):
