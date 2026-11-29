@@ -10,9 +10,10 @@ namespace CarMonit.Api.Controllers;
 
 /// <summary>异常车辆流水管理入口，对应 Java /manager/exceptrecord。</summary>
 /// <param name="service">异常流水业务服务。</param>
+/// <param name="excelService">原 Java exportCarExcept.xlsx 模板导出服务。</param>
 [ApiController]
 [Route("/manager/exceptrecord")]
-public sealed class CarExceptRecordController(ICarExceptRecordService service) : ControllerBase
+public sealed class CarExceptRecordController(ICarExceptRecordService service, ICarExceptRecordExcelService excelService) : ControllerBase
 {
     /// <summary>按异常车辆流水条件查询列表。</summary>
     /// <param name="query">与 Java CarExceptRecordMapper 默认列表筛选项对应。</param>
@@ -58,6 +59,29 @@ public sealed class CarExceptRecordController(ICarExceptRecordService service) :
         result.Code=AjaxResult.SuccessCode;
         result.Msg="查询成功";
         return Ok(result);
+    }
+
+    /// <summary>按默认异常流水筛选条件导出原 Java exportCarExcept.xlsx 模板。</summary>
+    /// <param name="query">默认列表查询条件。</param>
+    /// <param name="cancellationToken">数据库查询和工作簿生成取消信号。</param>
+    /// <returns>三层表头、21 列原布局的 XLSX 下载文件。</returns>
+    [HttpGet("export")]
+    public async Task<IActionResult> Export([FromQuery] CarExceptRecordQuery query,CancellationToken cancellationToken=default)
+    {
+        var file=await excelService.ExportAsync(query,false,cancellationToken).ConfigureAwait(false);
+        return File(file.Content,"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",file.FileName);
+    }
+
+    /// <summary>按单位列表创建日期和差额倒序规则导出原 Java exportCarExcept.xlsx 模板。</summary>
+    /// <param name="query">单位查询条件；未提供 epsId 时按 Java 规则使用 -1。</param>
+    /// <param name="cancellationToken">数据库查询和工作簿生成取消信号。</param>
+    /// <returns>按单位模式筛选的 XLSX 下载文件。</returns>
+    [HttpGet("exportOrgId")]
+    public async Task<IActionResult> ExportOrganization([FromQuery] CarExceptRecordQuery query,CancellationToken cancellationToken=default)
+    {
+        if(!query.EpsId.HasValue&&string.IsNullOrWhiteSpace(query.OrgId))query.EpsId=-1;
+        var file=await excelService.ExportAsync(query,true,cancellationToken).ConfigureAwait(false);
+        return File(file.Content,"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",file.FileName);
     }
 
     /// <summary>按逗号分隔的异常流水 ID 集合查询；未提供时使用 Java 哨兵值 -1。</summary>

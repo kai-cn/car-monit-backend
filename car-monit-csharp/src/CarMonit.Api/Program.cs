@@ -226,6 +226,7 @@ builder.Services.AddScoped<ICarWarningInfoService, CarWarningInfoService>();
 builder.Services.AddScoped<ICarWarningInfoExcelService, CarWarningInfoExcelService>();
 builder.Services.AddScoped<ICarExceptRecordRepository, CarExceptRecordRepository>();
 builder.Services.AddScoped<ICarExceptRecordService, CarExceptRecordService>();
+builder.Services.AddScoped<ICarExceptRecordExcelService, CarExceptRecordExcelService>();
 builder.Services.AddScoped<ICarWhiteInfoRepository, CarWhiteInfoRepository>();
 builder.Services.AddScoped<ICarWhiteInfoService, CarWhiteInfoService>();
 builder.Services.AddScoped<ICarWhiteInfoExcelService, CarWhiteInfoExcelService>();
