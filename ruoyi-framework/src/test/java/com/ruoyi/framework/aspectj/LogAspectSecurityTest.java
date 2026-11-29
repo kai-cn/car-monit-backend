@@ -16,7 +16,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  */
 class LogAspectSecurityTest
 {
-    @Log(title = "security-test", isSaveResponseData = true)
+    @Log(title = "security-test", isSaveRequestData = false, isSaveResponseData = true)
     public void responseEndpoint()
     {
     }
