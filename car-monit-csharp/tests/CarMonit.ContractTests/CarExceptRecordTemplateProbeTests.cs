@@ -4,11 +4,11 @@ using System.Reflection;
 
 namespace CarMonit.ContractTests;
 
-/// <summary>探测 Java exportCarExcept.xlsx 的原始列和 EasyPOI 字段占位符。</summary>
+/// <summary>临时输出 Java 异常流水导出模板的列/字段占位，供迁移实现核对。</summary>
 [TestFixture]
 public sealed class CarExceptRecordTemplateProbeTests
 {
-    /// <summary>打印原模板所有使用单元格，供正式导出映射使用。</summary>
+    /// <summary>列出原始模板单元格内容，测试通过后应改为确定性映射断言。</summary>
     [Test]
     public void ProbeLegacyExceptionTemplate()
     {
@@ -18,9 +18,7 @@ public sealed class CarExceptRecordTemplateProbeTests
         using var stream=assembly.GetManifestResourceStream(name)!;
         using var workbook=new XLWorkbook(stream);
         var sheet=workbook.Worksheet(1);
-        var cells=sheet.CellsUsed().ToArray();
-        foreach(var cell in cells)
-            TestContext.Progress.WriteLine($"{sheet.Name}!{cell.Address}=[{cell.GetString()}]");
-        Assert.That(cells.Length,Is.GreaterThan(0));
+        var cells=sheet.CellsUsed().Select(cell=>$"{sheet.Name}!{cell.Address}=[{cell.GetString()}]").ToArray();
+        Assert.Fail(string.Join("\n",cells));
     }
 }
