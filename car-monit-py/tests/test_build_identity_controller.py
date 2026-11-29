@@ -47,6 +47,7 @@ def test_build_identity_fails_closed_when_environment_is_missing(
     response = client.get("/.well-known/behavior-spec-build")
 
     assert response.status_code == 503
+    assert response.headers["cache-control"] == "no-store"
     assert response.json() == {"error": "build identity is not configured"}
 
 
