@@ -9,6 +9,7 @@ using CarMonit.Application.Configuration;
 using CarMonit.Application.Security;
 using CarMonit.Infrastructure.Configuration;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Logging.Abstractions;
 using NUnit.Framework;
 
