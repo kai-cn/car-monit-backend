@@ -145,4 +145,4 @@
 
 迁移执行过程中必须实现 `GET /.well-known/behavior-spec/identity`，作为跨语言测试运行器的只读预检端点。该路由默认不存在，只有 `BEHAVIOR_SPEC_IDENTITY_ENABLED=true` 时才注册；安全规则只对该精确 GET 路径匿名放行。
 
-部署环境注入 `BEHAVIOR_SPEC_ENVIRONMENT_ID` 与 `BEHAVIOR_SPEC_CSHARP_BUILD_REF`。响应严格为 `application/json`，只包含 `schema_version=1.0.0`、`environment_id`、`variant=csharp`、`build_ref` 四个字段，并设置 `Cache-Control: no-store`。build ref 必须是实际部署构建的完整 Git SHA 或 SHA-256 digest，不得使用可变 tag。启用但配置缺失/无效时应用启动失败。生产环境不得启用。实现后添加单元测试并与 `behavior-spec/schemas/deployment-identity.schema.json` 对齐。
+部署环境注入 `BEHAVIOR_SPEC_ENVIRONMENT_ID`；受保护行为测试运行器单独固定预期值 `BEHAVIOR_SPEC_CSHARP_BUILD_REF`。服务端必须从构建阶段嵌入的源码 revision 读取自身 build ref，严禁读取运行时同名变量并原样回显。响应严格为 `application/json`，只包含 `schema_version=1.0.0`、`environment_id`、`variant=csharp`、`build_ref` 四个字段，并设置 `Cache-Control: no-store`。build ref 必须来自实际构建产物内嵌的完整 Git SHA 或 SHA-256 digest，不得使用运行时环境变量回显或可变 tag。启用但配置缺失/无效时应用启动失败。生产环境不得启用。实现后添加单元测试并与 `behavior-spec/schemas/deployment-identity.schema.json` 对齐。
