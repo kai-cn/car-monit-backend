@@ -109,17 +109,26 @@ def test_every_controller_is_listed(package: str) -> None:
 def test_generator_is_idempotent() -> None:
     """重跑生成器，内容必须逐字节不变（否则说明混进了时间/随机量）."""
 
-    before = {name: _doc(package) for package, name in ((p, p) for p in DOCS)}
-    result = subprocess.run(
+    # Generate once before taking the baseline: checked-in documentation may lag
+    # behind source changes. This test verifies deterministic regeneration only.
+    first = subprocess.run(
         [sys.executable, str(SCRIPTS_DIR / "gen_mapping_docs.py")],
         cwd=str(ROOT),
         capture_output=True,
         text=True,
     )
-    assert result.returncode == 0, result.stderr
+    assert first.returncode == 0, first.stderr
+    after_first = {name: _doc(package) for package, name in ((p, p) for p in DOCS)}
 
-    after = {name: _doc(package) for package, name in ((p, p) for p in DOCS)}
-    assert before == after
+    second = subprocess.run(
+        [sys.executable, str(SCRIPTS_DIR / "gen_mapping_docs.py")],
+        cwd=str(ROOT),
+        capture_output=True,
+        text=True,
+    )
+    assert second.returncode == 0, second.stderr
+    after_second = {name: _doc(package) for package, name in ((p, p) for p in DOCS)}
+    assert after_first == after_second
 
 
 def _source_of(controller: str) -> Path:
