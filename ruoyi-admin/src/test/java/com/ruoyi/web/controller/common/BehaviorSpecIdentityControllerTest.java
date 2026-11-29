@@ -5,6 +5,9 @@ import java.util.Map;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 
 import com.ruoyi.common.annotation.Anonymous;
@@ -26,8 +29,13 @@ class BehaviorSpecIdentityControllerTest
         BehaviorSpecIdentityController controller =
                 new BehaviorSpecIdentityController("behavior-spec-isolated", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa");
 
-        Map<String, String> identity = controller.getIdentity();
+        ResponseEntity<Map<String, String>> response = controller.getIdentity();
+        Map<String, String> identity = response.getBody();
 
+        assertEquals(HttpStatus.OK, response.getStatusCode());
+        assertEquals(MediaType.APPLICATION_JSON, response.getHeaders().getContentType());
+        assertTrue(response.getHeaders().getCacheControl().contains("no-store"));
+        assertNotNull(identity);
         assertEquals(4, identity.size());
         assertEquals("1.0.0", identity.get("schema_version"));
         assertEquals("behavior-spec-isolated", identity.get("environment_id"));
