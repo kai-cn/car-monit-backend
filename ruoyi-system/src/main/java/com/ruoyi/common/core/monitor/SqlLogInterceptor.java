@@ -25,7 +25,7 @@ import java.util.Properties;
  * SQL日志拦截器（MyBatis Plugin）
  * <p>
  * 【设计目的】
- * 1. 拦截所有MyBatis SQL执行，记录完整SQL和执行耗时
+ * 1. 拦截所有MyBatis SQL执行，默认记录不含绑定参数值的SQL文本和执行耗时
  * 2. 自动识别慢SQL并触发告警（阈值默认1000ms，可配置）
  * 3. 将SQL执行信息收集到 MetricCollector 做性能分析
  * </p>
@@ -42,13 +42,13 @@ import java.util.Properties;
  * <pre>
  * 1. TraceId：关联当前HTTP请求的链路追踪ID
  * 2. Mapper ID：如 com.ruoyi.base.mapper.SnapshotFlowMapper.selectList
- * 3. SQL文本：完整的可直接执行的SQL（参数已替换）
+ * 3. SQL文本：默认记录占位符SQL；显式启用 printFullSql 后才记录参数替换后的SQL
  * 4. 执行耗时：毫秒级精度
  * 5. 慢SQL标记：超过阈值的SQL会被标注 [慢SQL]
  * </pre>
  *
- * <p>注意：printFullSql 默认开启，日志可能包含替换后的 SQL 参数值；参数值可能含个人信息或业务敏感数据。
- * 生产环境应结合日志访问控制、脱敏策略和配置评估是否关闭完整 SQL 输出。</p>
+ * <p>安全默认值：printFullSql 默认关闭，避免日志记录绑定参数中的个人信息、凭据和业务敏感数据。
+ * 仅在受控排障环境中显式设置 printFullSql=true，并确保日志访问控制、留存期限和脱敏要求满足组织策略。</p>
  *
  * @author ruoyi
  */
@@ -73,9 +73,9 @@ public class SqlLogInterceptor implements Interceptor {
     private long slowSqlThreshold = 1000L;
 
     /**
-     * 是否打印完整 SQL（包含绑定参数值）；默认 true，启用后日志可能暴露敏感业务数据。
+     * 是否打印完整 SQL（包含绑定参数值）；默认 false，需在受控排障环境显式启用。
      */
-    private boolean printFullSql = true;
+    private boolean printFullSql = false;
 
     /**
      * 指标收集器（注入用于收集SQL性能指标）
