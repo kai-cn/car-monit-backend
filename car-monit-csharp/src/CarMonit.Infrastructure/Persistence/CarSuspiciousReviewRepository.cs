@@ -163,8 +163,8 @@ public sealed class CarSuspiciousReviewRepository(IDbConnectionFactory connectio
     }
 
     private static async Task EnsureCarInfoAsync(
-        IDbConnection connection,
-        IDbTransaction transaction,
+        DbConnection connection,
+        DbTransaction transaction,
         CarSuspicious request,
         string carNo,
         decimal escapedAmount,
@@ -176,7 +176,7 @@ public sealed class CarSuspiciousReviewRepository(IDbConnectionFactory connectio
     {
         await using (var query = connection.CreateCommand())
         {
-            query.Transaction = (System.Data.Common.DbTransaction)transaction;
+            query.Transaction = transaction;
             query.CommandText = """
                 SELECT id
                 FROM car_info
@@ -224,8 +224,8 @@ public sealed class CarSuspiciousReviewRepository(IDbConnectionFactory connectio
     }
 
     private static Task<int> InsertCheckAsync(
-        IDbConnection connection,
-        IDbTransaction transaction,
+        DbConnection connection,
+        DbTransaction transaction,
         CarSuspiciousCheck check,
         string suspiciousId,
         string carNo,
@@ -243,7 +243,7 @@ public sealed class CarSuspiciousReviewRepository(IDbConnectionFactory connectio
                  total_amount, dif_amount, attachments, status, del_flag,
                  eps_id, create_by, create_time, update_by, update_time, tenant_id)
             VALUES
-                (@id, @carId, @carNo, '1', @escapedType, @chargeAmount,
+                (@id, @carId, @carNo, @suspicousFlag, @escapedType, @chargeAmount,
                  @totalAmount, @difAmount, @attachments, '0', '0',
                  @epsId, @createBy, @createTime, @updateBy, @updateTime, @tenantId)
             """,
@@ -251,6 +251,7 @@ public sealed class CarSuspiciousReviewRepository(IDbConnectionFactory connectio
             ("@id", Guid.NewGuid().ToString("N")),
             ("@carId", suspiciousId),
             ("@carNo", carNo),
+            ("@suspicousFlag", check.SuspicousFlag ?? "1"),
             ("@escapedType", check.EscapedType),
             ("@chargeAmount", check.ChargeAmount),
             ("@totalAmount", check.TotalAmount),
@@ -264,8 +265,8 @@ public sealed class CarSuspiciousReviewRepository(IDbConnectionFactory connectio
             ("@tenantId", tenantId));
 
     private static Task<int> InsertExceptionRecordAsync(
-        IDbConnection connection,
-        IDbTransaction transaction,
+        DbConnection connection,
+        DbTransaction transaction,
         CarSuspiciousCheck check,
         OriginalSuspicious original,
         CarSuspicious request,
@@ -320,8 +321,8 @@ public sealed class CarSuspiciousReviewRepository(IDbConnectionFactory connectio
             ("@tenantId", tenantId));
 
     private static Task<int> UpdateSuspiciousAsync(
-        IDbConnection connection,
-        IDbTransaction transaction,
+        DbConnection connection,
+        DbTransaction transaction,
         CarSuspicious request,
         string suspiciousId,
         string carNo,
@@ -403,14 +404,14 @@ public sealed class CarSuspiciousReviewRepository(IDbConnectionFactory connectio
     }
 
     private static async Task<int> ExecuteAsync(
-        IDbConnection connection,
-        IDbTransaction transaction,
+        DbConnection connection,
+        DbTransaction transaction,
         string sql,
         CancellationToken cancellationToken,
         params (string Name, object? Value)[] values)
     {
         await using var command = connection.CreateCommand();
-        command.Transaction = (System.Data.Common.DbTransaction)transaction;
+        command.Transaction = transaction;
         command.CommandText = sql;
         foreach (var (name, value) in values)
         {
