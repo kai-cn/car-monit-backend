@@ -54,7 +54,7 @@ public sealed class RuoYiRedisSessionStore(
             [
                 new RedisValue(expectedJson),
                 new RedisValue(updatedJson),
-                new RedisValue(Math.Max(1L, (long)ttl.TotalMilliseconds))
+                new RedisValue(Math.Max(1L, (long)ttl.TotalMilliseconds).ToString(System.Globalization.CultureInfo.InvariantCulture))
             ]).WaitAsync(cancellationToken).ConfigureAwait(false);
         return string.Equals(result.ToString(), "1", StringComparison.Ordinal);
     }
