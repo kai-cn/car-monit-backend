@@ -22,8 +22,11 @@ import java.util.Set;
 import java.util.stream.Collectors;
 
 /**
- * 部门管理 服务实现
- * 
+ * 部门树、部门编码及租户归属相关的业务处理。
+ *
+ * <p>部门新增、修改和全量替换方法声明数据库事务；涉及树层级、部门编码和租户归属的调整
+ * 应结合对应 Mapper SQL 一并审查。</p>
+ *
  * @author ruoyi
  */
 @Service
@@ -545,6 +548,14 @@ public class SysDeptServiceImpl implements ISysDeptService
 
     }
 
+    /**
+     * 使用传入列表全量替换部门数据：先删除全部部门记录，再逐条插入列表内容。
+     *
+     * <p>仅当列表非 null 且非空时执行删除和重建；空列表不会清空现有数据。
+     * 方法声明 Exception 回滚规则，调用必须经过 Spring 事务代理才能应用该事务边界。</p>
+     *
+     * @param depts 用于重建部门表的完整部门列表
+     */
     @Transactional(rollbackFor = Exception.class)
     public void saveAll(List<SysDept> depts) {
         if (null != depts && depts.size() > 0) {
