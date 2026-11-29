@@ -21,8 +21,15 @@ import org.springframework.security.web.authentication.logout.LogoutFilter;
 import org.springframework.web.filter.CorsFilter;
 
 /**
- * spring security配置
- * 
+ * 配置 Spring Security 的认证入口、匿名访问规则和请求过滤器链。
+ *
+ * <p>当前配置使用无状态会话策略，由 JWT 过滤器从请求令牌恢复 Redis 中的登录用户；
+ * 未被显式放行的请求均要求通过认证。方法级权限表达式由
+ * {@code @EnableGlobalMethodSecurity} 启用。</p>
+ *
+ * <p>CSRF 校验和响应缓存控制在此处被禁用；Swagger、Druid 管理入口被拒绝访问。
+ * 修改匿名路径、下载路径或同步任务放行规则时，应同时核对对应 Controller 的实际用途和权限边界。</p>
+ *
  * @author ruoyi
  */
 @EnableGlobalMethodSecurity(prePostEnabled = true, securedEnabled = true)
@@ -91,6 +98,16 @@ public class SecurityConfig extends WebSecurityConfigurerAdapter
      * permitAll           |   用户可以任意访问
      * rememberMe          |   允许通过remember-me登录的用户访问
      * authenticated       |   用户登录后可访问
+     */
+    /**
+     * 组装 HTTP 请求授权规则及过滤器顺序。
+     *
+     * <p>先注册由 PermitAllUrlProperties 从 Anonymous 注解收集的路径，
+     * 再应用本方法中的显式路径规则，最后要求其余请求完成认证。JWT 过滤器位于
+     * UsernamePasswordAuthenticationFilter 之前，CORS 过滤器也在此处加入链。</p>
+     *
+     * <p>permitAll、anonymous 和 authenticated 语义不同：
+     * 前者不限制是否已登录，第二种仅允许匿名主体，第三种要求已认证主体。</p>
      */
     @Override
     protected void configure(HttpSecurity httpSecurity) throws Exception
