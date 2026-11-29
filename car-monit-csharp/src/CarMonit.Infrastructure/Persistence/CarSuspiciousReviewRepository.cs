@@ -97,7 +97,7 @@ public sealed class CarSuspiciousReviewRepository(IDbConnectionFactory connectio
             if (request.IsExcept == "1")
             {
                 await EnsureCarInfoAsync(
-                    connection, transaction, request, carNo, escapedAmount,
+                    connection, transaction, request, carNo, escapedAmount, escapedTypes,
                     userId, epsId, tenantId, now, cancellationToken).ConfigureAwait(false);
 
                 foreach (var check in checks)
@@ -168,6 +168,7 @@ public sealed class CarSuspiciousReviewRepository(IDbConnectionFactory connectio
         CarSuspicious request,
         string carNo,
         decimal escapedAmount,
+        string escapedTypes,
         long userId,
         long? epsId,
         long? tenantId,
@@ -219,7 +220,7 @@ public sealed class CarSuspiciousReviewRepository(IDbConnectionFactory connectio
             ("@carNum", request.CarNum),
             ("@carVehicle", request.CarVehicle),
             ("@plateColor", request.PlateColor),
-            ("@escapedType", request.EscapedType),
+            ("@escapedType", escapedTypes),
             ("@escapedAmount", escapedAmount)).ConfigureAwait(false);
     }
 
