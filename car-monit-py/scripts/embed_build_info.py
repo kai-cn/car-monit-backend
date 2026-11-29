@@ -17,8 +17,8 @@ def render_build_info(build_ref: str) -> str:
     if build_ref != "unknown" and not BUILD_REF_PATTERN.fullmatch(build_ref):
         raise ValueError("BEHAVIOR_SPEC_PYTHON_BUILD_REF must be a full Git SHA or SHA-256 digest")
     return (
-        '"""构建阶段写入的 Python 服务源码版本。"""\\n\\n'
-        f"BUILD_REF = {build_ref!r}\\n"
+        '"""构建阶段写入的 Python 服务源码版本。"""\n\n'
+        f"BUILD_REF = {build_ref!r}\n"
     )
 
 
