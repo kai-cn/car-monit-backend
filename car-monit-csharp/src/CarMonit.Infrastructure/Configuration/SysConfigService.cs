@@ -68,14 +68,15 @@ public sealed class SysConfigService(
 
         var existing = await repository.FindByIdAsync(config.ConfigId.Value, cancellationToken).ConfigureAwait(false)
             ?? throw new KeyNotFoundException($"参数配置 {config.ConfigId} 不存在。");
+        var oldKey = existing.ConfigKey;
         if (await repository.ExistsKeyAsync(config.ConfigKey, config.ConfigId, cancellationToken).ConfigureAwait(false))
             throw new SysConfigConflictException($"修改参数“{config.ConfigName}”失败，参数键名已存在。");
 
         var updated = await repository.UpdateAsync(config, cancellationToken).ConfigureAwait(false);
         if (updated)
         {
-            if (!string.Equals(existing.ConfigKey, config.ConfigKey, StringComparison.Ordinal))
-                await TryRemoveCacheAsync(existing.ConfigKey, cancellationToken).ConfigureAwait(false);
+            if (!string.Equals(oldKey, config.ConfigKey, StringComparison.Ordinal))
+                await TryRemoveCacheAsync(oldKey, cancellationToken).ConfigureAwait(false);
             await TrySetCacheAsync(config.ConfigKey, config.ConfigValue, cancellationToken).ConfigureAwait(false);
         }
         return updated;
