@@ -5,7 +5,6 @@
  */
 using System.Text;
 using System.Text.Json;
-using BCrypt.Net;
 using CarMonit.Application.Abstractions;
 using CarMonit.Application.Security;
 using CarMonit.Infrastructure.Security;
@@ -112,7 +111,7 @@ public sealed class RuoYiLoginServiceTests
     }
 
     private static RuoYiLoginUserRecord CreateUser() =>
-        new("100", Username, BCrypt.HashPassword(ValidPassword), "0", "0",
+        new("100", Username, BCrypt.Net.BCrypt.HashPassword(ValidPassword), "0", "0",
             [new RuoYiLoginRoleRecord("5", "大屏管理员", "bigscreen", "1", "1", "0", "0")],
             new HashSet<string>(["manager:bigscreen:list"], StringComparer.Ordinal),
             new Dictionary<string, object?>

@@ -8,7 +8,6 @@ using System.Security.Cryptography;
 using System.Text.Encodings.Web;
 using System.Text.Json;
 using System.Text.RegularExpressions;
-using BCrypt.Net;
 using CarMonit.Application.Abstractions;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Options;
@@ -99,7 +98,7 @@ public sealed class RuoYiLoginService(
         bool passwordMatches;
         try
         {
-            passwordMatches = BCrypt.Verify(password, user.PasswordHash);
+            passwordMatches = BCrypt.Net.BCrypt.Verify(password, user.PasswordHash);
         }
         catch (Exception exception) when (exception is SaltParseException or ArgumentException)
         {
