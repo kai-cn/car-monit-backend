@@ -21,6 +21,14 @@ public interface IFlowApplyInfoService {
     FlowApplyInfo selectFlowApplyInfoById(String id);
 
     /**
+     * Returns whether the specified application was created by the current authenticated user.
+     *
+     * @param flowApplyInfo persisted application record
+     * @return true only when its creator matches the current user ID
+     */
+    boolean isCreatedByCurrentUser(FlowApplyInfo flowApplyInfo);
+
+    /**
      * 查询我的申请列表
      * 
      * @param flowApplyInfo 我的申请
