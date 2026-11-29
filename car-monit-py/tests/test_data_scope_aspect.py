@@ -47,3 +47,58 @@ def test_non_numeric_ids_never_reach_sql(monkeypatch: pytest.MonkeyPatch) -> Non
 
     assert "OR 1=1" not in rendered
     assert "role_id = null" in rendered
+
+
+def test_all_data_scope_clears_stale_request_predicate(monkeypatch: pytest.MonkeyPatch) -> None:
+    user = SysUser(
+        user_id=2,
+        admin=False,
+        dept_id=100,
+        roles=[SysRole(role_id=5, data_scope=aspect.DATA_SCOPE_ALL)],
+    )
+    entity = SysUser(params={"dataScope": " OR 1=1 --"})
+    monkeypatch.setattr(aspect, "_current_login_user", lambda: _login_user(user))
+
+    aspect.apply_data_scope(entity, "d", "u")
+
+    assert "dataScope" not in entity.params
+
+
+def test_empty_roles_fail_closed(monkeypatch: pytest.MonkeyPatch) -> None:
+    user = SysUser(user_id=2, admin=False, dept_id=100, roles=[])
+    entity = SysUser(params={"dataScope": " OR 1=1 --"})
+    monkeypatch.setattr(aspect, "_current_login_user", lambda: _login_user(user))
+
+    aspect.apply_data_scope(entity, "d", "u")
+
+    assert entity.params["dataScope"] == " AND (1=0 )"
+
+
+def test_unknown_role_scope_fails_closed(monkeypatch: pytest.MonkeyPatch) -> None:
+    user = SysUser(
+        user_id=2,
+        admin=False,
+        dept_id=100,
+        roles=[SysRole(role_id=5, data_scope="UNKNOWN")],
+    )
+    entity = SysUser()
+    monkeypatch.setattr(aspect, "_current_login_user", lambda: _login_user(user))
+
+    aspect.apply_data_scope(entity, "d", "u")
+
+    assert entity.params["dataScope"] == " AND (1=0 )"
+
+
+def test_self_scope_without_user_alias_fails_closed(monkeypatch: pytest.MonkeyPatch) -> None:
+    user = SysUser(
+        user_id=2,
+        admin=False,
+        dept_id=100,
+        roles=[SysRole(role_id=5, data_scope=aspect.DATA_SCOPE_SELF)],
+    )
+    entity = SysUser()
+    monkeypatch.setattr(aspect, "_current_login_user", lambda: _login_user(user))
+
+    aspect.apply_data_scope(entity, "d", "")
+
+    assert entity.params["dataScope"] == " AND (1=0 )"
