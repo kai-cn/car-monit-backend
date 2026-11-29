@@ -19,11 +19,8 @@ public sealed class SysPostMigrationTests
     {
         var parts = SysPostSqlBuilder.BuildWhere(new SysPostQuery
         {
-            PostCode = "leader",
-            PostName = "部门",
-            Status = "0"
+            PostCode = "leader", PostName = "部门", Status = "0"
         });
-
         Assert.That(parts.WhereClause, Does.Contain("post_code LIKE CONCAT('%', @postCode, '%')"));
         Assert.That(parts.WhereClause, Does.Contain("post_name LIKE CONCAT('%', @postName, '%')"));
         Assert.That(parts.WhereClause, Does.Contain("status = @status"));
@@ -38,18 +35,16 @@ public sealed class SysPostMigrationTests
     {
         const string input = "x' OR 1=1 --";
         var parts = SysPostSqlBuilder.BuildWhere(new SysPostQuery { PostName = input });
-
         Assert.That(parts.WhereClause, Does.Contain("@postName"));
         Assert.That(parts.WhereClause, Does.Not.Contain(input));
         Assert.That(parts.Parameters["@postName"], Is.EqualTo(input));
     }
 
-    /// <summary>未提供筛选项时不产生多余 WHERE 或空条件。</summary>
+    /// <summary>未提供筛选项时不生成多余 WHERE 或空条件。</summary>
     [Test]
     public void SqlBuilder_EmptyQueryProducesNoWhereClause()
     {
         var parts = SysPostSqlBuilder.BuildWhere(new SysPostQuery());
-
         Assert.That(parts.WhereClause, Is.Empty);
         Assert.That(parts.Parameters, Is.Empty);
     }

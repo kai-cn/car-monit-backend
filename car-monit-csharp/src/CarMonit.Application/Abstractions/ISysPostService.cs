@@ -12,27 +12,19 @@ namespace CarMonit.Application.Abstractions;
 public interface ISysPostService
 {
     /// <summary>分页查询岗位列表。</summary>
-    Task<(IReadOnlyList<SysPost> Rows, long Total)> QueryAsync(
-        SysPostQuery query, int pageNum, int pageSize, CancellationToken cancellationToken = default);
-
+    Task<(IReadOnlyList<SysPost> Rows, long Total)> QueryAsync(SysPostQuery query, int pageNum, int pageSize, CancellationToken cancellationToken = default);
     /// <summary>读取匹配条件的全部岗位，供 XLSX 导出使用。</summary>
     Task<IReadOnlyList<SysPost>> QueryAllAsync(SysPostQuery query, CancellationToken cancellationToken = default);
-
     /// <summary>读取岗位下拉选项。</summary>
     Task<IReadOnlyList<SysPost>> FindAllAsync(CancellationToken cancellationToken = default);
-
     /// <summary>读取岗位详情。</summary>
     Task<SysPost?> FindByIdAsync(long postId, CancellationToken cancellationToken = default);
-
     /// <summary>读取用户已选岗位主键。</summary>
     Task<IReadOnlyList<long>> FindPostIdsByUserAsync(long userId, CancellationToken cancellationToken = default);
-
-    /// <summary>新增岗位，执行 Java 同等名称/编码唯一性和必填约束。</summary>
+    /// <summary>新增岗位并校验名称、编码和必填字段。</summary>
     Task<long> CreateAsync(SysPost post, CancellationToken cancellationToken = default);
-
-    /// <summary>修改岗位，执行名称/编码唯一性校验。</summary>
+    /// <summary>修改岗位并校验名称、编码唯一性。</summary>
     Task<bool> UpdateAsync(SysPost post, CancellationToken cancellationToken = default);
-
-    /// <summary>批量删除岗位；任一岗位仍有用户关联时整批拒绝。</summary>
+    /// <summary>批量删除岗位；任一岗位仍分配给用户时整批拒绝。</summary>
     Task<int> DeleteAsync(IReadOnlyList<long> postIds, CancellationToken cancellationToken = default);
 }

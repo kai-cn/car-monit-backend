@@ -8,7 +8,6 @@ using ClosedXML.Excel;
 using CarMonit.Application.Abstractions;
 using CarMonit.Application.Configuration;
 using CarMonit.Domain.Contracts;
-using CarMonit.Domain.Entities;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
@@ -29,10 +28,8 @@ public sealed class SysPostController(ISysPostService service) : ControllerBase
     [Authorize(Policy = "perm:system:post:list")]
     [HttpGet("list")]
     public async Task<ActionResult<TableDataInfo>> List(
-        [FromQuery] SysPostQuery query,
-        [FromQuery] int pageNum = 1,
-        [FromQuery] int pageSize = 10,
-        CancellationToken cancellationToken = default)
+        [FromQuery] SysPostQuery query, [FromQuery] int pageNum = 1,
+        [FromQuery] int pageSize = 10, CancellationToken cancellationToken = default)
     {
         var page = await service.QueryAsync(query, pageNum, pageSize, cancellationToken).ConfigureAwait(false);
         var result = TableDataInfo.From(page.Rows, page.Total);
@@ -41,14 +38,13 @@ public sealed class SysPostController(ISysPostService service) : ControllerBase
         return Ok(result);
     }
 
-    /// <summary>导出符合筛选条件的全部岗位为 Java 注解列对应的 XLSX 工作簿。</summary>
+    /// <summary>导出符合筛选条件的岗位为 Java @Excel 注解对应的 XLSX 工作簿。</summary>
     /// <param name="query">岗位编码、名称和状态筛选条件。</param>
     /// <param name="cancellationToken">MySQL 查询取消信号。</param>
-    /// <returns>包含 Java SysPost @Excel 五个字段的 XLSX 文件。</returns>
+    /// <returns>岗位 XLSX 文件。</returns>
     [Authorize(Policy = "perm:system:post:export")]
     [HttpGet("export")]
-    public async Task<IActionResult> Export(
-        [FromQuery] SysPostQuery query, CancellationToken cancellationToken)
+    public async Task<IActionResult> Export([FromQuery] SysPostQuery query, CancellationToken cancellationToken)
     {
         var rows = await service.QueryAllAsync(query, cancellationToken).ConfigureAwait(false);
         using var workbook = new XLWorkbook();
@@ -56,7 +52,6 @@ public sealed class SysPostController(ISysPostService service) : ControllerBase
         var headers = new[] { "岗位序号", "岗位编码", "岗位名称", "岗位排序", "状态" };
         for (var column = 0; column < headers.Length; column++)
             sheet.Cell(1, column + 1).Value = headers[column];
-
         for (var index = 0; index < rows.Count; index++)
         {
             var row = rows[index];
@@ -72,10 +67,9 @@ public sealed class SysPostController(ISysPostService service) : ControllerBase
                 _ => row.Status
             };
         }
-
         sheet.Row(1).Style.Font.Bold = true;
         sheet.Columns(1, headers.Length).AdjustToContents();
-        await using var stream = new MemoryStream();
+        using var stream = new MemoryStream();
         workbook.SaveAs(stream);
         return File(stream.ToArray(),
             "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "岗位数据.xlsx");
@@ -84,7 +78,7 @@ public sealed class SysPostController(ISysPostService service) : ControllerBase
     /// <summary>按岗位 ID 查询详情。</summary>
     /// <param name="postId">岗位主键。</param>
     /// <param name="cancellationToken">MySQL 查询取消信号。</param>
-    /// <returns>AjaxResult.data 为岗位实体，不存在时与 Java 一样为空。</returns>
+    /// <returns>AjaxResult.data 为岗位实体。</returns>
     [Authorize(Policy = "perm:system:post:query")]
     [HttpGet("{postId:long}")]
     public async Task<ActionResult<AjaxResult>> GetInfo(long postId, CancellationToken cancellationToken)
@@ -99,8 +93,7 @@ public sealed class SysPostController(ISysPostService service) : ControllerBase
     /// <returns>AjaxResult 业务成功/失败响应。</returns>
     [Authorize(Policy = "perm:system:post:add")]
     [HttpPost]
-    public async Task<ActionResult<AjaxResult>> Add(
-        [FromBody] SysPost post, CancellationToken cancellationToken)
+    public async Task<ActionResult<AjaxResult>> Add([FromBody] Domain.Entities.SysPost post, CancellationToken cancellationToken)
     {
         post.CreateBy = User.Identity?.Name;
         try
@@ -108,14 +101,8 @@ public sealed class SysPostController(ISysPostService service) : ControllerBase
             await service.CreateAsync(post, cancellationToken).ConfigureAwait(false);
             return Ok(AjaxResult.Success());
         }
-        catch (SysPostConflictException exception)
-        {
-            return Ok(AjaxResult.Error(exception.Message));
-        }
-        catch (ArgumentException exception)
-        {
-            return Ok(AjaxResult.Error(exception.Message));
-        }
+        catch (SysPostConflictException exception) { return Ok(AjaxResult.Error(exception.Message)); }
+        catch (ArgumentException exception) { return Ok(AjaxResult.Error(exception.Message)); }
     }
 
     /// <summary>修改岗位资料；主键必须存在，名称和编码仍需全表唯一。</summary>
@@ -124,8 +111,7 @@ public sealed class SysPostController(ISysPostService service) : ControllerBase
     /// <returns>AjaxResult 业务成功/失败响应。</returns>
     [Authorize(Policy = "perm:system:post:edit")]
     [HttpPut]
-    public async Task<ActionResult<AjaxResult>> Edit(
-        [FromBody] SysPost post, CancellationToken cancellationToken)
+    public async Task<ActionResult<AjaxResult>> Edit([FromBody] Domain.Entities.SysPost post, CancellationToken cancellationToken)
     {
         post.UpdateBy = User.Identity?.Name;
         try
@@ -133,14 +119,8 @@ public sealed class SysPostController(ISysPostService service) : ControllerBase
             var updated = await service.UpdateAsync(post, cancellationToken).ConfigureAwait(false);
             return Ok(updated ? AjaxResult.Success() : AjaxResult.Error("岗位不存在。"));
         }
-        catch (SysPostConflictException exception)
-        {
-            return Ok(AjaxResult.Error(exception.Message));
-        }
-        catch (ArgumentException exception)
-        {
-            return Ok(AjaxResult.Error(exception.Message));
-        }
+        catch (SysPostConflictException exception) { return Ok(AjaxResult.Error(exception.Message)); }
+        catch (ArgumentException exception) { return Ok(AjaxResult.Error(exception.Message)); }
     }
 
     /// <summary>批量删除岗位；任一岗位仍分配给用户时整批失败。</summary>
@@ -149,8 +129,7 @@ public sealed class SysPostController(ISysPostService service) : ControllerBase
     /// <returns>AjaxResult 业务状态。</returns>
     [Authorize(Policy = "perm:system:post:remove")]
     [HttpDelete("{postIds}")]
-    public async Task<ActionResult<AjaxResult>> Remove(
-        string postIds, CancellationToken cancellationToken)
+    public async Task<ActionResult<AjaxResult>> Remove(string postIds, CancellationToken cancellationToken)
     {
         var ids = ParseIds(postIds);
         if (ids.Count == 0) return Ok(AjaxResult.Error("岗位 ID 不能为空或格式无效。"));
@@ -159,13 +138,10 @@ public sealed class SysPostController(ISysPostService service) : ControllerBase
             var deleted = await service.DeleteAsync(ids, cancellationToken).ConfigureAwait(false);
             return Ok(deleted > 0 ? AjaxResult.Success() : AjaxResult.Error());
         }
-        catch (SysPostInUseException exception)
-        {
-            return Ok(AjaxResult.Error(exception.Message));
-        }
+        catch (SysPostInUseException exception) { return Ok(AjaxResult.Error(exception.Message)); }
     }
 
-    /// <summary>读取岗位下拉选项；Java 原路由不要求独立的岗位菜单权限。</summary>
+    /// <summary>读取岗位下拉选项；Java 原路由不声明独立岗位菜单权限。</summary>
     /// <param name="cancellationToken">MySQL 查询取消信号。</param>
     /// <returns>AjaxResult.data 为全部岗位。</returns>
     [Authorize]
@@ -185,7 +161,6 @@ public sealed class SysPostController(ISysPostService service) : ControllerBase
                 return [];
             ids.Add(id);
         }
-
         return ids.Distinct().ToArray();
     }
 }

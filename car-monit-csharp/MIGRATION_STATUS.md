@@ -55,3 +55,12 @@
 - 岗位导出按 Java `@Excel` 注解字段生成 XLSX，不再用 CSV 替代原有 Excel 格式。
 - 新增 SQL 构造器参数化回归测试；真实 MySQL 集成事务、Excel 客户端兼容和 API/Java 差分仍需在隔离环境验证。
 - 当前 CI 需以本增量提交对应的 GitHub Actions 结果为准；未通过 CI 前不标记为验收完成。
+
+
+## 2026-11-29 增量迁移记录（系统岗位域）
+
+- SysPost（`/system/post`）已按 Java Controller、Service 和 MyBatis Mapper 实现独立 C# 垂直切片：列表分页、编码/名称模糊筛选、状态精确筛选、详情、选项、名称/编码唯一性、增改和批量删除保护。
+- 批量删除在数据库事务中锁定岗位记录，并检查 `sys_user_post` 关联；岗位仍被分配时整批拒绝。
+- 岗位导出按 Java `@Excel` 注解字段生成 XLSX，不再用 CSV 替代原有 Excel 格式。
+- 新增 SQL 构造器参数化回归测试；真实 MySQL 集成事务、Excel 样本差分和 API 联调仍待执行。
+- 当前增量的 CI 结果以本提交对应的 GitHub Actions 为准；未经集成验证不标记为生产验收完成。

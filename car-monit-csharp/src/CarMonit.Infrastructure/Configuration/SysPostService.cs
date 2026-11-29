@@ -16,12 +16,10 @@ public sealed class SysPostService(ISysPostRepository repository) : ISysPostServ
     /// <inheritdoc/>
     public Task<(IReadOnlyList<SysPost> Rows, long Total)> QueryAsync(
         SysPostQuery query, int pageNum, int pageSize, CancellationToken cancellationToken = default) =>
-        repository.QueryAsync(
-            query, Math.Max(1, pageNum), Math.Clamp(pageSize, 1, 200), cancellationToken);
+        repository.QueryAsync(query, Math.Max(1, pageNum), Math.Clamp(pageSize, 1, 200), cancellationToken);
 
     /// <inheritdoc/>
-    public Task<IReadOnlyList<SysPost>> QueryAllAsync(
-        SysPostQuery query, CancellationToken cancellationToken = default) =>
+    public Task<IReadOnlyList<SysPost>> QueryAllAsync(SysPostQuery query, CancellationToken cancellationToken = default) =>
         repository.QueryAllAsync(query, cancellationToken);
 
     /// <inheritdoc/>
@@ -33,8 +31,7 @@ public sealed class SysPostService(ISysPostRepository repository) : ISysPostServ
         repository.FindByIdAsync(postId, cancellationToken);
 
     /// <inheritdoc/>
-    public Task<IReadOnlyList<long>> FindPostIdsByUserAsync(
-        long userId, CancellationToken cancellationToken = default) =>
+    public Task<IReadOnlyList<long>> FindPostIdsByUserAsync(long userId, CancellationToken cancellationToken = default) =>
         repository.FindPostIdsByUserAsync(userId, cancellationToken);
 
     /// <inheritdoc/>
@@ -56,23 +53,20 @@ public sealed class SysPostService(ISysPostRepository repository) : ISysPostServ
         if (!post.PostId.HasValue || post.PostId <= 0)
             throw new ArgumentException("修改岗位必须提供 postId。", nameof(post));
         Validate(post);
-
-        var name = await repository.FindByNameAsync(post.PostName, cancellationToken).ConfigureAwait(false);
-        if (name is not null && name.PostId != post.PostId)
+        var sameName = await repository.FindByNameAsync(post.PostName, cancellationToken).ConfigureAwait(false);
+        if (sameName is not null && sameName.PostId != post.PostId)
             throw new SysPostConflictException($"修改岗位“{post.PostName}”失败，岗位名称已存在。");
-        var code = await repository.FindByCodeAsync(post.PostCode, cancellationToken).ConfigureAwait(false);
-        if (code is not null && code.PostId != post.PostId)
+        var sameCode = await repository.FindByCodeAsync(post.PostCode, cancellationToken).ConfigureAwait(false);
+        if (sameCode is not null && sameCode.PostId != post.PostId)
             throw new SysPostConflictException($"修改岗位“{post.PostName}”失败，岗位编码已存在。");
         return await repository.UpdateAsync(post, cancellationToken).ConfigureAwait(false);
     }
 
     /// <inheritdoc/>
-    public Task<int> DeleteAsync(
-        IReadOnlyList<long> postIds, CancellationToken cancellationToken = default)
+    public Task<int> DeleteAsync(IReadOnlyList<long> postIds, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(postIds);
-        var ids = postIds.Where(id => id > 0).Distinct().ToArray();
-        return repository.DeleteAsync(ids, cancellationToken);
+        return repository.DeleteAsync(postIds.Where(id => id > 0).Distinct().ToArray(), cancellationToken);
     }
 
     private static void Validate(SysPost post)
