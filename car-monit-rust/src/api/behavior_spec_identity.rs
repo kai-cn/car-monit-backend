@@ -59,8 +59,8 @@ pub fn routes() -> Result<Router<AppState>, String> {
     }
 
     let environment_id = env::var("BEHAVIOR_SPEC_ENVIRONMENT_ID").unwrap_or_default();
-    let build_ref = env::var("BEHAVIOR_SPEC_RUST_BUILD_REF").unwrap_or_default();
-    let identity = build_identity(&environment_id, &build_ref)?;
+    let build_ref = env!("BEHAVIOR_SPEC_RUST_BUILD_REF");
+    let identity = build_identity(&environment_id, build_ref)?;
 
     Ok(Router::new().route(
         IDENTITY_PATH,
