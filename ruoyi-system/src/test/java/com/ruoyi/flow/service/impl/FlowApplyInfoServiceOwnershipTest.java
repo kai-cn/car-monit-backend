@@ -14,7 +14,6 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import java.lang.reflect.Field;
 import java.sql.Timestamp;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -22,7 +21,6 @@ import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
@@ -54,6 +52,12 @@ class FlowApplyInfoServiceOwnershipTest
 
         mapper.put(application("mine", CURRENT_USER_ID));
         mapper.put(application("theirs", OTHER_USER_ID));
+        FlowApplyInfo mineByBill = application("mine-bill", CURRENT_USER_ID);
+        mineByBill.setBillOid("bill-mine");
+        mapper.put(mineByBill);
+        FlowApplyInfo theirsByBill = application("theirs-bill", OTHER_USER_ID);
+        theirsByBill.setBillOid("bill-theirs");
+        mapper.put(theirsByBill);
     }
 
     @AfterEach
@@ -137,6 +141,20 @@ class FlowApplyInfoServiceOwnershipTest
         assertTrue(result.isError());
         assertEquals("0", mapper.rows.get("theirs").getDelFlag());
         assertEquals(0, mapper.ownerSingleDeleteCalls);
+    }
+
+    @Test
+    void legacyUpsertRejectsAnExistingApplicationOwnedByAnotherUser()
+    {
+        FlowApplyInfo request = new FlowApplyInfo();
+        request.setBillOid("bill-theirs");
+        request.setMsgTitle("attacker-update");
+
+        org.junit.jupiter.api.Assertions.assertThrows(IllegalStateException.class,
+                () -> service.saveFlowApplyInfoNew(request));
+
+        assertEquals("original-theirs-bill", mapper.rows.get("theirs-bill").getMsgTitle());
+        assertEquals(0, mapper.ownerUpdateCalls);
     }
 
     @Test
@@ -235,7 +253,7 @@ class FlowApplyInfoServiceOwnershipTest
             {
                 return 0;
             }
-            applyChanges(existing, info);
+            applyMutableChanges(existing, info);
             return 1;
         }
 
@@ -309,10 +327,7 @@ class FlowApplyInfoServiceOwnershipTest
 
         private static void applyChanges(FlowApplyInfo target, FlowApplyInfo source)
         {
-            if (source.getMsgTitle() != null)
-            {
-                target.setMsgTitle(source.getMsgTitle());
-            }
+            applyMutableChanges(target, source);
             if (source.getCreateBy() != null)
             {
                 target.setCreateBy(source.getCreateBy());
@@ -328,6 +343,14 @@ class FlowApplyInfoServiceOwnershipTest
             if (source.getDelFlag() != null)
             {
                 target.setDelFlag(source.getDelFlag());
+            }
+        }
+
+        private static void applyMutableChanges(FlowApplyInfo target, FlowApplyInfo source)
+        {
+            if (source.getMsgTitle() != null)
+            {
+                target.setMsgTitle(source.getMsgTitle());
             }
             target.setUpdateBy(source.getUpdateBy());
             target.setUpdateTime(source.getUpdateTime());
