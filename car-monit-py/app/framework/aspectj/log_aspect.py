@@ -59,7 +59,7 @@ Python 是怎么做的
    * - ``status``
      - ``SUCCESS(0)``；只有**抛异常**才是 ``FAIL(1)``
    * - ``error_msg``
-     - 异常消息，截断 2000
+     - 异常类型名；完整异常只保留在服务端日志
    * - ``oper_time``
      - 由 INSERT 的 ``sysdate()`` 生成（mapper 里已如此）
 
@@ -143,7 +143,14 @@ from app.system.domain.sys_oper_log import SysOperLog
 logger = logging.getLogger("app.framework.aspectj.log_aspect")
 
 #: 排除敏感属性字段. Java: ``public static final String[] EXCLUDE_PROPERTIES``
-EXCLUDE_PROPERTIES: Tuple[str, ...] = ("password", "oldPassword", "newPassword", "confirmPassword")
+EXCLUDE_PROPERTIES: Tuple[str, ...] = (
+    "password", "oldPassword", "newPassword", "confirmPassword",
+    "token", "Token", "accessToken", "access_token", "refreshToken", "refresh_token",
+    "authorization", "Authorization", "secret", "clientSecret", "client_secret",
+    "apiKey", "api_key", "apiSecret", "api_secret", "privateKey", "private_key",
+    "cookie", "setCookie", "phone", "phoneNumber", "phone_number", "mobile", "mobilePhone",
+    "email", "idCard", "id_card", "idNumber", "id_number", "bankCard", "bank_card", "cardNo", "card_no",
+)
 
 #: Java: ``NamedThreadLocal<Long> TIME_THREADLOCAL`` —— 只写不读，见模块 docstring 第 6 条。
 _TIME_CONTEXT: ContextVar[Optional[int]] = ContextVar("log_cost_time", default=None)
@@ -284,7 +291,8 @@ def _handle_log(
 
         if error is not None:
             oper_log.status = BusinessStatus.FAIL.ordinal()
-            oper_log.error_msg = substring(str(error), 0, CONTENT_MAX)
+            # 数据库审计行只保存异常类型；完整异常详情保留在服务端日志。
+            oper_log.error_msg = type(error).__name__
 
         oper_log.method = method_name
         oper_log.request_method = request.method
