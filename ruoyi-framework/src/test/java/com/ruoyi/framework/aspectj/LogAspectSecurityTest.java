@@ -16,7 +16,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  */
 class LogAspectSecurityTest
 {
-    @Log(title = "security-test", isSaveRequestData = false, isSaveResponseData = true)
+    @Log(title = "security-test", isSaveRequestData = false, isSaveResponseData = true, excludeParamNames = { "businessSecret" })
     public void responseEndpoint()
     {
     }
@@ -32,6 +32,7 @@ class LogAspectSecurityTest
         assertFalse(json.contains("refresh-token-secret"));
         assertFalse(json.contains("authorization-secret"));
         assertFalse(json.contains("phone-secret"));
+        assertFalse(json.contains("business-secret"));
         assertFalse(json.contains("email-secret"));
         assertTrue(json.contains("safeValue"));
     }
@@ -63,6 +64,7 @@ class LogAspectSecurityTest
         payload.put("authorization", "authorization-secret");
         payload.put("phone", "phone-secret");
         payload.put("email", "email-secret");
+        payload.put("businessSecret", "business-secret");
         payload.put("safeField", "safeValue");
         return payload;
     }
