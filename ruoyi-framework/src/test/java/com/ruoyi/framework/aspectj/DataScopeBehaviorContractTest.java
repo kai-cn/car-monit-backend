@@ -106,7 +106,6 @@ class DataScopeBehaviorContractTest
         SysUser user = new SysUser();
         user.setUserId(principal.path("userId").isNumber() ? principal.path("userId").asLong() : null);
         user.setDeptId(principal.path("departmentId").isNumber() ? principal.path("departmentId").asLong() : null);
-        user.setAdmin(principal.path("administrator").asBoolean(false));
         ArrayList<SysRole> roles = new ArrayList<>();
         Iterator<JsonNode> iterator = principal.path("roles").elements();
         while (iterator.hasNext())
