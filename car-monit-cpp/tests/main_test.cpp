@@ -511,6 +511,10 @@ static void testSecurityUrlRules() {
     CHECK_EQ(cm::web::Router::securityRule("GET", "/system/user/list"), Rule::Authenticated);
     // 未命中任何 antMatchers ⇒ 交回路由级标记（C++ 扩展端点靠这个保持 permitAll）
     CHECK(!cm::web::Router::urlRule("GET", "/health").has_value());
+    const std::string identityPath = "/.well-known/behavior-spec/identity";
+    CHECK_EQ(cm::web::Router::urlRule("GET", identityPath, true).value(), Rule::PermitAll);
+    CHECK(!cm::web::Router::urlRule("GET", identityPath, false).has_value());
+    CHECK(!cm::web::Router::urlRule("POST", identityPath, true).has_value());
 }
 
 /** Windows 下 UTF-8 路径必须能往返：窄字符串会被 std::filesystem 按 GBK 解释 */
