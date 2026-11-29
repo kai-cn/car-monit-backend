@@ -12,13 +12,11 @@ Java 里拦截器挂在 ``/**``，靠 ``method.getAnnotation(RepeatSubmit.class)
 全项目只有 ``SysConfigController#add`` 一个方法带这个注解。Python 侧改成
 ``dependencies=[Depends(repeat_submit())]``，可观察行为必须一致：
 
-* 判重键 = ``REPEAT_SUBMIT_KEY + requestURI + trim(token.header)`` —— 换一个
-  ``Authorization`` 就是另一条记录，互不影响；
-* 判重值 = ``{requestURI: {"repeatParams": <params>, "repeatTime": <millis>}}``，
-  TTL = ``annotation.interval()`` 毫秒（默认 5000）；
-* ``repeatParams``：JSON 请求取**原始 body 字符串**，其它请求取
-  ``JSON.toJSONString(getParameterMap())``（值是**数组**）；两者都是字符串比较；
-* 时间比较是 ``(now - last) < interval``，**严格小于**且不防时钟回拨 —— 照抄；
+* 判重键 = ``REPEAT_SUBMIT_KEY + SHA256(requestURI + identity + requestContent)``；
+  token 优先作为身份，缺失时按登录用户、Session 或客户端地址隔离；
+* Redis 值只保存 ``"1"`` 预留标记，TTL = ``max(annotation.interval(), 1)`` 毫秒；
+* 请求内容：JSON 请求取**原始 body 字符串**，其它请求取参数表的稳定 JSON；
+* 使用 Redis 原子 ``SET NX + PX``，并发相同请求仅一个能够预留成功；Redis key 不保存原始 token/body；
 * 被拦下时响应 HTTP 200 + ``{"code":500,"msg":"不允许重复提交，请稍候再试"}``，
   业务方法不执行、也**不写** ``sys_oper_log``（``@log`` 环绕通知不会触发）。
 
