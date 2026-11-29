@@ -239,7 +239,6 @@ public sealed class SysDeptRepository(IDbConnectionFactory connectionFactory) : 
             merged.TreeLeavel = newTreeLevel;
             merged.Ancestors = newAncestors;
             merged.SubCode = newSubCode;
-            if (parentId == 0) merged.IsUint = "1";
             if (merged.IsUint == "0") merged.IsZbzg = "0";
             await UpdateRowAsync(connection, transaction, merged, cancellationToken).ConfigureAwait(false);
 
