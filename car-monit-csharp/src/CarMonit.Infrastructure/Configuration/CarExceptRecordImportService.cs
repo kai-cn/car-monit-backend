@@ -29,7 +29,6 @@ public sealed class CarExceptRecordImportService(
     private const int LogicalColumnCount = 22;
     private const int MaxErrors = 100;
     private const int MaxRows = 10_000;
-    private const long MaxFileBytes = 10 * 1024 * 1024;
 
     private static readonly int[] IgnoredColumns = [0, 11, 12, 14, 15, 17, 18, 19, 21];
     private static readonly Regex DecimalPattern = new(
@@ -380,7 +379,7 @@ public sealed class CarExceptRecordImportService(
 
     private static void ValidateHeaders(IXLWorksheet sheet)
     {
-        if (sheet.LastColumnUsed()?.ColumnNumber() < SecondLevelHeaders.Length)
+        if ((sheet.LastColumnUsed()?.ColumnNumber() ?? 0) < SecondLevelHeaders.Length)
             throw new InvalidDataException("导入失败，模板列数不足，请下载对应模板。");
 
         for (var column = 0; column < SecondLevelHeaders.Length; column++)
