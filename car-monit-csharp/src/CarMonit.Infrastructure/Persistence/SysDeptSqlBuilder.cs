@@ -67,7 +67,12 @@ public static class SysDeptSqlBuilder
 
         if (!string.IsNullOrWhiteSpace(dataScope.SqlFragment))
         {
-            clauses.Add(dataScope.SqlFragment.Trim());
+            var scopeClause = dataScope.SqlFragment.Trim();
+            if (scopeClause.StartsWith("AND ", StringComparison.OrdinalIgnoreCase))
+            {
+                scopeClause = scopeClause[4..].TrimStart();
+            }
+            clauses.Add(scopeClause);
             foreach (var (key, value) in dataScope.Parameters)
             {
                 if (parameters.ContainsKey(key))
