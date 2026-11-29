@@ -26,8 +26,8 @@ public sealed class CarWarningInfoTemplateTests
         };
         var expectedFields = new[]
         {
-            "PlateColor", "CarNo", "CarType", "EscapedType", "EscapedAmount", "GantrytStation",
-            "GantryTimeStr", "InStation", "InTimeStr", "NextPassTimeStr", "NextPassAddress", "Remark"
+            "plateColor", "carNo", "carType", "escapedType", "escapedAmount", "gantrytStation",
+            "gantryTimeStr", "inStation", "inTimeStr", "nextPassTimeStr", "nextPassAddress", "remark"
         };
 
         for (var index = 0; index < expectedHeaders.Length; index++)
