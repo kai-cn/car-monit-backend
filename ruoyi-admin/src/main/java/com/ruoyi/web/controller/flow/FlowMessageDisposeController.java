@@ -75,7 +75,7 @@ public class FlowMessageDisposeController extends BaseController
     /**
      * 新增系统消息处理人
      */
-    // @PreAuthorize("@ss.hasPermi('flow:messagedispose:add')")
+    @PreAuthorize("@ss.hasPermi('flow:messageinfo:list')")
     @Log(title = "系统消息处理人", businessType = BusinessType.INSERT)
     @PostMapping
     public AjaxResult add(@RequestBody FlowMessageDispose flowMessageDispose)
@@ -86,7 +86,7 @@ public class FlowMessageDisposeController extends BaseController
     /**
      * 修改系统消息处理人
      */
-    // @PreAuthorize("@ss.hasPermi('flow:messagedispose:edit')")
+    @PreAuthorize("@ss.hasPermi('flow:messageinfo:list')")
     @Log(title = "系统消息处理人", businessType = BusinessType.UPDATE)
     @PutMapping
     public AjaxResult edit(@RequestBody FlowMessageDispose flowMessageDispose)
