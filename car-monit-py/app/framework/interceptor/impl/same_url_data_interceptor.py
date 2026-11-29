@@ -7,9 +7,10 @@ Java 原文
 "请求地址 + 请求参数相同，且两次间隔小于 ``annotation.interval()`` 毫秒" 即视为重复提交。
 判定结果缓存在 Redis::
 
-    key   = CacheConstants.REPEAT_SUBMIT_KEY + requestURI + trimToEmpty(header(token.header))
-    value = { requestURI : { "repeatParams": <params>, "repeatTime": <millis> } }
-    ttl   = annotation.interval() 毫秒
+    key   = CacheConstants.REPEAT_SUBMIT_KEY + SHA256(requestURI + identity + request content)
+    value = "1"（仅作为原子预留标记）
+    ttl   = max(annotation.interval(), 1) 毫秒
+    write = Redis SET NX + PX，避免并发读-改-写竞态
 
 ``repeatParams`` 的取法（顺序不能改）
 
@@ -18,11 +19,12 @@ Java 原文
 2. body 为空 -> ``JSON.toJSONString(request.getParameterMap())``，即 query + 表单字段，
    值是**数组**（``String[]``），例如 ``{"a":["1"]}``。
 
-同样的逻辑在这里用 ``await request.body()`` + ``query_params`` / ``form`` 复现。
+请求内容仍使用原始 JSON body 或参数表的稳定序列化；Redis key 使用 SHA-256 摘要和原子 SET NX + TTL，不保存明文 token/body。
 """
 
 from __future__ import annotations
 
+import hashlib
 import json
 import logging
 from typing import Any, Dict, List, Optional
@@ -33,6 +35,7 @@ from starlette.requests import Request
 from app.common.annotation.repeat_submit import RepeatSubmit
 from app.common.constant.cache_constants import REPEAT_SUBMIT_KEY
 from app.common.core.redis.redis_cache import RedisCache, get_redis_cache
+from app.common.utils.security_utils import get_login_user
 from app.common.utils.time_unit import TimeUnit
 from app.framework.interceptor.repeat_submit_interceptor import (
     RepeatSubmitInterceptor,
@@ -43,8 +46,8 @@ from app.settings import get_settings
 logger = logging.getLogger("app.framework.interceptor.impl.same_url_data_interceptor")
 
 #: Java: ``public final String REPEAT_PARAMS = "repeatParams"``
+# 保留旧常量仅供迁移兼容；新 Redis 记录不再保存明文请求参数和时间戳。
 REPEAT_PARAMS = "repeatParams"
-#: Java: ``public final String REPEAT_TIME = "repeatTime"``
 REPEAT_TIME = "repeatTime"
 
 
@@ -78,44 +81,48 @@ class SameUrlDataInterceptor(RepeatSubmitInterceptor):
         if not now_params:
             now_params = await _param_map_json(request)
 
-        now_data: Dict[str, Any] = {REPEAT_PARAMS: now_params, REPEAT_TIME: _now_millis()}
-
-        # 请求地址（作为存放 cache 的 key 值）
         url = _request_uri(request)
-        # 唯一值（没有消息头则使用请求地址）
-        submit_key = (request.headers.get(self.header) or "").strip()
-        # 唯一标识（指定 key + url + 消息头）
-        cache_repeat_key = REPEAT_SUBMIT_KEY + url + submit_key
+        identity = _request_identity(request, self.header)
+        key_material = "\\0".join((url, identity, now_params)).encode("utf-8")
+        digest = hashlib.sha256(key_material).hexdigest()
+        cache_repeat_key = REPEAT_SUBMIT_KEY + digest
 
-        session_obj = self.redis_cache.get_cache_object(cache_repeat_key)
-        if isinstance(session_obj, dict) and url in session_obj:
-            pre_data = session_obj[url]
-            if _compare_params(now_data, pre_data) and _compare_time(
-                now_data, pre_data, annotation.interval
-            ):
-                logger.info("重复提交被拦截: url=%s", url)
-                return True
-
-        self.redis_cache.set_cache_object_with_timeout(
-            cache_repeat_key, {url: now_data}, annotation.interval, TimeUnit.MILLISECONDS
+        # SET NX + PX 在 Redis 服务端原子执行；只有第一个并发请求能够预留成功。
+        interval = max(1, int(annotation.interval))
+        reserved = self.redis_cache.set_cache_object_if_absent(
+            cache_repeat_key, "1", interval, TimeUnit.MILLISECONDS
         )
-        return False
+        if not reserved:
+            logger.info("重复提交被拦截: url=%s", url)
+        return not reserved
 
 
-def _compare_params(now_map: Dict[str, Any], pre_map: Dict[str, Any]) -> bool:
-    """Java: ``compareParams`` —— 只比较 ``repeatParams`` 字符串."""
-    return str(now_map.get(REPEAT_PARAMS)) == str(pre_map.get(REPEAT_PARAMS))
+def _request_identity(request: Request, header: str) -> str:
+    """使用令牌、登录用户、Session cookie 或客户端地址隔离重复提交身份。
 
-
-def _compare_time(now_map: Dict[str, Any], pre_map: Dict[str, Any], interval: int) -> bool:
-    """Java: ``compareTime`` —— ``(time1 - time2) < interval``.
-
-    注意 Java 用的是**严格小于**，且拿"当前时间 - 上次时间"直接比，不给时钟回拨留余地：
-    ``time1 < time2`` 时差值为负，反而永远算"重复"。照抄。
+    原始令牌只参与后续摘要计算，不会作为 Redis key 的明文片段。
     """
-    time1 = int(now_map.get(REPEAT_TIME) or 0)
-    time2 = int(pre_map.get(REPEAT_TIME) or 0)
-    return (time1 - time2) < interval
+    token = (request.headers.get(header) or "").strip()
+    if token:
+        return "token:" + token
+
+    try:
+        login_user = get_login_user()
+        user = getattr(login_user, "user", None)
+        user_id = getattr(user, "user_id", None)
+        if user_id is not None:
+            return "user:" + str(user_id)
+        username = getattr(login_user, "username", None)
+        if username:
+            return "login:" + str(username)
+    except Exception:  # noqa: BLE001 - 未认证请求退回 Session/IP 身份
+        pass
+
+    session_cookie = request.cookies.get("session")
+    if session_cookie:
+        return "session:" + session_cookie
+    client = request.client
+    return "ip:" + (client.host if client is not None else "unknown")
 
 
 async def _body_string(request: Request) -> str:
