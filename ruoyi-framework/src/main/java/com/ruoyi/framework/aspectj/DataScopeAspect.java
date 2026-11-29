@@ -130,9 +130,17 @@ public class DataScopeAspect
         clearDataScopeParameter(joinPoint);
 
         StringBuilder sqlString = new StringBuilder();
+        if (user == null || user.getRoles() == null)
+        {
+            return;
+        }
 
         for (SysRole role : user.getRoles())
         {
+            if (role == null)
+            {
+                continue;
+            }
             String dataScope = role.getDataScope();
             if (DATA_SCOPE_ALL.equals(dataScope))
             {
