@@ -9,6 +9,11 @@ import com.ruoyi.flow.mapper.FlowApplyInfoMapper;
 import com.ruoyi.flow.service.IFlowApplyInfoService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.util.Arrays;
+import java.util.LinkedHashSet;
+import java.util.Set;
 
 import java.util.List;
 
@@ -37,6 +42,20 @@ public class FlowApplyInfoServiceImpl implements IFlowApplyInfoService
     }
 
     /**
+     * Checks the persisted creator against the current authenticated user.
+     *
+     * @param flowApplyInfo persisted application record
+     * @return true only when the current user created the record
+     */
+    @Override
+    public boolean isCreatedByCurrentUser(FlowApplyInfo flowApplyInfo)
+    {
+        return flowApplyInfo != null
+                && flowApplyInfo.getCreateBy() != null
+                && flowApplyInfo.getCreateBy().equals(SecurityUtils.getUserId());
+    }
+
+    /**
      * 查询我的申请列表
      * 
      * @param flowApplyInfo 我的申请
@@ -61,10 +80,23 @@ public class FlowApplyInfoServiceImpl implements IFlowApplyInfoService
         java.sql.Timestamp curDate = DateUtils.getTimestamp();
         if (StringUtils.isNotEmpty(flowApplyInfo.getId()))
         {
-            // 修改
-            flowApplyInfo.setUpdateBy(userId); // 更新人
-            flowApplyInfo.setUpdateTime(curDate); // 更新时间
-            flowApplyInfoMapper.updateFlowApplyInfo(flowApplyInfo);
+            // 修改：先核对数据库中的创建人，再使用带 owner 条件的 UPDATE 防止越权及检查后竞争。
+            FlowApplyInfo persisted = flowApplyInfoMapper.selectFlowApplyInfoById(flowApplyInfo.getId());
+            if (!isCreatedByCurrentUser(persisted))
+            {
+                return AjaxResult.error("申请不存在或无权修改");
+            }
+            // 这些字段属于记录归属/生命周期元数据，不能由请求体重新指定。
+            flowApplyInfo.setCreateBy(persisted.getCreateBy());
+            flowApplyInfo.setCreateTime(persisted.getCreateTime());
+            flowApplyInfo.setEpsId(persisted.getEpsId());
+            flowApplyInfo.setDelFlag(persisted.getDelFlag());
+            flowApplyInfo.setUpdateBy(userId);
+            flowApplyInfo.setUpdateTime(curDate);
+            if (flowApplyInfoMapper.updateFlowApplyInfoForOwner(flowApplyInfo) == 0)
+            {
+                return AjaxResult.error("申请不存在或无权修改");
+            }
         }
         else
         {
@@ -89,9 +121,34 @@ public class FlowApplyInfoServiceImpl implements IFlowApplyInfoService
      * @return 结果
      */
     @Override
+    @Transactional(rollbackFor = Exception.class)
     public AjaxResult deleteFlowApplyInfoByIds(String[] ids)
     {
-        int count = flowApplyInfoMapper.deleteFlowApplyInfoByIds(ids);
+        if (ids == null || ids.length == 0)
+        {
+            return AjaxResult.error("请选择要删除的申请");
+        }
+        Long userId = SecurityUtils.getUserId();
+        Set<String> uniqueIds = new LinkedHashSet<String>(Arrays.asList(ids));
+        if (uniqueIds.contains(null) || uniqueIds.contains(""))
+        {
+            return AjaxResult.error("申请不存在或无权删除");
+        }
+        for (String id : uniqueIds)
+        {
+            FlowApplyInfo persisted = flowApplyInfoMapper.selectFlowApplyInfoById(id);
+            if (!isCreatedByCurrentUser(persisted))
+            {
+                return AjaxResult.error("申请不存在或无权删除");
+            }
+        }
+        int count = flowApplyInfoMapper.deleteFlowApplyInfoByIdsForOwner(
+                uniqueIds.toArray(new String[uniqueIds.size()]), userId);
+        if (count != uniqueIds.size())
+        {
+            // Force rollback if ownership/state changed between validation and the guarded DELETE.
+            throw new IllegalStateException("申请归属已变化，删除操作已回滚");
+        }
         return AjaxResult.success(count);
     }
 
@@ -104,7 +161,17 @@ public class FlowApplyInfoServiceImpl implements IFlowApplyInfoService
     @Override
     public AjaxResult deleteFlowApplyInfoById(String id)
     {
-        int count = flowApplyInfoMapper.deleteFlowApplyInfoById(id);
+        Long userId = SecurityUtils.getUserId();
+        FlowApplyInfo persisted = flowApplyInfoMapper.selectFlowApplyInfoById(id);
+        if (!isCreatedByCurrentUser(persisted))
+        {
+            return AjaxResult.error("申请不存在或无权删除");
+        }
+        int count = flowApplyInfoMapper.deleteFlowApplyInfoByIdForOwner(id, userId);
+        if (count == 0)
+        {
+            return AjaxResult.error("申请不存在或无权删除");
+        }
         return AjaxResult.success(count);
     }
 
