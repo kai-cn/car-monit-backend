@@ -132,13 +132,37 @@ public static class CarExceptRecordSqlBuilder
             where.Add("`out_time` >= @inTime");
             parameters["@inTime"] = query.InTime!.Value;
         }
+        if (!string.IsNullOrWhiteSpace(query.ExceptIds))
+        {
+            var ids = query.ExceptIds.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+                .Distinct(StringComparer.Ordinal).ToArray();
+            if (ids.Length > 500)
+            {
+                throw new ArgumentOutOfRangeException(nameof(query.ExceptIds), "异常流水 ID 筛选最多允许 500 个值。");
+            }
+            if (ids.Length == 0)
+            {
+                where.Add("1 = 0");
+            }
+            else
+            {
+                var names = new List<string>(ids.Length);
+                for (var index = 0; index < ids.Length; index++)
+                {
+                    var name = "@exceptId" + index.ToString(System.Globalization.CultureInfo.InvariantCulture);
+                    names.Add(name);
+                    parameters[name] = ids[index];
+                }
+                where.Add("id IN (" + string.Join(", ", names) + ")");
+            }
+        }
         if (query.OrgId.HasValue)
         {
             where.Add("`eps_id` = @orgId");
             parameters["@orgId"] = query.OrgId!.Value;
         }
         return new CarExceptRecordSqlParts(
-            "FROM car_except_record",
+            "FROM car_except_record t",
             where.Count == 0 ? "" : "WHERE " + string.Join(" AND ", where),
             parameters,
             "ORDER BY t.create_time desc,t.id");
