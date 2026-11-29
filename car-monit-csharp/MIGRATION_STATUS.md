@@ -64,3 +64,12 @@
 - 岗位导出按 Java `@Excel` 注解字段生成 XLSX，不再用 CSV 替代原有 Excel 格式。
 - 新增 SQL 构造器参数化回归测试；真实 MySQL 集成事务、Excel 样本差分和 API 联调仍待执行。
 - 当前增量的 CI 结果以本提交对应的 GitHub Actions 为准；未经集成验证不标记为生产验收完成。
+
+
+## 2026-11-29 增量迁移记录（系统用户列表读取域）
+
+- 新增 `/system/user/list` 核心查询切片，按 Java `SysUserController.list` 强制 userType=1，并执行 `@DataScope(deptAlias="d", userAlias="u")`。
+- 已对照 `SysUserMapper.selectUserList` 移植当前列表筛选：用户 ID/编号、账号包含、状态、手机号包含、创建日期窗口、部门及子部门、用户类型、证书标识、业务 ID/名称、单位名称、租户、角色编码、昵称包含和排除用户 ID。
+- 所有用户筛选值与 DataScope 参数均使用 DbParameter；密码字段不从用户列表 SQL 读取，也不序列化到列表响应。
+- 此次只完成列表读取接口；用户详情选项、用户新增/编辑时角色/岗位关联替换、密码策略、管理员保护、软删除以及 Excel 导入导出继续按独立切片迁移，不能将本条记录视为 SysUser 全功能完成。
+- CI 将验证编译、SQL 契约测试和 NuGet 审计；真实 MySQL 权限差分仍待隔离环境验收。

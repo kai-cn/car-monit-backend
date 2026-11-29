@@ -216,6 +216,8 @@ builder.Services.AddHttpClient<ITrafficDataApiClient, TrafficApiClient>((service
 
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddScoped<ISysPostRepository, SysPostRepository>();
+builder.Services.AddScoped<ISysUserRepository, SysUserRepository>();
+builder.Services.AddScoped<ISysUserService, SysUserService>();
 builder.Services.AddScoped<ISysPostService, SysPostService>();
 builder.Services.AddScoped<ISysDeptRepository, SysDeptRepository>();
 builder.Services.AddScoped<ISysDeptService, SysDeptService>();
