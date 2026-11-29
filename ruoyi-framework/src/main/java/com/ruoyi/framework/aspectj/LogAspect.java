@@ -179,7 +179,7 @@ public class LogAspect
         if (log.isSaveResponseData() && StringUtils.isNotNull(jsonResult))
         {
             operLog.setJsonResult(StringUtils.substring(
-                    JSON.toJSONString(jsonResult, excludePropertyPreFilter(null)), 0, 2000));
+                    JSON.toJSONString(jsonResult, excludePropertyPreFilter(log.excludeParamNames())), 0, 2000));
         }
     }
 
