@@ -349,9 +349,12 @@ class TestPermissions:
             lambda: synch_db("gen_test"),
             lambda: batch_gen_code("gen_test"),
             lambda: get_info(1),
+            lambda: get_all_generate_table_list(GenTable()),
+            lambda: get_column_list(GenTableColumn()),
+            lambda: get_all_column_list(GenTableColumn()),
         ],
     )
-    def test_the_twelve_guarded_endpoints(self, services: Any, call: Any) -> None:
+    def test_the_fifteen_guarded_endpoints(self, services: Any, call: Any) -> None:
         tables, columns = services
 
         with pytest.raises(AccessDeniedException):
@@ -360,8 +363,21 @@ class TestPermissions:
         assert tables.calls == []
         assert columns.calls == []
 
-    def test_the_three_unguarded_endpoints(self, table_service: Any, column_service: Any) -> None:
-        """这三条源码上就没有 ``@PreAuthorize`` —— 登录即可。"""
+    def test_generator_helper_endpoints_require_list_permission(self, table_service: Any, column_service: Any) -> None:
+        """三个辅助查询端点与主列表使用相同的 tool:gen:list 权限。"""
+        with pytest.raises(AccessDeniedException):
+            get_all_generate_table_list(GenTable())
+        with pytest.raises(AccessDeniedException):
+            get_column_list(GenTableColumn())
+        with pytest.raises(AccessDeniedException):
+            get_all_column_list(GenTableColumn())
+
+        assert table_service.of("select_gen_table_list") == []
+        assert column_service.of("select_gen_table_column_list") == []
+
+    def test_generator_helper_endpoints_allow_list_permission(self, table_service: Any, column_service: Any) -> None:
+        authenticate(permissions={"tool:gen:list"})
+
         assert get_all_generate_table_list(GenTable())["code"] == 200
         assert get_column_list(GenTableColumn()).code == 200
         assert get_all_column_list(GenTableColumn())["code"] == 200

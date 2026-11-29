@@ -12,7 +12,7 @@
 解析规则与 Java 完全一致（见各函数 docstring），最终
 
 * ``isValidClassName(beanName) == False`` -> ``SpringUtils.getBean(beanName)`` 取单例；
-* ``isValidClassName(beanName) == True``  -> ``Class.forName(beanName).newInstance()``。
+* ``isValidClassName(beanName) == True`` -> 先验证受信任任务命名空间，再加载类并实例化。
 
 参数类型推断的**顺序**不能换
 --------------------------
@@ -41,6 +41,11 @@ Java 的 ``getDeclaredMethod`` **只找本类声明的方法**，不找父类继
 :func:`~app.common.utils.string_utils.to_under_score_case` 转换后取一次 ——
 这就是 :data:`sys_job.invoke_target` 与 Python 方法名之间的**唯一**桥。
 名字对不上时报的仍是 Java 原文名（``NoSuchMethodException: ...ryNoParams()``）。
+
+安全边界
+--------
+类名反射目标仅允许 ``app.quartz.task`` 包及其子模块；方法必须是任务类自身声明的公开实例方法。
+Spring Bean 路由保持兼容，但未知 Bean 和非公开/静态/继承方法不会被当作任务入口。
 """
 
 from __future__ import annotations
@@ -89,7 +94,9 @@ def invoke_method(sys_job: SysJob) -> None:
         bean = SpringUtils.get_bean(bean_name)
         _invoke(bean, method_name, method_params)
     else:
-        # Java: Object bean = Class.forName(beanName).newInstance();
+        # Java: Class.forName is restricted to the trusted task package before loading.
+        if not is_allowed_task_class(bean_name):
+            raise PermissionError(f"Quartz task class is outside the trusted namespace: {bean_name}")
         bean = _instantiate_class(bean_name)
         _invoke(bean, method_name, method_params)
 
@@ -114,28 +121,46 @@ def _declared_method(bean: Any, method_name: str, expected: int) -> Any:
     报错文案仍用 Java 原名，与 ``getDeclaredMethod`` 的异常信息一致。
     ``expected`` 只用于文档化"按几个参数查找"，Python 侧无法按类型分派。
     """
-    method = getattr(bean, method_name, None)
-    if method is None or not callable(method):
-        # ``to_under_score_case`` 与 Java 的 StringUtils 同名方法逐字一致，
-        # 所以 ``ryNoParams`` -> ``ry_no_params``、``getTollBoothInfoList`` 同名不变。
-        snake_name = to_under_score_case(method_name)
-        if snake_name and snake_name != method_name:
-            method = getattr(bean, snake_name, None)
-    if method is None or not callable(method):
-        # Java: java.lang.NoSuchMethodException: com.xxx.RyTask.ryNoParams()
-        raise AttributeError(
-            f"java.lang.NoSuchMethodException: {type(bean).__name__}.{method_name}()"
-        )
-    return method
+    # Java getDeclaredMethod 只解析本类声明的公开实例方法；拒绝继承方法和私有/静态入口。
+    candidates = [method_name]
+    snake_name = to_under_score_case(method_name)
+    if snake_name and snake_name != method_name:
+        candidates.append(snake_name)
+    for candidate in candidates:
+        if not candidate or candidate.startswith("_"):
+            continue
+        descriptor = type(bean).__dict__.get(candidate)
+        if descriptor is None or isinstance(descriptor, (staticmethod, classmethod)):
+            continue
+        if not callable(descriptor):
+            continue
+        method = getattr(bean, candidate, None)
+        if callable(method):
+            return method
+    # Java: java.lang.NoSuchMethodException: com.xxx.RyTask.ryNoParams()
+    raise AttributeError(
+        f"java.lang.NoSuchMethodException: {type(bean).__name__}.{method_name}()"
+    )
+
+
+def is_allowed_task_class(class_name: Optional[str]) -> bool:
+    """只允许 app.quartz.task 包及其子模块中的任务类作为反射目标。"""
+    prefix = "app.quartz.task."
+    return bool(
+        class_name
+        and class_name.startswith(prefix)
+        and len(class_name) > len(prefix)
+        and ".." not in class_name
+    )
 
 
 def _instantiate_class(class_name: str) -> Any:
-    """Java: ``Class.forName(beanName).newInstance()``.
+    """在受信任任务模块内实例化类；包外目标在 import 前被拒绝。
 
-    本工程没有以"全类名"形式配置的 ``invoke_target``（18 条记录全是 bean 名），
-    所以这里只支持 Python 模块路径 / 已注册的类名两种形态。找不到时抛
-    ``ClassNotFoundException`` 的等价错误，文案保持 Java 的样子。
+    本工程默认任务都通过 Spring Bean 名称调用；保留可信任务类路径仅为兼容旧配置。
     """
+    if not is_allowed_task_class(class_name):
+        raise PermissionError(f"Quartz task class is outside the trusted namespace: {class_name}")
     module_path, _, class_name_short = class_name.rpartition(".")
     if not module_path:
         raise LookupError(f"java.lang.ClassNotFoundException: {class_name}")
@@ -250,6 +275,7 @@ def get_method_params_value(method_params: List[Tuple[Any, str]]) -> List[Any]:
 __all__ = [
     "invoke_method",
     "is_valid_class_name",
+    "is_allowed_task_class",
     "get_bean_name",
     "get_method_name",
     "get_method_params",

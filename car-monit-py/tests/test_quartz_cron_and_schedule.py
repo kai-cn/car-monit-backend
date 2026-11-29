@@ -54,6 +54,7 @@ from app.quartz.util.job_invoke_util import (
     get_method_params_value,
     invoke_method,
     is_valid_class_name,
+    is_allowed_task_class,
 )
 from app.quartz.util.quartz_disallow_concurrent_execution import (
     QuartzDisallowConcurrentExecution,
@@ -648,10 +649,24 @@ class TestInvokeMethod:
         with pytest.raises(AttributeError, match="java.lang.NoSuchMethodException"):
             invoke_method(self._job("ryTask.nosuchMethod"))
 
-    def test_a_full_class_name_is_instantiated(self) -> None:
-        """``isValidClassName`` 为真时走 ``Class.forName(...).newInstance()``."""
+    def test_a_full_class_name_inside_trusted_task_namespace_is_instantiated(self, capsys: Any) -> None:
         invoke_method(self._job("app.quartz.task.ry_task.RyTask.ryNoParams"))
+        assert capsys.readouterr().out.strip() == "执行无参方法"
 
-    def test_an_unknown_class_name_is_a_class_not_found(self) -> None:
-        with pytest.raises(LookupError, match="java.lang.ClassNotFoundException"):
+    def test_an_untrusted_class_is_rejected_before_import(self) -> None:
+        with pytest.raises(PermissionError, match="outside the trusted namespace"):
+            invoke_method(self._job("os.path.PathLike.execute"))
+
+    def test_a_class_name_outside_task_package_is_rejected(self) -> None:
+        assert is_allowed_task_class("app.quartz.task.ry_task.RyTask")
+        assert not is_allowed_task_class("app.quartz.taskx.ry_task.RyTask")
+        assert not is_allowed_task_class("os.path.PathLike")
+        with pytest.raises(PermissionError):
             invoke_method(self._job("com.ruoyi.nosuch.RyTask.ryNoParams"))
+
+    @pytest.mark.parametrize("method_name", ["__init__", "__str__"])
+    def test_private_and_inherited_methods_are_not_task_entry_points(self, method_name: str) -> None:
+        import app.quartz.task  # noqa: F401
+
+        with pytest.raises(AttributeError, match="java.lang.NoSuchMethodException"):
+            invoke_method(self._job("ryTask." + method_name))
