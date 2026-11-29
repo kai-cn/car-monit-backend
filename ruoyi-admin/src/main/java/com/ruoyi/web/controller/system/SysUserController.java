@@ -29,7 +29,10 @@ import java.util.List;
 import java.util.stream.Collectors;
 
 /**
- * 用户信息
+ * 用户管理 HTTP 入口，负责请求参数绑定、入口级校验、权限声明和响应组装。
+ *
+ * <p>用户数据的持久化及关联关系维护由 {@link ISysUserService} 负责；
+ * 本类不定义数据库事务边界。分页查询依赖 {@link BaseController#startPage()}。</p>
  *
  * @author ruoyi
  */
@@ -73,8 +76,13 @@ public class SysUserController extends BaseController {
     }
 
     /**
-     * 根据租户id 查询机构用户 需要传入租户ID
-     * userType  前台页面传入过来-非必填
+     * 按请求中的筛选条件查询用户，并在未提供租户 ID 时使用 -1L 作为查询值。
+     *
+     * <p>租户 ID 是否参与最终过滤由 {@code SysUserMapper} 对应 SQL 决定；
+     * 本方法不会在此处推导当前登录用户的租户 ID。</p>
+     *
+     * @param user 请求绑定的用户筛选条件；租户 ID 缺失时会被本方法改写为 -1L
+     * @return 当前分页条件下的用户列表响应
      */
     @GetMapping("/listTenantIdAll")
     public TableDataInfo listTenantIdAll(SysUser user) {
@@ -149,6 +157,17 @@ public class SysUserController extends BaseController {
         return util.exportExcel(list, "用户数据");
     }
 
+    /**
+     * 导入 Excel 用户数据，并将当前登录用户作为导入操作人传递给业务层。
+     *
+     * <p>逐行导入规则、重复账号处理和失败汇总由 {@link ISysUserService#importUser}
+     * 实现；本入口不建立批次级事务。文件读取或业务层异常不会在此处转换为成功响应，而是向上抛出。</p>
+     *
+     * @param file 待导入的 Excel 文件
+     * @param updateSupport 账号已存在时是否允许更新
+     * @return 导入成功时返回业务层生成的结果消息
+     * @throws Exception 文件读取或导入过程发生异常时向上抛出
+     */
     @Log(title = "用户管理", businessType = BusinessType.IMPORT)
     @PreAuthorize("@ss.hasPermi('system:user:import')")
     @PostMapping("/importData")
@@ -186,7 +205,13 @@ public class SysUserController extends BaseController {
     }
 
     /**
-     * 新增用户
+     * 校验账号、手机号和邮箱的唯一性及密码强度，随后创建用户。
+     *
+     * <p>密码在调用业务层前通过 {@link SecurityUtils#encryptPassword(String)} 加密；
+     * 用户与角色、岗位关联关系由 Service 层维护。</p>
+     *
+     * @param user 经 Bean Validation 校验的用户创建请求
+     * @return 操作结果；唯一性或密码强度校验不通过时返回错误响应
      */
     @PreAuthorize("@ss.hasPermi('system:user:add')")
     @Log(title = "用户管理", businessType = BusinessType.INSERT)

@@ -37,7 +37,10 @@ import java.util.Set;
 import java.util.stream.Collectors;
 
 /**
- * 用户 业务层处理
+ * 用户领域业务服务实现，负责用户信息及角色、岗位关联关系的持久化。
+ *
+ * <p>查询范围还可能受到 {@link DataScope} 数据权限拦截器影响；
+ * 事务边界以实际 Spring 代理调用路径和各方法上的事务配置为准。</p>
  *
  * @author ruoyi
  */
@@ -235,10 +238,14 @@ public class SysUserServiceImpl implements ISysUserService
     }
 
     /**
-     * 新增保存用户信息
+     * 新增用户，并保存其岗位和角色关联关系。
      *
-     * @param user 用户信息
-     * @return 结果
+     * <p>通过 Spring 代理调用时，用户主记录及两类关联记录处于同一事务中；
+     * 默认回滚规则适用于未检查异常和 Error。若从本类内部通过 {@code this.insertUser}
+     * 调用，则不会经过事务代理，不能依赖本方法注解建立独立事务。</p>
+     *
+     * @param user 待保存用户；部门 ID 非空时会据部门记录回填业务名称和租户 ID
+     * @return 用户主记录的插入行数
      */
     @Override
     @Transactional
@@ -260,10 +267,13 @@ public class SysUserServiceImpl implements ISysUserService
     }
 
     /**
-     * 修改保存用户信息
+     * 更新用户信息，并以请求中的角色 ID、岗位 ID 集合替换原有关联关系。
      *
-     * @param user 用户信息
-     * @return 结果
+     * <p>通过 Spring 代理调用时，删除旧关联、插入新关联及更新用户主记录处于同一事务中；
+     * 若从本类内部通过 {@code this.updateUser} 调用，则不会经过事务代理。</p>
+     *
+     * @param user 包含用户 ID 及待替换字段的用户信息；部门 ID 非空时会回填业务名称和租户 ID
+     * @return 用户主记录的更新行数
      */
     @Override
     @Transactional
@@ -446,12 +456,21 @@ public class SysUserServiceImpl implements ISysUserService
     }
 
     /**
-     * 导入用户数据
+     * 按列表顺序导入用户；账号已存在时根据开关决定更新或记为失败。
      *
-     * @param userList 用户数据列表
-     * @param isUpdateSupport 是否更新支持，如果已存在，则进行更新数据
-     * @param operName 操作用户
-     * @return 结果
+     * <p>本方法本身没有声明批次级事务。处理单条记录时通过 {@code this.insertUser}
+     * 或 {@code this.updateUser} 进行内部调用，不会触发这两个方法上的 Spring 事务代理。
+     * 因此，若外层调用未提供事务，不能将整批导入视为原子操作：即使最终因部分记录失败
+     * 抛出 {@link CustomException}，此前成功写入的记录也可能已经持久化。</p>
+     *
+     * <p>方法会记录每条失败记录并在循环结束后统一抛出异常；只有全部记录处理成功时
+     * 才返回成功汇总消息。</p>
+     *
+     * @param userList 待导入用户；不得为 null 或空列表
+     * @param isUpdateSupport 账号已存在时是否更新；重复账号分支需要非 null 值
+     * @param operName 执行导入的操作人标识
+     * @return 全部记录成功时的导入汇总消息
+     * @throws CustomException 用户列表为空，或至少一条记录导入失败时抛出
      */
     @Override
     public String importUser(List<SysUser> userList, Boolean isUpdateSupport, String operName)

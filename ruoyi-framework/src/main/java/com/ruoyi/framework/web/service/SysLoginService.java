@@ -38,13 +38,22 @@ public class SysLoginService
     private RedisCache redisCache;
 
     /**
-     * 登录验证
+     * 校验登录凭据并在认证成功后签发访问令牌。
      *
-     * @param username 用户名
-     * @param password 密码
-     * @param code 验证码
-     * @param uuid 唯一标识
-     * @return 结果
+     * <p>仅当验证码参数非空时才执行验证码校验；校验时会先删除 Redis 中对应的验证码，
+     * 因此验证码按一次性凭据处理。认证成功和失败都会异步提交登录日志记录。</p>
+     *
+     * <p>本方法不负责定义验证码是否必填，该策略需结合登录入口及验证码配置核实。</p>
+     *
+     * @param username 登录账号
+     * @param password 登录密码
+     * @param code 验证码；为空时跳过本方法中的验证码校验分支
+     * @param uuid 验证码缓存键的唯一标识；仅在验证码非空时使用
+     * @return 认证成功后创建的访问令牌
+     * @throws CaptchaExpireException 验证码缓存不存在或已过期时抛出
+     * @throws CaptchaException 验证码不匹配时抛出
+     * @throws UserPasswordNotMatchException 用户名或密码不匹配时抛出
+     * @throws CustomException 认证过程中发生其他异常时包装抛出
      */
     public String login(String username, String password, String code, String uuid)
     {

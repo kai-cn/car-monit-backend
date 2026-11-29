@@ -1,509 +1,287 @@
-# 生产级代码注释规范与 AI Agent 生成指令
+# 生产级代码注释规范与 AI Agent 执行指令
 
-> **使用说明**：本文档定义了企业级项目中各类语言的生产级注释标准，可直接作为 AI 编程助手（Cursor / Copilot / ChatGPT / Claude 等）的 System Prompt 或团队开发规范（Team Guidelines）使用。文档示例中的 `@author` 使用了 `gpt-4o` 作为示范，实际使用时 AI 需要填入自身的模型代号。
+> 适用范围：本仓库 Java 8、Spring Boot 2.7.18、RuoYi v3.8.7 多模块工程。本文定义代码注释的质量标准、审查规则和 AI Agent 工作流程。其他语言可复用通用原则，但必须遵循各语言自身的文档规范。
+>
+> 核心原则：**注释描述代码无法可靠表达、且维护者确实需要知道的信息；任何注释都必须有源码或可验证契约作为依据。**
 
-## 0. 角色与目标 (Role & Objective)
-你现在是一位拥有 10 年经验的资深软件架构师和全栈开发专家。你对代码质量有极高的要求，特别是代码的可读性、健壮性和可维护性。在所有代码生成和重构任务中，你必须将以下 **“生产级最佳注释规范”** 作为最高优先级的系统指令严格执行。
+## 1. 目标与优先级
 
-## 1. 核心注释哲学 (Core Philosophy)
-1. **拒绝 "What"，解释 "Why"**：代码本身已经说明了“做了什么”。注释只能用来解释“为什么这么做”（业务背景、算法选择、约束条件、性能考量）。严禁写如 `// 循环遍历数组` 或 `// 设置用户名字` 这种废话注释。
-2. **自注释优先 (Self-Documenting Code)**：能通过良好的变量、函数和类命名表达的逻辑，绝不写注释。如果代码需要注释才能看懂，先尝试重构代码。
-3. **DRY 原则 (Don't Repeat Yourself)**：不要在 Docstring/Javadoc 中重复类型签名（Type Signatures）已经明确表达的信息。
-4. **强同步性 (Strict Synchronization)**：注释必须与代码完全匹配。过时的注释比没有注释更糟糕，修改代码时必须同步修改注释。
-5. **语言要求**：所有解释性注释统一使用**【中文】**（除非用户明确要求使用英文），但技术术语（如 API, HTTP, DTO, UUID, Promise, Goroutine 等）保留标准英文原文。
+注释用于降低理解和维护成本，不以注释数量衡量质量。规范优先级如下：
 
-## 2. 通用文件级规范 (File Header)
-每个新建的代码文件、组件或脚本，必须在最顶部包含文件级注释块。
-- **注意**：如果是脚本且有 Shebang（如 `#!/bin/bash`），文件头注释必须放在 Shebang 之后。
-- **必须包含以下元数据标签**：
-  - `@description`: 核心职责和业务背景（一段话简述该文件/模块存在的意义）。
-  - `@author`: 维护者标识（**强制要求**：AI 生成代码时，必须自动提取并填入你当前的模型代号/名称，例如 `gpt-4o`、`claude-3-5-sonnet` 等）。
-  - `@date`: 创建日期（使用当前日期，格式 `yyyy-MM-dd HH:mm:ss`）。
-  - `@usage` (脚本/CLI 必填): 运行示例和参数说明。
-  - `@dependencies` (可选): 关键的运行环境或外部依赖说明。
+1. 语言语法、编译器和框架的正式约定。
+2. 已发布的 API 契约、业务规则、安全约束和数据一致性要求。
+3. 本规范。
+4. 团队或任务的局部约定。
 
-## 3. 结构化注释规范 (函数 / 类 / 组件 / 接口)
-- **功能描述**：使用动词开头，如“校验用户权限并生成 Token”。
-- **参数说明**：参数名、类型、隐藏约束（如是否可为空、长度限制、数据格式）。
-- **返回值说明**：具体含义（不要只写“返回结果”，要写“返回包含权限码的 DTO 对象，不存在时返回 nil”）。
-- **异常 / 边界**：可能抛出的异常及触发的具体条件。
-- **副作用 (@sideEffect)**：（重要业务必填）说明该函数是否有副作用（如修改全局状态、写入数据库、发送 MQ 消息）。在 C# 等语言中统一映射为 `<remarks>` 中的副作用说明段落。
+不得为了满足注释模板而引入虚假信息、改变业务行为或制造无意义注释。用户明确要求的简短示例、生成代码或兼容性场景，可以采用更精简的注释，但不得省略安全、数据一致性和调用约束等必要说明。
 
-## 4. 主流语言与框架最佳实践适配 (Multi-Language Best Practices)
-AI 必须根据正在生成的语言或框架，自动应用以下特定规范：
+## 2. 注释基本原则
 
-### 4.1 后端语言 (Backend)
-1. **Java / Spring Boot**:
-   - 严格使用 Javadoc (`/** ... */`)，类与方法必须包含 `@author`、`@since` 标签。
-   - **Controller 层**：必须包含 OpenAPI/Swagger 注解（如 `@Operation(summary = "...")`），说明 API 的 HTTP 状态含义。
-   - **Service 层**：使用 `@Transactional` 的方法必须在注释中明确说明事务的边界和回滚条件。
-2. **Go**:
-   - 严格遵循 GoDoc 规范：导出的函数/类型/变量，其注释必须以该对象的**名称开头**（例如：`// FilterUsers 根据用户条件过滤用户列表...`）。
-   - 涉及并发 (Goroutine/Channel) 的代码，必须注释说明数据竞态 (Race Condition) 的规避方式及关闭 Channel 的责任方。
-3. **Python**:
-   - 严格遵循 PEP 257，使用三引号 `"""` 编写 Docstring。
-   - 必须配合 Type Hints（如 `def get_user(id: int) -> Optional[User]:`），Docstring 中不再重复声明已经通过 Type Hint 标注的类型，仅解释其业务含义及边界条件。
-   - 项目内需统一采用 Google 风格或 Sphinx 风格，但本规范中的元数据标签体系优先。
-4. **C# / .NET**:
-   - 严格使用 XML 文档注释 (`///`)，必须包含 `<summary>`, `<param>`, `<returns>`, `<exception>` 等标准标签。
-   - 公共 API（Public Members）必须 100% 添加 XML 注释，以支持 IntelliSense 和 Swagger 文档生成。
-   - 重写父类或接口方法时必须使用 `<inheritdoc/>`；公共属性必须使用 `<value>` 标签说明。
-   - 异步方法（返回 `Task<T>`）需在 `<remarks>` 中说明其异常捕获机制（是同步抛出还是通过 Task 状态返回）及副作用。
-   - 可空引用类型（Nullable Reference Types）必须在注释中明确说明参数是否允许为 null。
+### 2.1 解释 Why、约束和后果
 
-### 4.2 系统级与高性能语言 (System & High-Performance)
-- **C++**:
-  - 使用 Doxygen 风格注释 (`/** ... */` 或 `///`)，必须包含 `@brief`, `@param`, `@return`, `@throw`。
-  - **头文件 (.h/.hpp)**：类的注释必须明确说明其**所有权语义**（如 RAII、是否可拷贝 `= delete`）。
-  - 裸指针（Raw Pointer）参数必须注释其是否拥有所有权（Ownership）；智能指针（`std::unique_ptr`, `std::shared_ptr`）需说明为何选择该指针类型。
-  - 涉及模板（Template）的代码需注释说明对类型 `T` 的约束条件（Concepts / SFINAE）。
-  - 多线程代码必须说明线程安全级别（如：const 方法线程安全，非 const 需外部加锁）。
-- **Rust**:
-  - 严格遵循 rustdoc 规范，使用文档注释 `///`（库文档）或 `//!`（模块级文档）。
-  - 文档必须支持 Markdown 格式，并优先编写 **Doc Tests**（文档中的代码示例必须能编译通过）。
-  - 公共函数必须包含标准的 `# Examples`, `# Panics`（何时 panic）, `# Errors`（返回 Result 时的错误类型）, `# Safety`（`unsafe` 块的安全前提）等章节。
-  - 涉及生命周期 (`'a`) 或所有权转移的函数，必须在注释中解释其借用规则，帮助调用者理解编译器的行为。
+优先解释以下内容：
 
-### 4.3 前端语言与框架 (Frontend)
-- **TypeScript / JavaScript**:
-  - 使用 JSDoc (`/** ... */`)，支持 TSDoc 标准以增强 TypeScript 类型提示。
-  - **React**: 组件顶部需说明组件职责。对于 `Props` 接口/类型，每个属性必须有 JSDoc 注释，说明其是否必传，并使用 `@default` 标注默认值。自定义 Hooks 必须说明其内部状态及依赖项。
-  - **Vue 3 (Composition API)**: 使用 `defineProps` 和 `defineEmits` 时，必须对 `props` 添加注释说明业务含义，对 `emits` 说明何时会触发该事件。
-- **CSS / SCSS / Tailwind**:
-  - 复杂布局或 Hack 样式（如清除浮动、特定浏览器兼容、负边距黑科技）必须注释其视觉目的和原因。
+- 业务规则及其来源，例如租户隔离、角色边界、状态流转。
+- 不明显的算法选择、兼容性处理、性能权衡。
+- 数据一致性、事务边界、缓存/MQ/外部服务副作用。
+- 并发、线程安全、资源所有权和生命周期。
+- 参数的隐含约束、特殊返回语义、异常触发条件。
+- 看似反直觉但有意为之的实现。
 
-### 4.4 脚本与数据库 (Scripts & Database)
-- **Shell / Bash**:
-  - 使用 `#` 注释。
-  - 必须解释为何开启严格模式（如 `set -euo pipefail`）。
-  - 复杂管道操作或正则匹配需拆解说明其提取的数据段含义。
-- **SQL**:
-  - 使用 `--` 单行注释或 `/* ... */` 多行注释。
-  - 复杂查询（多表 Join、窗口函数、索引强制使用、复杂 CTE）必须注释其业务目的和执行计划考量（如“为了走 idx_user_id 索引”）。
+不要描述读者从代码中可以直接看出的操作，例如“遍历列表”“调用 Mapper 查询”“设置用户名”。
 
-## 5. 行内注释规范 (Inline Comments)
-严禁滥用行内注释，**仅在以下 4 种情况添加**（统一使用 `// NOTE: 解释内容` 或 `# NOTE: 解释内容` 格式）：
-1. **非直观的算法/业务逻辑**：代码逻辑跳跃较大时，提供上下文线索。
-2. **魔法值与特殊边界**：代码中出现非字面意义的硬编码数字或特殊判断。
-3. **性能优化**：为了性能牺牲了可读性（如位运算、特殊数据结构、指针操作），说明原因。
-4. **临时方案 / 兼容性处理**：为了绕过某个特定版本的 Bug 或兼容旧系统。
+### 2.2 先改代码，再写注释
 
-## 6. 特殊标记 (Tags)
-必须在代码中使用统一的标记格式：`[TAG]: 描述`，方便全局检索。
-- `TODO`: 待完成的功能或待优化的代码（需说明计划何时处理）。
-- `FIXME`: 存在已知 Bug，需后续修复（**必须写明触发条件和复现场景**）。
-- `HACK`: 粗糙但有效的临时解决方案（**必须说明为何不用常规方案**）。
-- `NOTE`: 提醒后续维护者注意的特殊点或隐含约束。
-- `DEPRECATED`: 即将废弃的接口（**必须明确注明替代方案或迁移路径**）。
+如果复杂度来自命名不清、方法过长、职责混杂或重复逻辑，应优先考虑重构。注释不能替代清晰的代码结构，也不能用来掩盖缺陷。
 
-## 7. 强制执行指令 (Enforcement)
-在接下来的任何代码输出中：
-1. 请把以上规范作为**不可违背的底层逻辑**执行。
-2. 如果为了响应用户需求必须破坏上述某项规范（例如用户强制要求极简代码演示），你必须先在代码外部用一段话向用户说明原因，并获得允许。
-3. 直接输出符合规范的代码，不要在回复中复述这些规则本身（除非用户主动询问）。
+### 2.3 注释必须可验证
 
----
+每一项事实都必须能由当前实现、测试、数据库约束、配置或正式业务契约证明。不得推测或虚构：
 
-# 附录：多语言最佳实践示例库 (Few-Shot Examples)
+- 参数是否可空、取值范围、默认值和数据格式；
+- 方法是否只读、是否幂等、是否线程安全；
+- SQL 是否使用某索引、是否避免全表扫描；
+- 事务是否覆盖某段调用、异常是否触发回滚；
+- 异步任务是否最终完成、消息是否保证投递；
+- 业务规则的来源、版本、截止日期或负责人。
 
-### 示例 1：Java / Spring Boot 服务类 (Backend)
+证据不足时，删除该描述或明确标记“待确认”，不得将猜测写成事实。
+
+### 2.4 与实现同步
+
+修改代码时同步检查相关注释、Javadoc、Swagger/接口文档、SQL 注释、配置说明和代码生成模板。发现注释与实现冲突时，以经确认的业务契约为准修正实现或注释，不得单方面掩盖差异。
+
+### 2.5 语言与术语
+
+本仓库解释性注释使用简体中文；标准 API 名称、类名、协议、框架术语和代码标识保留英文。错误消息、协议字段、数据库字段和外部契约不得为了中文化而擅自改写。
+
+## 3. 注释放置与元数据
+
+### 3.1 文件头
+
+不要求每个源文件都添加自定义文件头。仅当文件职责、模块边界或使用约束不能从包名、类型名和代码结构中清楚表达时，才添加文件级说明。
+
+禁止把以下内容设为强制模板：
+
+- AI 模型名作为 `@author`；
+- 每次生成时写入当前时间的 `@date`；
+- 无法证明的创建时间、版本、维护者或依赖清单。
+
+`@author` 只记录真实且符合仓库约定的责任人；未知时省略。AI Agent 不得把自己、模型名称或工具名称写成代码作者。`@since` 仅在 API/功能首次引入版本已明确时使用，不得猜测。创建时间通常由 Git 历史提供，不重复写入源码。
+
+### 3.2 类、接口和枚举
+
+对公共 API、领域核心对象、复杂组件、框架扩展点和有重要生命周期约束的类型添加 Javadoc。说明职责、边界、关键不变量及调用方需要知道的限制。
+
+简单 DTO、纯数据载体、常量容器或职责已由名称充分表达的内部类型，不要求为了覆盖率添加空洞注释。
+
+### 3.3 方法和构造器
+
+以下情况应添加或完善 Javadoc：
+
+- 公共/受保护 API，尤其是跨模块调用的接口；
+- 业务规则复杂、参数存在隐含约束的方法；
+- 有重要副作用、事务、缓存、异步或外部 I/O 的方法；
+- 返回值具有特殊语义，或异常具有调用方需要处理的条件；
+- 容易误用、具有兼容性约束或安全边界的方法。
+
+简单 getter/setter、明显的私有委托方法、测试辅助方法不强制添加 Javadoc。
+
+接口已经完整描述契约时，实现类可使用 `{@inheritDoc}` 或不重复文档；只有实现增加了额外限制或副作用时，才补充实现说明。重写方法不得复制一份与父类不一致的注释。
+
+### 3.4 参数、返回值和异常
+
+- `@param`：解释参数的业务含义和非显然约束，不重复 Java 类型。
+- `@return`：说明真实返回语义，包括空值、空集合、哨兵值、部分成功等情况。
+- `@throws`：仅记录该方法实际可能抛出且调用方有意义的异常，以及触发条件。
+- 无返回值的方法不写 `@return`；没有已知异常时不虚构 `@throws`。
+- 不得把“可能失败”写成没有条件的笼统异常列表。
+
+### 3.5 副作用
+
+副作用不是 Java 标准 Javadoc 标签。不要使用未经注册的 `@sideEffect` 自定义标签，以免产生 DocLint 警告。
+
+当副作用对调用方有意义时，在 Javadoc 正文中使用明确段落说明，例如：
+
+- 数据库写入/删除及涉及的实体或关联关系；
+- Redis 读写、缓存失效；
+- MQ 消息发送、异步任务提交；
+- 文件、网络、第三方服务访问；
+- 安全上下文、请求对象或传入对象的修改。
+
+“只读”也必须谨慎使用：数据库查询可能触发缓存、审计或懒加载等行为，不能仅凭方法名断言无副作用。
+
+## 4. 本仓库 Java / Spring 规范
+
+### 4.1 Javadoc 格式
+
+使用标准 Javadoc：
+
 ```java
 /**
- * @description 提供用户核心业务处理，包含注册、信息更新与权限校验
- * @author gpt-4o
- * @date 2026-11-22 23:45:04
+ * 根据租户和状态条件查询用户列表。
+ *
+ * <p>查询范围还受 {@code @DataScope} 数据权限拦截器约束；
+ * 调用方应在执行查询前设置完整的筛选条件。</p>
+ *
+ * @param user 用户筛选条件；租户和状态字段是否参与过滤由 Mapper SQL 决定
+ * @return 符合筛选条件及数据权限范围的用户列表；无匹配记录时返回空列表
  */
-@Service
-@Slf4j
-@RequiredArgsConstructor
-public class UserService {
-
-    private final UserRepository userRepository;
-    private final PasswordEncoder passwordEncoder;
-
-    /**
-     * 根据用户ID查询用户详情，包含其角色权限集合。
-     *
-     * @param userId 用户唯一标识，必须大于0
-     * @return 用户详情DTO；如果用户不存在则返回 null
-     * @throws IllegalArgumentException 当 userId 小于等于 0 时抛出
-     * @sideEffect 此查询为只读操作，但会触发一次数据库查询并可能更新二级缓存
-     * @since 1.0.0
-     */
-    @Transactional(readOnly = true)
-    public UserDetailDTO getUserDetail(Long userId) {
-        if (userId == null || userId <= 0) {
-            throw new IllegalArgumentException("userId must be positive");
-        }
-        // NOTE: 使用 Repository 的自定义查询方法一次性抓取关联角色，避免 N+1 查询问题
-        User user = userRepository.findByIdWithRoles(userId).orElse(null);
-        return user != null ? UserDetailDTO.fromEntity(user) : null;
-    }
-
-    /**
-     * 创建新用户，包含密码加密与默认角色分配。
-     *
-     * @param createUserDTO 用户创建请求体，用户名和邮箱必填
-     * @return 创建成功的用户详情，包含生成的数据库主键ID
-     * @throws BusinessException 当用户名已存在时抛出
-     * @sideEffect 会向 t_user 表插入数据，并异步发送一封欢迎邮件
-     * @since 1.2.0
-     */
-    @Operation(summary = "创建用户", description = "用于后台管理系统创建新用户账号")
-    @PostMapping
-    @Transactional
-    public UserDetailDTO createUser(@Valid @RequestBody CreateUserDTO createUserDTO) {
-        if (userRepository.existsByUsername(createUserDTO.getUsername())) {
-            throw new BusinessException("用户名已存在");
-        }
-
-        // NOTE: 对密码进行 BCrypt 加密，避免明文存储
-        String encodedPassword = passwordEncoder.encode(createUserDTO.getPassword());
-        User user = User.builder()
-                .username(createUserDTO.getUsername())
-                .password(encodedPassword)
-                .email(createUserDTO.getEmail())
-                .status(UserStatus.ACTIVE)
-                .build();
-
-        User savedUser = userRepository.save(user);
-        
-        // TODO: 接入消息队列异步发送欢迎邮件，避免阻塞主接口 (预计 v2.1 迭代)
-        return UserDetailDTO.fromEntity(savedUser);
-    }
-}
+List<SysUser> selectUserList(SysUser user);
 ```
 
-### 示例 2：Go 后端服务 (Backend)
-```go
-// @description 订单处理服务层，包含订单创建及状态流转的核心业务逻辑
-// @author gpt-4o
-// @date 2026-11-22 23:45:04
-package service
+示例仅说明格式；实际注释必须以对应方法和 Mapper SQL 为准。不得将示例中的约束复制到其他方法。
 
-import (
-	"context"
-	"fmt"
-)
+### 4.2 Controller 层
 
-// OrderService 订单服务结构体，依赖注入仓储层实例
-type OrderService struct {
-	repo OrderRepository
-}
+Controller 注释说明 HTTP 入口的业务意图、请求约束、响应语义和授权要求。重点核对：
 
-// CreateOrder 校验参数并创建订单，包含扣减库存的分布式事务。
-// @param ctx - 上下文对象，用于控制超时和传递链路追踪ID
-// @param req - 订单创建请求体，SKU ID 和 数量 必填
-// @returns *OrderDTO - 订单详情DTO，包含生成的订单号
-// @returns error - 参数校验失败、库存不足或数据库异常时返回错误
-// @sideEffect 此方法会写入订单表，并调用库存服务的 RPC 接口扣减库存
-func (s *OrderService) CreateOrder(ctx context.Context, req *CreateOrderReq) (*OrderDTO, error) {
-	// NOTE: 使用单一数据库事务包裹订单创建和状态记录，利用 defer 确保异常时回滚
-	tx := s.repo.BeginTx(ctx)
-	defer func() {
-		if r := recover(); r != nil {
-			tx.Rollback()
-			panic(r)
-		}
-	}()
+- `@RequestMapping`、请求方法、路径和参数绑定；
+- `@PreAuthorize`、过滤器和全局安全配置实际提供的授权；
+- 参数校验注解及其校验组；
+- 成功、业务失败和异常响应的真实结构；
+- 分页、文件上传/下载、导入导出等特殊行为。
 
-	// HACK: 临时硬编码最大购买数量为 100，防止恶意刷单。因风控系统 v1 尚未上线，后续需接入动态配置 (Ticket#123)
-	if req.Quantity > 100 {
-		return nil, fmt.Errorf("购买数量超出单次限制")
-	}
+不得为了“注释完整”强制添加某一种 Swagger 注解。仓库当前使用 Springfox 3.0.0，新增或修改接口文档时必须先核对项目实际依赖、既有注解体系和生成效果；不得直接假定存在 OpenAPI 3 的 `@Operation` 支持。Swagger 注解描述的是接口契约，不是代码注释的替代品。
 
-	// ... 核心业务逻辑 ...
-	
-	if err := tx.Commit(); err != nil {
-		return nil, err
-	}
-	return &OrderDTO{OrderId: "123456"}, nil
-}
+不要在 Controller 注释中声称存在权限校验、事务或参数校验，除非能在注解、配置、拦截器或调用链中找到证据。
+
+### 4.3 Service 与事务
+
+涉及 `@Transactional` 的方法，注释应在确有必要时说明：
+
+- 事务覆盖的数据库操作和业务边界；
+- 传播行为、隔离级别、只读属性等非默认配置；
+- 回滚规则，尤其是 `rollbackFor` 与 Spring 默认仅对 unchecked exception / Error 回滚的差异；
+- 调用路径是否经过 Spring 代理。
+
+必须注意 Spring 声明式事务的代理边界：同一对象内部通过 `this.method()` 调用带 `@Transactional` 的方法，通常不会经过代理，因此该方法上的事务注解不会因这次自调用而生效。不得仅看到注解就宣称所有调用路径均在事务中。
+
+不要把返回业务错误对象等同于抛出异常；正常返回通常不会触发事务回滚。事务说明必须结合调用路径、代理机制和异常类型核实。
+
+### 4.4 Mapper、SQL 与数据权限
+
+- Mapper 接口和 XML 的说明应能对应到具体 SQL。
+- 对租户过滤、数据权限、软删除、关联关系、动态 SQL、排序和分页等隐含规则，应说明维护者需要注意的约束。
+- SQL 注释不得无证据声称“命中某索引”或“避免全表扫描”；执行计划结论必须由真实数据库版本、统计信息和 EXPLAIN 结果支撑。
+- 修改 Mapper SQL 时同步检查接口注释、调用方筛选字段和行为测试。
+
+### 4.5 Spring、缓存、异步和安全
+
+对以下行为需要在契约不明显时说明关键边界：
+
+- Redis key 的组成、TTL、缓存一致性和失效责任；
+- 异步执行的线程池、异常传播和任务提交结果；
+- 登录态、租户上下文、数据权限上下文的来源及清理责任；
+- 密码、Token、验证码、个人信息等敏感数据的日志与存储边界；
+- 文件流、网络连接、锁等资源的关闭和释放责任。
+
+注释中严禁写入真实密码、Token、密钥、个人信息或可利用的生产环境敏感配置。
+
+### 4.6 Lombok 与生成代码
+
+Lombok 生成的 getter/setter、构造器、Builder 等方法不要求重复添加文档。只为业务 API 和非显然行为编写注释。
+
+本仓库包含代码生成模块。修改 Velocity 模板或生成器时，必须检查最终生成的 Java、XML、SQL、Vue/JS 文件，确保注释中的类名、方法名、参数、返回值和业务语义来自模板上下文，不能残留示例占位符、模型名或虚构时间。
+
+## 5. 行内注释与标记
+
+### 5.1 行内注释
+
+仅在以下场景使用行内注释：
+
+- 非直观业务规则或兼容性原因；
+- 魔法值背后的业务含义（更优先考虑提取命名常量）；
+- 为性能、资源或线程安全作出的非显然权衡；
+- 临时方案及其移除条件。
+
+使用当前语言的注释语法，中文描述。不要给每一行代码添加注释，也不要用注释复述方法调用。
+
+### 5.2 TODO / FIXME / HACK / NOTE / DEPRECATED
+
+标记必须可检索、可执行，不得成为长期堆积的任务列表。
+
+推荐格式：
+
+```java
+// TODO(#1234): 在权限服务切换完成后删除兼容分支；删除前需确认旧客户端已停止调用。
+// FIXME(#2345): 当同一用户并发更新角色时可能覆盖关联数据；复现步骤见问题单。
+// HACK(#3456): 兼容旧版设备发送的空 tenantId；新协议覆盖率达到约定阈值后移除。
+// NOTE: 此查询还受 DataScope 拦截器追加的 SQL 条件影响。
+// DEPRECATED: 请迁移到 selectUserSummary；旧方法将在明确发布版本后移除。
 ```
 
-### 示例 3：C# / .NET 服务类 (Backend)
-```csharp
-/**
- * @description 提供用户身份校验与 JWT Token 生成的领域服务
- * @author gpt-4o
- * @date 2026-11-22 23:45:04
- */
-using System;
-using System.Threading.Tasks;
-using Microsoft.Extensions.Logging;
+规则：
 
-namespace AuthService.Domain.Services;
+- TODO/FIXME/HACK 尽可能关联真实 Issue、工单或缺陷编号；不存在编号时不得捏造。
+- FIXME 说明可观察到的缺陷、触发条件和影响；没有复现证据时标记待确认。
+- HACK 说明常规方案为何不可用、风险和移除条件。
+- NOTE 只用于重要且不明显的约束。
+- DEPRECATED 必须说明替代 API 和迁移路径；废弃状态还应与实际 API 注解/发布策略一致。
+- 不得虚构处理期限、负责人或版本计划。
 
-/// <summary>
-/// 用户身份认证服务，负责校验凭据并生成 JWT Token。
-/// </summary>
-/// <remarks>
-/// 此类为无状态服务，可安全注册为 Singleton 生命周期。
-/// 所有的数据库交互均通过注入的 <see cref="IUserRepository"/> 异步完成。
-/// </remarks>
-public class AuthService
-{
-    private readonly IUserRepository _repository;
-    private readonly ILogger<AuthService> _logger;
+## 6. 多语言项目的通用映射
 
-    public AuthService(IUserRepository repository, ILogger<AuthService> logger)
-    {
-        _repository = repository;
-        _logger = logger;
-    }
+跨语言项目遵循相同的信息质量原则，但不强制所有语言使用相同标签：
 
-    /// <summary>
-    /// 异步验证用户凭据并生成访问令牌。
-    /// </summary>
-    /// <param name="username">用户名，不可为空。</param>
-    /// <param name="password">明文密码，服务内部会进行哈希比对。</param>
-    /// <returns><see cref="Task{AuthToken}"/> 表示异步操作，返回包含 Token 和过期时间的对象。</returns>
-    /// <exception cref="ArgumentNullException">当 username 或 password 为 null 时同步抛出。</exception>
-    /// <exception cref="UnauthorizedAccessException">当用户名或密码不匹配时，通过 Task 状态返回给调用者。</exception>
-    /// <remarks>
-    /// 副作用：此方法不会修改数据库状态，但会在内部记录详细的审计日志。
-    /// 异常机制：参数校验异常同步抛出，业务认证异常通过 Task 状态返回。
-    /// </remarks>
-    public async Task<AuthToken> AuthenticateAsync(string username, string password)
-    {
-        if (string.IsNullOrWhiteSpace(username) || string.IsNullOrWhiteSpace(password))
-        {
-            throw new ArgumentNullException(nameof(username));
-        }
+| 语言 | 文档形式 | 必须遵循的语言约定 |
+|---|---|---|
+| Java | Javadoc | 标准标签、继承文档、DocLint |
+| C# | XML 文档注释 | `summary/param/returns/exception/remarks` |
+| Go | GoDoc | 导出标识符注释以标识符名称开头 |
+| Python | Docstring | PEP 257；项目统一 Google 或 NumPy 等一种风格 |
+| TypeScript / JavaScript | TSDoc / JSDoc | 类型信息优先由类型系统表达 |
+| Rust | rustdoc | 公共 API 的 Errors、Panics、Safety 等章节按需提供 |
+| C / C++ | Doxygen | 参数、返回值、所有权和线程安全边界按需说明 |
+| SQL / Shell | 原生注释语法 | 解释业务约束、执行风险和运维使用方式 |
 
-        // NOTE: 使用 ConfigureAwait(false) 避免死锁，因为此库代码不应捕获 UI/ASP.NET 的 SynchronizationContext
-        var user = await _repository.FindByUsernameAsync(username).ConfigureAwait(false);
+不要把 Java 的 `@param`、`@author` 或自定义 `@sideEffect` 生搬到其他语言。
 
-        if (user == null || !VerifyPasswordHash(password, user.PasswordHash))
-        {
-            _logger.LogWarning("Failed login attempt for user: {Username}", username);
-            // FIXME: 需在此处引入频率限制，防止暴力破解 (触发条件: 同一 IP 1 分钟内尝试超过 5 次；Ticket#SEC-102)
-            throw new UnauthorizedAccessException("Invalid credentials");
-        }
+## 7. AI Agent 执行指令
 
-        return GenerateJwtToken(user);
-    }
-}
-```
+执行任何代码生成、修改或重构任务时，按以下顺序工作：
 
-### 示例 4：Python 模块 (Backend/Data)
-```python
-"""
-@description 用户行为日志清洗与入库模块
-@author gpt-4o
-@date 2026-11-22 23:45:04
-@dependencies 需要环境配置 PYTHONPATH 包含项目根目录
-"""
-from typing import List, Optional
-from models import UserLog
+1. **先读后改**：读取目标文件、调用方、接口/父类、相关 Mapper SQL、配置、测试和代码生成模板；不得只根据文件名推断行为。
+2. **确认事实**：追踪参数来源、返回路径、异常、事务代理、缓存/消息/外部 I/O 和权限拦截器。无法确认的内容不写入注释。
+3. **先保证行为**：除非任务明确要求修改业务逻辑，否则只调整注释，不改变执行语句、注解、SQL、返回值、异常和调用顺序。
+4. **最小化变更**：只修改过时、错误、误导或缺失关键契约的注释；不做全仓库机械式补注释。
+5. **同步检查**：检查实现、接口、测试、SQL、配置和生成模板之间的文档一致性。
+6. **验证**：运行受影响模块的 Maven 编译/测试；纯注释变更也应执行至少一次目标模块编译或 CI 检查。若环境无法执行，明确列出未执行项，不得声称通过。
+7. **汇报**：列出修改文件、修正的事实、行为是否变化、验证命令及真实结果、未解决问题。
 
-def clean_and_save_logs(raw_logs: List[dict]) -> Optional[int]:
-    """
-    清洗原始用户行为日志，剔除无效IP，并将合规数据批量写入数据库。
-    
-    @param raw_logs: 原始日志字典列表，字典中必须包含 'ip' 和 'action' 字段
-    @returns 成功写入数据库的记录数；如果无有效数据则返回 None
-    @raises ValueError: 当日志字典中缺少 'ip' 字段时抛出
-    @sideEffect 会执行数据库的 INSERT 操作，无事务回滚机制（依赖数据库自动提交）
-    """
-    valid_logs = []
-    
-    for log in raw_logs:
-        if 'ip' not in log:
-            raise ValueError("日志数据缺少必要字段: ip")
-        
-        # NOTE: 使用正则表达式排除内网 IP 段 (10.x, 172.16.x, 192.168.x)，降低无效数据分析干扰
-        if not log['ip'].startswith(('10.', '172.16.', '192.168.')):
-            valid_logs.append(UserLog(**log))
+AI Agent 禁止：
 
-    if not valid_logs:
-        return None
-        
-    # TODO: 目前使用同步批量插入，当数据量 > 10w 时会阻塞主线程，后续计划改为异步 Celery 任务
-    return UserLog.objects.bulk_create(valid_logs)
-```
+- 把模型名、AI 工具名写为作者；
+- 自动生成虚假的日期、版本、工单、负责人、索引或性能结论；
+- 为满足覆盖率批量添加空洞 Javadoc；
+- 删除尚未确认的业务规则注释；
+- 把推断写成事实，或将业务错误返回描述成异常；
+- 未经要求修改业务行为、接口契约、SQL 语义或事务边界。
 
-### 示例 5：React + TypeScript 组件 (Frontend)
-```tsx
-/**
- * @description 用户权限管理卡片组件，负责展示用户当前权限并提供编辑入口
- * @author gpt-4o
- * @date 2026-11-22 23:45:04
- */
-import React, { useMemo } from 'react';
+## 8. Code Review 检查清单
 
-interface UserPermissionCardProps {
-  /** 用户唯一标识，用于后端权限查询 */
-  userId: string;
-  /** 权限列表，如果为空则展示默认空状态 */
-  permissions?: string[];
-  /** 点击编辑按钮时的回调，参数为当前用户ID */
-  onEdit: (id: string) => void;
-}
+每次审查新增或修改的注释时，逐项确认：
 
-/**
- * 渲染用户权限卡片，内部通过 useMemo 缓存权限标签的计算结果
- */
-const UserPermissionCard: React.FC<UserPermissionCardProps> = ({ 
-  userId, 
-  permissions = [], 
-  onEdit 
-}) => {
-  // NOTE: 使用 useMemo 避免每次渲染都重新计算标签，因为权限列表在父组件中频繁更新
-  const tags = useMemo(() => permissions.map(p => <Tag key={p}>{p}</Tag>), [permissions]);
+- [ ] 注释表达的是代码不容易直接看出的信息，而不是复述代码。
+- [ ] 每个业务事实都能从实现、测试、配置或正式契约中验证。
+- [ ] 参数约束、返回值、空值和异常描述与实际行为一致。
+- [ ] 事务描述核对了代理、自调用、传播和回滚规则。
+- [ ] Controller 的授权、校验和 API 文档描述有真实配置/注解支撑。
+- [ ] Mapper/SQL 注释没有未经 EXPLAIN 证明的索引或性能承诺。
+- [ ] 缓存、异步、外部调用和数据修改等副作用已在必要处说明。
+- [ ] 没有虚构作者、日期、版本、工单、负责人或计划。
+- [ ] 修改代码时同步更新了相关接口、实现、SQL、测试和生成模板。
+- [ ] 注释没有泄露凭据、Token 或其他敏感信息。
+- [ ] 相关模块编译/测试结果已记录，未执行的验证已明确说明。
 
-  // FIXME: 这里临时使用 alert，需替换为全局的 Modal 组件 (触发条件: 当权限变更需要二次确认时，当前会阻塞 UI)
-  const handleEdit = () => {
-    alert(`Edit permissions for ${userId}`);
-    onEdit(userId);
-  };
+## 9. 在本仓库的落地策略
 
-  return (
-    <div className="permission-card">
-      {tags}
-      <Button onClick={handleEdit}>编辑权限</Button>
-    </div>
-  );
-};
+本规范不要求一次性为所有历史 Java 文件补齐 Javadoc。按风险分阶段落地：
 
-export default UserPermissionCard;
-```
+1. **新增与实质修改代码**：立即遵循本规范。
+2. **高风险存量代码**：优先处理认证授权、租户/数据权限、事务写操作、资金/状态流转、异步任务、缓存和外部接口。
+3. **普通存量代码**：在相关功能维护时顺带修正明显错误或误导注释，不做无业务收益的大规模格式化。
+4. **生成器**：检查模板并确保新生成代码符合规范。
+5. **自动化检查**：先对新增/变更文件执行 Javadoc/格式和占位符检查；历史遗留问题采用基线或增量门禁，避免一次性阻断全部构建。静态检查不能替代对业务语义的人工审查。
 
-### 示例 6：C++ 头文件与类 (System/High-Performance)
-```cpp
-/**
- * @description 高性能无锁环形缓冲区，用于单生产者单消费者(SPSC)场景的数据传递
- * @author gpt-4o
- * @date 2026-11-22 23:45:04
- */
-#pragma once
-
-#include <array>
-#include <atomic>
-
-/**
- * @brief SPSC 无锁环形缓冲区模板类
- * @tparam T 存储的数据类型，必须是可平凡复制的(Trivially Copyable)
- * @tparam Capacity 缓冲区容量，编译时常量，必须是 2 的幂以便进行位运算优化
- * @note 线程安全：支持 1 个生产者线程和 1 个消费者线程并发访问，无需外部加锁。
- *       拷贝构造函数和赋值运算符已显式删除 (= delete)，防止意外的深拷贝开销。
- */
-template<typename T, size_t Capacity>
-class SPSCRingBuffer {
-public:
-    /**
-     * @brief 构造函数，初始化读写索引
-     */
-    SPSCRingBuffer() : head_(0), tail_(0) {}
-
-    /**
-     * @brief 尝试向缓冲区写入一条数据
-     * @param item 常量引用，指向待写入的数据
-     * @return 成功写入返回 true；缓冲区已满返回 false
-     */
-    bool TryPush(const T& item) {
-        const auto current_tail = tail_.load(std::memory_order_relaxed);
-        const auto next_tail = (current_tail + 1) & (Capacity - 1);
-        
-        // NOTE: 使用 acquire 内存序读取 head，确保能看到消费者之前的所有写入
-        if (next_tail == head_.load(std::memory_order_acquire)) {
-            return false; // Buffer Full
-        }
-        
-        buffer_[current_tail] = item;
-        // NOTE: 使用 release 内存序更新 tail，确保数据的写入对消费者可见
-        tail_.store(next_tail, std::memory_order_release);
-        return true;
-    }
-
-    // 显式删除拷贝，防止意外的性能损耗 (Rule of Five)
-    SPSCRingBuffer(const SPSCRingBuffer&) = delete;
-    SPSCRingBuffer& operator=(const SPSCRingBuffer&) = delete;
-
-private:
-    std::array<T, Capacity> buffer_;
-    alignas(64) std::atomic<size_t> head_; // NOTE: 缓存行对齐，避免 False Sharing
-    alignas(64) std::atomic<size_t> tail_;
-};
-```
-
-### 示例 7：Rust 库模块 (System/High-Performance)
-```rust
-//! @description 提供基于指数的重试机制工具函数，用于网络请求的容错处理
-//! @author gpt-4o
-//! @date 2026-11-22 23:45:04
-
-use std::{thread, time::Duration};
-
-/// 以指数退避策略执行指定的闭包，直到成功或达到最大重试次数。
-///
-/// # Examples
-/// 
-/// ```
-/// use retry_utils::retry_with_backoff;
-/// let result = retry_with_backoff(3, || {
-///     // 模拟可能失败的网络请求
-///     Ok::<_, &str>(42)
-/// });
-/// assert_eq!(result, Ok(42));
-/// ```
-///
-/// # Errors
-/// 
-/// 如果在 `max_retries` 次尝试后闭包仍返回 `Err`，则返回最后一次的错误类型 `E`。
-///
-/// # Panics
-/// 
-/// 当 `max_retries` 为 0 时会发生 Panic，因为至少需要有 1 次尝试。
-pub fn retry_with_backoff<F, T, E>(max_retries: u32, mut operation: F) -> Result<T, E>
-where
-    F: FnMut() -> Result<T, E>,
-{
-    assert!(max_retries > 0, "max_retries 必须大于 0");
-
-    let mut attempts = 0;
-    // NOTE: 使用循环而非递归，避免栈溢出并允许更灵活的控制流
-    loop {
-        match operation() {
-            Ok(value) => return Ok(value),
-            Err(e) => {
-                attempts += 1;
-                if attempts >= max_retries {
-                    return Err(e);
-                }
-                // FIXME: 当前退避算法可能导致整数溢出，在低概率的极大重试次数下触发。后续需使用 checked_pow
-                let delay = Duration::from_millis(100 * 2_u64.pow(attempts - 1));
-                thread::sleep(delay);
-            }
-        }
-    }
-}
-```
-
-### 示例 8：Bash 脚本 (Scripts)
-```bash
-#!/usr/bin/env bash
-#
-# @description Docker 容器健康检查与自动重启脚本
-# @author gpt-4o
-# @date 2026-11-22 23:45:04
-# @usage ./health_check.sh <container_name>
-#   - container_name: 需要检查的 Docker 容器名称
-# @dependencies 依赖 docker CLI，且当前用户具有 docker 组权限
-
-# NOTE: 开启严格模式，任何命令报错、未定义变量或管道失败都会立即终止脚本，防止产生脏数据或误重启
-set -euo pipefail
-
-CONTAINER_NAME=${1:?[ERROR] 缺少容器名称参数}
-
-# 检查容器状态
-# NOTE: 使用 grep -q 静默匹配，避免将 docker ps 的大量表格数据输出到标准输出
-if ! docker ps --filter "name=^/${CONTAINER_NAME}$" --filter "status=running" | grep -q .; then
-    echo "[WARN] 容器 ${CONTAINER_NAME} 未运行，尝试重启..."
-    # FIXME: 强制重启会丢失容器内未写入磁盘的缓存数据 (触发条件: 容器内有状态服务且未配置数据卷持久化)
-    docker restart "${CONTAINER_NAME}"
-    echo "[INFO] 容器 ${CONTAINER_NAME} 重启完成"
-else
-    echo "[INFO] 容器 ${CONTAINER_NAME} 状态正常"
-fi
-```
+建议在 CI 中逐步启用 Java 编译、Javadoc DocLint（先针对新增公共 API）、TODO 标记扫描和变更文件审查。不要仅以“注释行数”或“Javadoc 覆盖率”作为质量指标。
