@@ -79,6 +79,12 @@ public sealed class CarWarningInfoQuery
     public string? Flag { get; set; }
     /// <summary>当前日期 yyyyMMdd。</summary>
     public string? FlagTime { get; set; }
+    /// <summary>兼容 Java 前端历史拼写 queryRante；为空时列表默认为当天在线预警。</summary>
+    public string? QueryRante { get; set; }
+    /// <summary>设施编码多值输入；Controller 解析后转换为 CodeList。</summary>
+    public string? Code { get; set; }
+    /// <summary>抓拍设施类型：1 收费站、2 门架、3 服务区。</summary>
+    public string? Type { get; set; }
     /// <summary>逃费类型包含匹配（car_info.escaped_type）。</summary>
     public string? EscapedType { get; set; }
     /// <summary>车牌颜色编码（car_info.plate_color）。</summary>
