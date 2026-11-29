@@ -4,17 +4,19 @@ import cn.afterturn.easypoi.entity.ImageEntity;
 import cn.afterturn.easypoi.excel.ExcelExportUtil;
 import cn.afterturn.easypoi.excel.entity.TemplateExportParams;
 import cn.afterturn.easypoi.word.WordExportUtil;
+import com.alibaba.fastjson2.JSON;
 import com.ruoyi.base.domain.SuspiciousCarVO;
 import com.ruoyi.base.domain.TrailInfo;
 import com.ruoyi.common.annotation.Log;
 import com.ruoyi.common.constant.Constants;
 import com.ruoyi.common.core.controller.BaseController;
 import com.ruoyi.common.core.domain.AjaxResult;
+import com.ruoyi.common.core.redis.RedisCache;
 import com.ruoyi.common.core.page.TableDataInfo;
 import com.ruoyi.common.enums.BusinessType;
 import com.ruoyi.common.utils.CommonUtil;
 import com.ruoyi.common.utils.DateUtils;
-import com.ruoyi.common.utils.SecuritySHA1Utils;
+import com.ruoyi.common.utils.SuspiciousSyncSignatureUtils;
 import com.ruoyi.common.utils.file.ImageUtils;
 import com.ruoyi.manager.domain.CarSuspicious;
 import com.ruoyi.manager.domain.CarSuspiciousCheck;
@@ -27,6 +29,7 @@ import com.ruoyi.system.service.ISysFileService;
 import org.apache.poi.ss.usermodel.Workbook;
 import org.apache.poi.xwpf.usermodel.XWPFDocument;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
@@ -37,6 +40,8 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
+import java.util.concurrent.TimeUnit;
 
 /**
  * 可疑车辆Controller
@@ -62,6 +67,15 @@ public class CarSuspiciousController extends BaseController {
 
     @Autowired
     private ISysFileService sysFileService;
+
+    @Autowired
+    private RedisCache redisCache;
+
+    @Value("${suspicious-sync.secret:}")
+    private String suspiciousSyncSecret;
+
+    @Value("${suspicious-sync.allowed-clock-skew-ms:300000}")
+    private long suspiciousSyncAllowedClockSkewMs;
 
 
     /**
@@ -436,30 +450,79 @@ public class CarSuspiciousController extends BaseController {
      */
     @PostMapping("/syncSuspiciousCarTask")
     public AjaxResult syncSuspiciousCarTask(@RequestBody SuspiciousCarVO suspiciousCarVO) {
-        String signatureKey = suspiciousCarVO.getSignatureKey();
-        Long timeStamp = suspiciousCarVO.getTimeStamp();
-        String signature = suspiciousCarVO.getSignature();
-        if (CommonUtil.isNotBlank(signatureKey) && CommonUtil.isNotBlank(signature) && null != timeStamp) {
-            // 签名
-            String encode;
-            try {
-                encode = SecuritySHA1Utils.shaEncode(signatureKey + timeStamp);
-            } catch (Exception e) {
-                throw new RuntimeException(e);
-            }
-            if (!encode.equals(signature)) {
-                return AjaxResult.error("错误，签名验证失败！");
-            }
-        }else{
+        if (suspiciousCarVO == null
+                || suspiciousCarVO.getTimeStamp() == null
+                || !isCanonicalRequestId(suspiciousCarVO.getRequestId())
+                || CommonUtil.isBlank(suspiciousCarVO.getPayload())
+                || CommonUtil.isBlank(suspiciousCarVO.getSignature())) {
             return AjaxResult.error("参数错误");
         }
 
+        // Fail closed: this internal endpoint must never use a request-supplied signing key.
+        if (!SuspiciousSyncSignatureUtils.hasStrongSecret(suspiciousSyncSecret)
+                || suspiciousSyncAllowedClockSkewMs <= 0
+                || suspiciousSyncAllowedClockSkewMs > 3600000L) {
+            logger.error("可疑车辆内部同步 HMAC 密钥或时间窗口未正确配置");
+            return AjaxResult.error("内部同步认证未配置");
+        }
 
-        List<TrailInfo> trailInfoList = suspiciousCarVO.getTrailInfoList();
-        if (null !=trailInfoList && trailInfoList.size() > 0){
-             carSuspiciousService.syncSuspiciousCar("task",trailInfoList);
+        long now = System.currentTimeMillis();
+        long requestTime = suspiciousCarVO.getTimeStamp();
+        if (requestTime < now - suspiciousSyncAllowedClockSkewMs
+                || requestTime > now + suspiciousSyncAllowedClockSkewMs) {
+            return AjaxResult.error("请求已过期");
+        }
+
+        boolean validSignature;
+        try {
+            validSignature = SuspiciousSyncSignatureUtils.verify(
+                    suspiciousSyncSecret,
+                    requestTime,
+                    suspiciousCarVO.getRequestId(),
+                    suspiciousCarVO.getPayload(),
+                    suspiciousCarVO.getSignature());
+        } catch (Exception e) {
+            logger.error("可疑车辆内部同步 HMAC 验证异常", e);
+            return AjaxResult.error("签名验证失败");
+        }
+        if (!validSignature) {
+            return AjaxResult.error("签名验证失败");
+        }
+
+        // Each signed request ID can be accepted once across all backend instances.
+        Boolean firstUse = redisCache.setCacheObjectIfAbsent(
+                "security:suspicious-sync:nonce:" + suspiciousCarVO.getRequestId(),
+                "1",
+                suspiciousSyncAllowedClockSkewMs * 2,
+                TimeUnit.MILLISECONDS);
+        if (!Boolean.TRUE.equals(firstUse)) {
+            return AjaxResult.error("请求已处理");
+        }
+
+        List<TrailInfo> trailInfoList;
+        try {
+            trailInfoList = JSON.parseArray(suspiciousCarVO.getPayload(), TrailInfo.class);
+        } catch (Exception e) {
+            return AjaxResult.error("同步数据格式错误");
+        }
+        if (trailInfoList == null) {
+            return AjaxResult.error("同步数据格式错误");
+        }
+        if (!trailInfoList.isEmpty()) {
+            carSuspiciousService.syncSuspiciousCar("task", trailInfoList);
         }
         return AjaxResult.success();
+    }
+
+    private boolean isCanonicalRequestId(String requestId) {
+        if (requestId == null || requestId.length() != 36) {
+            return false;
+        }
+        try {
+            return UUID.fromString(requestId).toString().equalsIgnoreCase(requestId);
+        } catch (IllegalArgumentException e) {
+            return false;
+        }
     }
 
 
