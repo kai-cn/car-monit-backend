@@ -84,6 +84,13 @@
             <artifactId>ruoyi-generator</artifactId>
         </dependency>
 
+        <!-- JUnit 5：Controller 方法级授权回归测试 -->
+        <dependency>
+            <groupId>org.junit.jupiter</groupId>
+            <artifactId>junit-jupiter</artifactId>
+            <scope>test</scope>
+        </dependency>
+
     </dependencies>
 
     <build>
