@@ -9,6 +9,7 @@ namespace CarMonit.Api.Controllers;
 
 /// <summary>补缴处理明细管理入口，对应 Java /manager/aduitfree。</summary>
 /// <param name="service">补缴处理明细业务服务。</param>
+/// <param name="statisticsService">补缴金额和逃费统计业务服务。</param>
 [ApiController]
 [Route("/manager/aduitfree")]
 public sealed class CarAduitFreeController(ICarAduitFreeService service,IReplenishmentStatisticsService statisticsService) : ControllerBase
