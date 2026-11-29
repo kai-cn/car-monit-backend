@@ -73,6 +73,31 @@ public static class RuoYiJwtTokenValidator
             throw new ArgumentException("RuoYi 登录会话 UUID 格式无效。", nameof(uuid));
     }
 
+    /// <summary>按 Java TokenService 对外签发 HS512 JWT，payload 仅放 login_user_key。</summary>
+    /// <param name="sessionUuid">Redis LoginUser 会话 UUID。</param>
+    /// <param name="secret">Java token.secret 的 Base64 编码值。</param>
+    /// <returns>Java jjwt 0.9.1 可解析的 compact JWT。</returns>
+    public static string CreateToken(string sessionUuid, string secret)
+    {
+        ValidateSessionUuid(sessionUuid);
+        var key = Convert.FromBase64String(secret);
+        if (key.Length < 32)
+        {
+            throw new ArgumentException("JWT Base64 密钥解码后长度不足。", nameof(secret));
+        }
+
+        var header = Base64Url(JsonSerializer.SerializeToUtf8Bytes(
+            new Dictionary<string, string> { ["alg"] = "HS512", ["typ"] = "JWT" }));
+        var payload = Base64Url(JsonSerializer.SerializeToUtf8Bytes(
+            new Dictionary<string, string> { ["login_user_key"] = sessionUuid }));
+        var signingInput = $"{header}.{payload}";
+        var signature = HMACSHA512.HashData(key, Encoding.ASCII.GetBytes(signingInput));
+        return $"{signingInput}.{Base64Url(signature)}";
+    }
+
+    private static string Base64Url(byte[] value) =>
+        Convert.ToBase64String(value).TrimEnd('=').Replace('+', '-').Replace('/', '_');
+
     private static byte[] DecodeBase64Url(string value)
     {
         var base64 = value.Replace('-', '+').Replace('_', '/');
