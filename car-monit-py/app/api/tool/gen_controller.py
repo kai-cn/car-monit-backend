@@ -232,10 +232,11 @@ def gen_list(gen_table: GenTableParam) -> TableDataInfo:
 
 
 @router.get("/all/list", response_model=None)
+@pre_authorize_permi("tool:gen:list")
 def get_all_generate_table_list(gen_table: GenTableParam) -> AjaxResult:
     """获取列表. Java: ``@GetMapping("/all/list") public AjaxResult getAllGenerateTableList(...)``.
 
-    **没有** ``@PreAuthorize``（登录即可），也**没有** ``startPage()`` —— 返回全量。
+    需要 ``tool:gen:list`` 权限；不调用 ``startPage()``，因此返回全量。
     """
     return AjaxResult.success_data(_table_service().select_gen_table_list(gen_table))
 
@@ -272,6 +273,7 @@ def column_list(
 
 
 @router.post("/getColumnList", response_model=None)
+@pre_authorize_permi("tool:gen:list")
 def get_column_list(gen_table_column: GenTableColumn) -> TableDataInfo:
     """分页-获取字段列表信息. Java: ``@PostMapping("/getColumnList")``.
 
@@ -283,10 +285,11 @@ def get_column_list(gen_table_column: GenTableColumn) -> TableDataInfo:
 
 
 @router.post("/getAllColumnList", response_model=None)
+@pre_authorize_permi("tool:gen:list")
 def get_all_column_list(gen_table_column: GenTableColumn) -> AjaxResult:
     """获取字段列表信息. Java: ``@PostMapping("/getAllColumnList")``.
 
-    **没有** ``@PreAuthorize``（登录即可），也**没有** ``startPage()`` —— 返回全量。
+    需要 ``tool:gen:list`` 权限；不调用 ``startPage()``，因此返回全量。
     """
     return AjaxResult.success_data(
         _column_service().select_gen_table_column_list(gen_table_column)
