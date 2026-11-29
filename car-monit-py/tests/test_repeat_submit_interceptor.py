@@ -47,7 +47,7 @@ from app.common.core.domain.model.login_user import LoginUser
 from app.config.exception_handlers import register_exception_handlers
 from app.framework.aspectj import log_aspect
 from app.framework.interceptor import repeat_submit_interceptor as base
-from app.framework.interceptor.impl.same_url_data_interceptor import SameUrlDataInterceptor
+from app.framework.interceptor.impl.same_url_data_interceptor import SameUrlDataInterceptor, _param_map_json
 from app.framework.interceptor.repeat_submit_interceptor import (
     RepeatSubmitException,
     get_interceptor,
@@ -329,13 +329,15 @@ class TestParameterMapBranch:
         assert cached_params(repeat_submit_redis) == "{}"
 
     def test_query_comes_before_form_for_the_same_key(
-        self, interceptor: SameUrlDataInterceptor, repeat_submit_redis: Any
+        self, interceptor: SameUrlDataInterceptor
     ) -> None:
-        """先 query 后 form，键相同时 form 追加在后面（与 ``getParameterMap`` 一致）。"""
+        """先 query 后 form，参数表归一化顺序与 Java getParameterMap 一致。"""
         headers = {**AUTH, "Content-Type": "application/x-www-form-urlencoded"}
-        is_repeat(interceptor, make_request(query="a=1", headers=headers, body=b"a=2"))
+        request = make_request(query="a=1", headers=headers, body=b"a=2")
 
-        assert cached_params(repeat_submit_redis) == '{"a":["1","2"]}'
+        assert _await(_param_map_json(request)) == '{"a":["1","2"]}'
+        assert is_repeat(interceptor, make_request(query="a=1", headers=headers, body=b"a=2")) is False
+        assert is_repeat(interceptor, make_request(query="a=1", headers=headers, body=b"a=2")) is True
 
     def test_a_broken_utf8_body_does_not_blow_up(
         self, interceptor: SameUrlDataInterceptor
