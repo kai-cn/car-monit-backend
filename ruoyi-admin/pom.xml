@@ -110,7 +110,8 @@
                     </execution>
                 </executions>
                 <configuration>
-                    <dotGitDirectory>${maven.multiModuleProjectDirectory}/.git</dotGitDirectory>
+                    <!-- ruoyi-admin 位于仓库根目录下一层；显式回到 checkout 根目录，避免 Maven 在模块目录启动时把 .git 定位到 ruoyi-admin/.git。 -->
+                    <dotGitDirectory>${project.basedir}/../.git</dotGitDirectory>
                     <generateGitPropertiesFile>true</generateGitPropertiesFile>
                     <generateGitPropertiesFilename>${project.build.outputDirectory}/git.properties</generateGitPropertiesFilename>
                     <commitIdGenerationMode>full</commitIdGenerationMode>
