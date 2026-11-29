@@ -7,6 +7,7 @@ using System.Security.Claims;
 using CarMonit.Infrastructure.Security;
 using Microsoft.AspNetCore.Authorization;
 using NUnit.Framework;
+using Microsoft.Extensions.Options;
 
 namespace CarMonit.ContractTests;
 
@@ -36,6 +37,17 @@ public sealed class RuoYiRoleAuthorizationTests
 
         Assert.That(allowed.HasSucceeded, Is.True);
         Assert.That(denied.HasSucceeded, Is.False);
+    }
+
+    /// <summary>role: policy 名称会生成 RuoYi role requirement。</summary>
+    [Test]
+    public async Task PolicyProvider_CreatesRolePolicy()
+    {
+        var provider = new RuoYiPermissionPolicyProvider(Options.Create(new AuthorizationOptions()));
+        var policy = await provider.GetPolicyAsync("role:bigscreen");
+
+        Assert.That(policy, Is.Not.Null);
+        Assert.That(policy!.Requirements, Has.Some.TypeOf<RuoYiRoleRequirement>());
     }
 
     private static AuthorizationHandlerContext CreateContext(string existingRole, string requiredRole)
