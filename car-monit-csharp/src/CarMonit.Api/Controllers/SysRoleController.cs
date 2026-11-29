@@ -25,7 +25,9 @@ namespace CarMonit.Api.Controllers;
 public sealed class SysRoleController(ISysRoleService service) : ControllerBase
 {
     /// <summary>分页查询角色，并通过 @DataScope(deptAlias=d) 限定当前用户可见角色。</summary>
-    /// <param name="query">角色名称、权限标识、状态和创建日期筛选条件。</param>
+    /// <param name="query">角色名称、权限标识和状态筛选条件。</param>
+    /// <param name="beginTime">兼容 Java params.beginTime 的起始日期筛选。</param>
+    /// <param name="endTime">兼容 Java params.endTime 的结束日期筛选。</param>
     /// <param name="pageNum">一基页码。</param>
     /// <param name="pageSize">页大小，最大 200。</param>
     /// <param name="cancellationToken">MySQL 查询取消信号。</param>
