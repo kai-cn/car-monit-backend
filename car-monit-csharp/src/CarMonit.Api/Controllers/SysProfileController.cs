@@ -8,6 +8,7 @@ using System.Security.Claims;
 using CarMonit.Application.Abstractions;
 using CarMonit.Application.Configuration;
 using CarMonit.Domain.Contracts;
+using CarMonit.Infrastructure.Configuration;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
