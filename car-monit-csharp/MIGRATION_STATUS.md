@@ -17,12 +17,12 @@
 ## 已知兼容差异/未验收项
 
 - Java `/captchaImage` 是 Base64 图像协议，C# 当前渲染 PNG；需前端实际页面联调，字节格式不是 JPEG 等价。
-- Java `ExcelUtil` XLSX 导出尚未迁移；`/system/config/export`、`/system/dict/data/export`、`/system/dict/type/export` 当前 CSV，且设置了最大导出条数保护。
-- DataScope SQL builder 已迁移 scope 1-5 与参数化，但未接入尚未迁移的全部 CRUD controller。
+- Java `ExcelUtil` XLSX 导出仍有部分模块未迁移；/system/config/export、/system/dict/data/export、/system/dict/type/export 当前 CSV，SysPost 岗位导出已按 Java 列定义输出 XLSX。
+- DataScope SQL builder 已迁移 scope 1-5 与参数化，并已接入 SysUser 列表/详情；其它尚未迁移的 CRUD controller 仍需逐项接入。
 - 登录与菜单基于脱敏/契约样本测试，尚未与真实 Java Redis Fastjson 样本及 MySQL 数据进行跨进程互通。
 - Login audit async queue 尚未验证关闭时 drain、失败重试/死信和真实表 schema。
 - dict/type 和 dict/data 缓存、字典版本键尚未在生产共享 Redis 实例上做跨 Java/C# 差分。
-- 管理业务实体/接口仍缺：用户、部门、角色、菜单、岗位、通知、监控、定时任务、日志、代码生成、文件、车辆信息、可疑车辆、轨迹/警告、流程业务等。
+- 系统用户模块的列表、详情、增改、软删除、状态、重置密码及部门/角色/岗位关联核心写入已迁移；租户扩展路由和 Excel 导入导出待迁移。部门/角色/菜单管理尚为部分实现；通知、监控、定时任务、日志、代码生成、文件和流程业务等仍待迁移。
 - Java backend 有 79 个 Controller；现有 C# 只有部分认证、系统配置/字典、BigScreen/traffic endpoints。
 
 ## 数据架构约束
@@ -91,3 +91,14 @@
 - 密码按 Java CommonUtil.checkPassword 规则验证并以 BCrypt work factor 10 存储；普通用户资料更新不接受明文密码字段，密码更改走独立 resetPwd。
 - 删除采用 del_flag='1' 软删除并清理关系表；用户 ID 1 在所有变更端点受到超级管理员保护。
 - 真实 MySQL 并发唯一性、事务回滚、外键/索引及登录会话撤销尚需集成环境验证；此增量 CI 只覆盖构建、契约测试和依赖审计。
+
+
+## 2026-11-29 增量迁移记录（用户核心管理域）
+
+- SysUser 列表和详情已实现；详情返回角色/岗位选择器及已选关系，并对目标用户资料施加当前身份 DataScope。
+- 新增、编辑、删除、状态切换、重置密码端点已迁移，继续沿用 Java system:user:add/edit/remove/resetPwd 权限。
+- 新增/编辑的 sys_user、sys_user_role、sys_user_post 写入使用同一 MySQL 事务；编辑按 Java 顺序清理并替换关系，关联插入失败则回滚。
+- 新增/重置密码采用 Java CommonUtil 8-20 位强度规则与 BCrypt work factor 10；用户 ID 1 的管理员保护覆盖所有变更端点。
+- 新增部门 tenant_id 必须来自 sys_dept 主数据；已禁止客户端 tenant_id 在 dept.tenant_id 为空时回填。
+- CI 最近一次构建发现 SysUserRepository tenantId 条件表达式缺少显式 nullable 类型，已在后续修复提交中修正；以该修复提交的 Actions 结果作为当前最终状态。
+- 数据库并发唯一性、真实事务回滚、FK/索引、账户停用后的 Redis 会话策略和跨 Java/C# 样本差分仍需生产验收。

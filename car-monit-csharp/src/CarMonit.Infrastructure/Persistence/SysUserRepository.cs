@@ -400,7 +400,7 @@ public sealed class SysUserRepository(IDbConnectionFactory connectionFactory) : 
         if (!await reader.ReadAsync(cancellationToken).ConfigureAwait(false)) return null;
         var name = reader["dept_name"] is DBNull ? "" :
             Convert.ToString(reader["dept_name"], CultureInfo.InvariantCulture) ?? "";
-        var tenantId = reader["tenant_id"] is DBNull ? null :
+        long? tenantId = reader["tenant_id"] is DBNull ? null :
             Convert.ToInt64(reader["tenant_id"], CultureInfo.InvariantCulture);
         return new UserDepartment(name, tenantId);
     }

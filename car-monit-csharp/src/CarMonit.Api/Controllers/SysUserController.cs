@@ -154,7 +154,7 @@ public sealed class SysUserController(
         try
         {
             var affected = await service.DeleteAsync(ids, cancellationToken).ConfigureAwait(false);
-            return Ok(affected > 0 ? AjaxResult.Success(affected) : AjaxResult.Error());
+            return Ok(affected > 0 ? AjaxResult.Success() : AjaxResult.Error());
         }
         catch (SysUserForbiddenException exception) { return Ok(AjaxResult.Error(exception.Message)); }
     }
