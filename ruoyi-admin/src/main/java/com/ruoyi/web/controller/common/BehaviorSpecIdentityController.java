@@ -1,7 +1,10 @@
 package com.ruoyi.web.controller.common;
 
+import java.io.IOException;
+import java.io.InputStream;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.Properties;
 import java.util.regex.Pattern;
 
 import org.springframework.beans.factory.annotation.Value;
@@ -45,8 +48,12 @@ public class BehaviorSpecIdentityController
      * @param buildRef 当前 Java 部署对应的完整 Git 提交 SHA 或 SHA-256 内容摘要
      */
     public BehaviorSpecIdentityController(
-            @Value("${BEHAVIOR_SPEC_ENVIRONMENT_ID:}") String environmentId,
-            @Value("${BEHAVIOR_SPEC_JAVA_BUILD_REF:}") String buildRef)
+            @Value("${BEHAVIOR_SPEC_ENVIRONMENT_ID:}") String environmentId)
+    {
+        this(environmentId, loadEmbeddedBuildRef());
+    }
+
+    BehaviorSpecIdentityController(String environmentId, String buildRef)
     {
         if (environmentId == null || !ENVIRONMENT_ID_PATTERN.matcher(environmentId).matches())
         {
@@ -58,6 +65,24 @@ public class BehaviorSpecIdentityController
         }
         this.environmentId = environmentId;
         this.buildRef = buildRef;
+    }
+
+    static String loadEmbeddedBuildRef()
+    {
+        try (InputStream input = BehaviorSpecIdentityController.class.getResourceAsStream("/git.properties"))
+        {
+            if (input == null)
+            {
+                return "";
+            }
+            Properties properties = new Properties();
+            properties.load(input);
+            return properties.getProperty("git.commit.id.full", "");
+        }
+        catch (IOException exception)
+        {
+            throw new IllegalStateException("无法读取构建阶段生成的 git.properties", exception);
+        }
     }
 
     /**
