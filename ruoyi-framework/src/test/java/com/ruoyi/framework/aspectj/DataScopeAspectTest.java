@@ -16,6 +16,7 @@ import java.util.Arrays;
 import java.util.HashMap;
 import java.util.Map;
 
+import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -92,11 +93,14 @@ class DataScopeAspectTest
     @Test
     void clearGuardHandlesMissingOrNonEntityArguments()
     {
-        DataScopeAspect.clearClientSuppliedDataScope(null);
-        DataScopeAspect.clearClientSuppliedDataScope(new Object[0]);
-        DataScopeAspect.clearClientSuppliedDataScope(new Object[] { "not-an-entity" });
+        assertDoesNotThrow(() -> DataScopeAspect.clearClientSuppliedDataScope(null));
+        assertDoesNotThrow(() -> DataScopeAspect.clearClientSuppliedDataScope(new Object[0]));
+        assertDoesNotThrow(() -> DataScopeAspect.clearClientSuppliedDataScope(new Object[] { "not-an-entity" }));
 
-        assertTrue(true);
+        SysRole query = new SysRole();
+        query.getParams().put("beginTime", "2026-01-01");
+        assertDoesNotThrow(() -> DataScopeAspect.clearClientSuppliedDataScope(new Object[] { query }));
+        assertEquals("2026-01-01", query.getParams().get("beginTime"));
     }
 
     private SysRole bindDataScope(String value)
