@@ -13,6 +13,9 @@ public interface ISysDictDataService
 {
     /// <summary>按条件查询字典列表。</summary>
     Task<IReadOnlyList<SysDictData>> QueryAsync(SysDictDataQuery query, CancellationToken cancellationToken = default);
+    /// <summary>按条件分页查询字典数据及总数。</summary>
+    Task<(IReadOnlyList<SysDictData> Rows, long Total)> QueryPageAsync(
+        SysDictDataQuery query, int pageNum, int pageSize, CancellationToken cancellationToken = default);
     /// <summary>按字典主键读取单项。</summary>
     Task<SysDictData?> FindByIdAsync(long dictCode, CancellationToken cancellationToken = default);
     /// <summary>按类型读取启用字典，优先从 Redis 读取。</summary>

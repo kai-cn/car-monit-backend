@@ -22,6 +22,12 @@ public sealed class SysDictDataService(
         repository.QueryAsync(query, cancellationToken);
 
     /// <inheritdoc/>
+    public async Task<(IReadOnlyList<SysDictData> Rows, long Total)> QueryPageAsync(
+        SysDictDataQuery query, int pageNum, int pageSize, CancellationToken cancellationToken = default) =>
+        await repository.QueryPageAsync(query, Math.Max(1, pageNum), Math.Clamp(pageSize, 1, 200), cancellationToken)
+            .ConfigureAwait(false);
+
+    /// <inheritdoc/>
     public Task<SysDictData?> FindByIdAsync(long dictCode, CancellationToken cancellationToken = default) =>
         repository.FindByIdAsync(dictCode, cancellationToken);
 

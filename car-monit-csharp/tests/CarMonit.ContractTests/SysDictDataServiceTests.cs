@@ -101,6 +101,10 @@ public sealed class SysDictDataServiceTests
                 (query.Status is null || x.Status == query.Status) &&
                 (query.DictLabel is null || x.DictLabel.Contains(query.DictLabel, StringComparison.OrdinalIgnoreCase))).ToArray());
 
+        public Task<(IReadOnlyList<SysDictData> Rows, long Total)> QueryPageAsync(
+            SysDictDataQuery query, int pageNum, int pageSize, CancellationToken cancellationToken = default) =>
+            Task.FromResult(((IReadOnlyList<SysDictData>)Items.Take(pageSize).ToArray(), (long)Items.Count));
+
         public Task<IReadOnlyList<SysDictData>> FindActiveByTypeAsync(string dictType, CancellationToken cancellationToken = default)
         {
             FindActiveTypeCalls++;

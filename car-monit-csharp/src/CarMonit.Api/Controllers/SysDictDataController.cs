@@ -37,11 +37,8 @@ public sealed class SysDictDataController(
         [FromQuery] SysDictDataQuery query, [FromQuery] int pageNum = 1,
         [FromQuery] int pageSize = 10, CancellationToken cancellationToken = default)
     {
-        var rows = await service.QueryAsync(query, cancellationToken).ConfigureAwait(false);
-        var page = Math.Max(1, pageNum);
-        var size = Math.Clamp(pageSize, 1, 200);
-        var pageRows = rows.Skip(checked((page - 1) * size)).Take(size).ToArray();
-        var result = TableDataInfo.From(pageRows, rows.Count);
+        var page = await service.QueryPageAsync(query, pageNum, pageSize, cancellationToken).ConfigureAwait(false);
+        var result = TableDataInfo.From(page.Rows.Cast<object?>().ToArray(), page.Total);
         result.Code = AjaxResult.SuccessCode;
         result.Msg = "查询成功";
         return Ok(result);

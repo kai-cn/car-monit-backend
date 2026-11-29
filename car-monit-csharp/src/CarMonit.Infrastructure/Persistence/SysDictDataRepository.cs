@@ -53,6 +53,48 @@ public sealed class SysDictDataRepository(IDbConnectionFactory connectionFactory
     }
 
     /// <inheritdoc/>
+    public async Task<(IReadOnlyList<SysDictData> Rows, long Total)> QueryPageAsync(
+        SysDictDataQuery query, int pageNum, int pageSize, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(query);
+        var clauses = new List<string>();
+        var parameters = new Dictionary<string, object>(StringComparer.Ordinal);
+        if (!string.IsNullOrWhiteSpace(query.DictType))
+        {
+            clauses.Add("dict_type = @dictType");
+            parameters["@dictType"] = query.DictType.Trim();
+        }
+        if (!string.IsNullOrWhiteSpace(query.DictLabel))
+        {
+            clauses.Add("dict_label LIKE CONCAT('%', @dictLabel, '%')");
+            parameters["@dictLabel"] = query.DictLabel.Trim();
+        }
+        if (!string.IsNullOrWhiteSpace(query.Status))
+        {
+            clauses.Add("status = @status");
+            parameters["@status"] = query.Status.Trim();
+        }
+
+        var where = clauses.Count == 0 ? "" : "WHERE " + string.Join(" AND ", clauses);
+        var safePage = Math.Max(1, pageNum);
+        var safeSize = Math.Clamp(pageSize, 1, 200);
+        await using var connection = await connectionFactory.OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
+        await using var countCommand = connection.CreateCommand();
+        countCommand.CommandText = $"SELECT COUNT(1) FROM sys_dict_data {where}";
+        AddParameters(countCommand, parameters);
+        var totalValue = await countCommand.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false);
+        var total = Convert.ToInt64(totalValue ?? 0L, CultureInfo.InvariantCulture);
+
+        await using var command = connection.CreateCommand();
+        command.CommandText = $"SELECT {Columns} FROM sys_dict_data {where} ORDER BY dict_sort ASC LIMIT @pageSize OFFSET @offset";
+        AddParameters(command, parameters);
+        AddParameter(command, "@pageSize", safeSize);
+        AddParameter(command, "@offset", checked((long)(safePage - 1) * safeSize));
+        var rows = await ReadRowsAsync(command, cancellationToken).ConfigureAwait(false);
+        return (rows, total);
+    }
+
+    /// <inheritdoc/>
     public async Task<IReadOnlyList<SysDictData>> FindActiveByTypeAsync(
         string dictType, CancellationToken cancellationToken = default)
     {
