@@ -36,7 +36,7 @@ public sealed class CarExceptRecordMigrationTests
 
         Assert.That(parts.FromSql, Is.EqualTo("FROM car_except_record t"));
         Assert.That(parts.WhereSql, Does.Contain("id IN (@exceptId0, @exceptId1)"));
-        Assert.That(parts.WhereSql, Does.Contain("eps_id = @orgId"));
+        Assert.That(parts.WhereSql, Does.Contain("`eps_id` = @orgId"));
         Assert.That(parts.WhereSql, Does.Contain("car_no = @carNo"));
         Assert.That(parts.Parameters["@exceptId0"], Is.EqualTo("record-1"));
         Assert.That(parts.Parameters["@exceptId1"], Is.EqualTo("record-2"));
