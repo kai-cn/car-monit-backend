@@ -2,6 +2,9 @@ name: security-regression
 
 on:
   pull_request:
+  push:
+    branches:
+      - security/datascope-regression-final
 
 permissions:
   contents: read
