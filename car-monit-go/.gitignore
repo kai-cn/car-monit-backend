@@ -6,3 +6,6 @@ logs/
 *.prof
 __pycache__/
 scripts/parity/routes_compare.json
+
+# CI coverage profile is generated before Go test binaries embed VCS metadata.
+coverage.out
