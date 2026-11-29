@@ -47,7 +47,8 @@ public sealed class SysDictDataService(
         string dictTypes, CancellationToken cancellationToken = default)
     {
         // Java 的 typemore 缓存复合输入串；保留同一缓存键，但规范化尾随分隔符后再查询 DB。
-        if (string.IsNullOrWhiteSpace(dictTypes)) return [];\n        var cacheKey = dictTypes;
+        if (string.IsNullOrWhiteSpace(dictTypes)) return [];
+        var cacheKey = dictTypes;
         var cached = await cache.GetAsync(cacheKey, cancellationToken).ConfigureAwait(false);
         if (cached is { Count: > 0 }) return cached;
 

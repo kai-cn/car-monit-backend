@@ -7,7 +7,6 @@
 using System.Text.Encodings.Web;
 using System.Text.Json;
 using System.Globalization;
-using System.Globalization;
 using CarMonit.Application.Abstractions;
 using CarMonit.Domain.Entities;
 using Microsoft.Extensions.Options;
@@ -99,7 +98,7 @@ public sealed class RuoYiRedisSysDictDataCache(
         await _database.KeyDeleteAsync(redisKeys).WaitAsync(cancellationToken).ConfigureAwait(false);
     }
 
-    private static long? ToUnixMilliseconds(DateTime? value)\n    {\n        if (!value.HasValue) return null;\n        var utc = value.Value.Kind == DateTimeKind.Utc ? value.Value : value.Value.ToUniversalTime();\n        return new DateTimeOffset(utc).ToUnixTimeMilliseconds();\n    }\n\n    private static long? ToUnixMilliseconds(DateTime? value)
+    private static long? ToUnixMilliseconds(DateTime? value)
     {
         if (!value.HasValue) return null;
         var utc = value.Value.Kind == DateTimeKind.Utc ? value.Value : value.Value.ToUniversalTime();
