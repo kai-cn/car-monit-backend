@@ -55,6 +55,7 @@ public class SysUserController extends BaseController {
     /**
      * 查询本单位的机构用户：机构用户管理
      */
+    @PreAuthorize("@ss.hasPermi('system:user:list')")
     @GetMapping("/list")
     public TableDataInfo list(SysUser user) {
         startPage();
@@ -345,6 +346,7 @@ public class SysUserController extends BaseController {
     /**
      * 绑定ukky
      */
+    @PreAuthorize("@ss.hasPermi('system:user:bind')")
     @PutMapping("/bindUky")
     public AjaxResult bindUky(@RequestBody SysUser user) {
         if (null == user.getUserId()) {

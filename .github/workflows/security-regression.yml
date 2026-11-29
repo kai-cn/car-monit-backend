@@ -112,7 +112,7 @@ jobs:
           -q
 
   role-list-authorization:
-    name: Controller role-list permission test (JDK 8)
+    name: Controller function-permission tests (JDK 8)
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -125,10 +125,10 @@ jobs:
           java-version: '8'
           cache: maven
 
-      - name: Verify role-list endpoint authorization
+      - name: Verify role-list, user-list, and certificate-binding authorization
         run: >-
           mvn -B -pl ruoyi-admin -am
-          -Dtest=SysRoleControllerPermissionTest
+          -Dtest=SysRoleControllerPermissionTest,SysUserControllerPermissionTest
           -Dsurefire.failIfNoSpecifiedTests=false test
 
       - name: Run all tests in admin dependency modules
