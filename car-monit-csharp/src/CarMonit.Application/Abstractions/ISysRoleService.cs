@@ -33,6 +33,8 @@ public interface ISysRoleService
     Task<bool> UpdateStatusAsync(SysRole role, string? updateBy, CancellationToken cancellationToken = default);
     /// <summary>批量删除角色；保护超级管理员并拒绝删除已有用户的角色。</summary>
     Task<int> DeleteAsync(IReadOnlyList<long> roleIds, CancellationToken cancellationToken = default);
+    /// <summary>读取指定用户的角色主键集合，用于用户编辑表单回显。</summary>
+    Task<IReadOnlyList<long>> FindRoleIdsByUserAsync(long userId, CancellationToken cancellationToken = default);
     /// <summary>检查角色是否分配给指定用户。</summary>
     Task<bool> IsAssignedToUserAsync(long roleId, long userId, CancellationToken cancellationToken = default);
 }

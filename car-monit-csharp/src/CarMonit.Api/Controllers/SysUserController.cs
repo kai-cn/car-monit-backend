@@ -9,6 +9,7 @@ using CarMonit.Application.Abstractions;
 using CarMonit.Application.Configuration;
 using CarMonit.Application.Security;
 using CarMonit.Domain.Contracts;
+using CarMonit.Domain.Entities;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
@@ -18,7 +19,10 @@ namespace CarMonit.Api.Controllers;
 /// <param name="service">用户列表分页与数据范围过滤服务。</param>
 [ApiController]
 [Route("/system/user")]
-public sealed class SysUserController(ISysUserService service) : ControllerBase
+public sealed class SysUserController(
+    ISysUserService service,
+    ISysRoleService roleService,
+    ISysPostService postService) : ControllerBase
 {
     /// <summary>查询当前用户 DataScope 范围内的机构用户列表。</summary>
     /// <param name="query">用户账号、状态、部门、单位、角色和创建日期条件。</param>
@@ -51,6 +55,45 @@ public sealed class SysUserController(ISysUserService service) : ControllerBase
         var result = TableDataInfo.From(page.Rows, page.Total);
         result.Code = AjaxResult.SuccessCode;
         result.Msg = "查询成功";
+        return Ok(result);
+    }
+
+    /// <summary>按 Java GetInfo 返回用户资料、角色/岗位选项与用户已选关系。</summary>
+    /// <param name="userId">可选的目标用户主键；省略时只返回角色和岗位选项。</param>
+    /// <param name="cancellationToken">MySQL 查询取消信号。</param>
+    /// <returns>AjaxResult 同级包含 roles、posts；详情模式还包含 data、roleIds、postIds。</returns>
+    /// <remarks>
+    /// 异常机制：数据库异常和取消通过 Task 传播。
+    /// 副作用：仅读取用户、角色、岗位及关联记录；用户资料查询应用当前主体的 DataScope。
+    /// </remarks>
+    [Authorize(Policy = "perm:system:user:query")]
+    [HttpGet]
+    [HttpGet("{userId:long}")]
+    public async Task<ActionResult<AjaxResult>> GetInfo(
+        [FromRoute] long? userId, CancellationToken cancellationToken)
+    {
+        var allScope = new RuoYiDataScopeFilter("", new Dictionary<string, object>());
+        var roles = await roleService.FindAllAsync(allScope, cancellationToken).ConfigureAwait(false);
+        if (userId != 1)
+            roles = roles.Where(role => role.RoleId != 1).ToArray();
+        var posts = await postService.FindAllAsync(cancellationToken).ConfigureAwait(false);
+
+        var result = AjaxResult.Success();
+        result["roles"] = roles;
+        result["posts"] = posts;
+        if (userId.HasValue)
+        {
+            var user = await service.FindByIdAsync(userId.Value, BuildDataScope(), cancellationToken)
+                .ConfigureAwait(false);
+            var roleIds = await roleService.FindRoleIdsByUserAsync(userId.Value, cancellationToken)
+                .ConfigureAwait(false);
+            var postIds = await postService.FindPostIdsByUserAsync(userId.Value, cancellationToken)
+                .ConfigureAwait(false);
+            result["data"] = user;
+            result["roleIds"] = roleIds;
+            result["postIds"] = postIds;
+        }
+
         return Ok(result);
     }
 

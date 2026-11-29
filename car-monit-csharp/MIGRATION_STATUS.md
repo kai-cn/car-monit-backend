@@ -73,3 +73,11 @@
 - 所有用户筛选值与 DataScope 参数均使用 DbParameter；密码字段不从用户列表 SQL 读取，也不序列化到列表响应。
 - 此次只完成列表读取接口；用户详情选项、用户新增/编辑时角色/岗位关联替换、密码策略、管理员保护、软删除以及 Excel 导入导出继续按独立切片迁移，不能将本条记录视为 SysUser 全功能完成。
 - CI 将验证编译、SQL 契约测试和 NuGet 审计；真实 MySQL 权限差分仍待隔离环境验收。
+
+
+## 2026-11-29 增量迁移记录（用户详情读取域）
+
+- 新增 `GET /system/user` 与 `GET /system/user/{userId}`，返回 Java 兼容的 roles/posts 选项；详情模式补充脱敏 data、roleIds、postIds。
+- `roleIds` 按 Java `SysRoleMapper.selectRoleListByUserId` 的 sys_user_role 关联查询；`postIds` 复用已迁移的岗位关联查询。
+- 为避免 Java 详情查询没有 DataScope 所导致的跨部门读取，C# 用户 data 查询复用当前身份的双别名 DataScope；角色/岗位选项只在 `system:user:query` 授权下返回。
+- 用户增改、角色/岗位关联事务替换、删除/重置密码仍未完成。

@@ -333,6 +333,27 @@ public sealed class SysRoleRepository(IDbConnectionFactory connectionFactory) : 
         return Convert.ToInt32(count ?? 0, CultureInfo.InvariantCulture) > 0;
     }
 
+    /// <inheritdoc/>
+    public async Task<IReadOnlyList<long>> FindRoleIdsByUserAsync(
+        long userId, CancellationToken cancellationToken = default)
+    {
+        await using var connection = await connectionFactory.OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
+        await using var command = connection.CreateCommand();
+        command.CommandText = """
+            SELECT r.role_id
+            FROM sys_role r
+            LEFT JOIN sys_user_role ur ON ur.role_id = r.role_id
+            LEFT JOIN sys_user u ON u.user_id = ur.user_id
+            WHERE u.user_id = @userId
+            """;
+        AddParameter(command, "@userId", userId);
+        var result = new List<long>();
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+        while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+            result.Add(Convert.ToInt64(reader["role_id"], CultureInfo.InvariantCulture));
+        return result;
+    }
+
     private async Task<SysRole?> FindUniqueAsync(
         string column, string parameterName, string value, CancellationToken cancellationToken)
     {

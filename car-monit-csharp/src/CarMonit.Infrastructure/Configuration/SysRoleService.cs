@@ -113,6 +113,11 @@ public sealed class SysRoleService(ISysRoleRepository repository) : ISysRoleServ
     }
 
     /// <inheritdoc/>
+    public Task<IReadOnlyList<long>> FindRoleIdsByUserAsync(
+        long userId, CancellationToken cancellationToken = default) =>
+        repository.FindRoleIdsByUserAsync(userId, cancellationToken);
+
+    /// <inheritdoc/>
     public Task<bool> IsAssignedToUserAsync(
         long roleId, long userId, CancellationToken cancellationToken = default) =>
         repository.ExistsUserRoleAsync(roleId, userId, cancellationToken);

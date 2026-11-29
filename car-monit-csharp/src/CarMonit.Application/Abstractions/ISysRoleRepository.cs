@@ -36,6 +36,8 @@ public interface ISysRoleRepository
     Task<int> DeleteRolesAsync(IReadOnlyList<long> roleIds, CancellationToken cancellationToken = default);
     /// <summary>查询角色已分配用户数。</summary>
     Task<int> CountUsersAsync(long roleId, CancellationToken cancellationToken = default);
+    /// <summary>读取指定用户的全部角色主键，保留 Java selectRoleListByUserId 关联语义。</summary>
+    Task<IReadOnlyList<long>> FindRoleIdsByUserAsync(long userId, CancellationToken cancellationToken = default);
     /// <summary>查询指定用户是否拥有角色。</summary>
     Task<bool> ExistsUserRoleAsync(long roleId, long userId, CancellationToken cancellationToken = default);
 }

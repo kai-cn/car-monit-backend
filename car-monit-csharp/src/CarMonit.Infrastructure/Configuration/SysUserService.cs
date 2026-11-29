@@ -15,6 +15,15 @@ namespace CarMonit.Infrastructure.Configuration;
 public sealed class SysUserService(ISysUserRepository repository) : ISysUserService
 {
     /// <inheritdoc/>
+    public async Task<SysUser?> FindByIdAsync(
+        long userId, RuoYiDataScopeFilter dataScope, CancellationToken cancellationToken = default)
+    {
+        var page = await repository.QueryAsync(
+            new SysUserQuery { UserId = userId }, dataScope, 1, 1, cancellationToken).ConfigureAwait(false);
+        return page.Rows.FirstOrDefault();
+    }
+
+    /// <inheritdoc/>
     public Task<(IReadOnlyList<SysUser> Rows, long Total)> QueryAsync(
         SysUserQuery query, RuoYiDataScopeFilter dataScope, int pageNum, int pageSize,
         CancellationToken cancellationToken = default)

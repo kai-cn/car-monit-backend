@@ -25,7 +25,6 @@
 
 ## 未在本切片开放的 Java 功能
 
-- 用户详情、角色/岗位选项与已选 ID。
 - 新增/编辑、BCrypt 密码校验、账号/手机/邮箱唯一性、角色及岗位关系同事务替换。
 - 删除、重置密码、状态修改、CA/UKY 绑定。
 - listAll/listTenantIdAll/listutil/listSameUtil/listMy/list/dept 等依赖租户、单位和旧业务 flag 的扩展路由。
