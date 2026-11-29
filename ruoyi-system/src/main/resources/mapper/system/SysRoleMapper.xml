@@ -48,7 +48,11 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
 		<if test="params.endTime != null and params.endTime != ''"><!-- 结束时间检索 -->
 			and date_format(r.create_time,'%y%m%d') &lt;= date_format(#{params.endTime},'%y%m%d')
 		</if>
-		<!-- 数据范围过滤 -->
+		<!--
+			这里的 params.dataScope 是 DataScopeAspect 写入第一个 BaseEntity 参数的 SQL 片段，
+			通过 ${...} 原样拼接到 SQL；不要将用户可控文本直接写入该参数。
+			服务层需在对应查询方法上启用 @DataScope，且查询参数需支持 BaseEntity.params。
+		-->
 		${params.dataScope}
 		order by r.role_sort
 	</select>

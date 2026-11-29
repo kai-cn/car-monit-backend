@@ -20,7 +20,14 @@ import org.springframework.stereotype.Component;
 import java.lang.reflect.Method;
 
 /**
- * 数据过滤处理
+ * 根据当前登录用户所拥有角色的数据范围，在被 @DataScope 标注的方法执行前生成 SQL 过滤片段。
+ *
+ * <p>过滤片段写入目标方法第一个参数的 BaseEntity.params.dataScope；
+ * Mapper XML 必须显式使用 ${params.dataScope} 才会将该片段拼接到 SQL。
+ * 如果 XML 中只有注释形式的占位文本，MyBatis 不会执行该过滤。</p>
+ *
+ * <p>超级管理员跳过过滤；角色包含全部数据范围时不生成限制片段。
+ * 实际数据范围仍取决于角色数据范围配置、注解别名及 Mapper SQL 的配合。</p>
  *
  * @author ruoyi
  */
@@ -98,6 +105,17 @@ public class DataScopeAspect
      * @param joinPoint 切点
      * @param user 用户
      * @param userAlias 别名
+     */
+    /**
+     * 汇总用户角色的数据范围规则，并将生成的 SQL 条件写入目标方法第一个 BaseEntity 参数。
+     *
+     * <p>本方法只负责生成并保存 SQL 片段，不直接执行 SQL；Mapper XML 是否引用
+     * params.dataScope 决定过滤条件是否真正进入最终语句。</p>
+     *
+     * @param joinPoint 被拦截的方法调用及参数
+     * @param user 当前登录用户
+     * @param deptAlias Mapper 查询中部门表的别名
+     * @param userAlias Mapper 查询中用户表的别名；为空时“仅本人”规则生成恒假条件
      */
     public static void dataScopeFilter(JoinPoint joinPoint, SysUser user, String deptAlias, String userAlias)
     {
