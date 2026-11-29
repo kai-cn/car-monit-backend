@@ -12,7 +12,7 @@ namespace CarMonit.Api.Controllers;
 /// <param name="statisticsService">补缴金额和逃费统计业务服务。</param>
 [ApiController]
 [Route("/manager/confimfree")]
-public sealed class CarConfimFreeController(ICarConfimFreeService service,IReplenishmentStatisticsService statisticsService) : ControllerBase
+public sealed class CarConfimFreeController(ICarConfimFreeService service,IReplenishmentStatisticsService statisticsService,IReplenishmentExcelService excelService) : ControllerBase
 {
     /// <summary>分页查询有效确认补缴单。</summary>
     /// <param name="query">车牌、车辆类型、单位、金额、状态及时间条件。</param>
@@ -141,6 +141,39 @@ public sealed class CarConfimFreeController(ICarConfimFreeService service,IReple
         var page=Math.Max(1,pageNum);
         var pageRows=rows.Skip(checked((page-1)*size)).Take(size).ToArray();
         return Ok(TableDataInfo.From(pageRows,rows.Count));
+    }
+
+    /// <summary>导出确认补缴清单。</summary>
+    /// <param name="query">与列表查询相同的确认单筛选条件。</param>
+    /// <param name="cancellationToken">分页数据库读取和工作簿生成取消信号。</param>
+    /// <returns>Excel XLSX 文件，单次最多导出 10000 行。</returns>
+    [HttpGet("export")]
+    public async Task<IActionResult> Export([FromQuery] CarConfimFree query,CancellationToken cancellationToken=default)
+    {
+        var result=await excelService.ExportConfirmListAsync(query,concerned:false,cancellationToken).ConfigureAwait(false);
+        return File(result.Content,"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",result.FileName);
+    }
+
+    /// <summary>导出待关注车辆清单，并翻译车型、车种和逃费类型字典。</summary>
+    /// <param name="query">待关注车辆筛选条件。</param>
+    /// <param name="cancellationToken">分页读取和工作簿生成取消信号。</param>
+    /// <returns>Excel XLSX 文件，单次最多导出 10000 行。</returns>
+    [HttpGet("exportConcernedList")]
+    public async Task<IActionResult> ExportConcernedList([FromQuery] CarConfimFree query,CancellationToken cancellationToken=default)
+    {
+        var result=await excelService.ExportConfirmListAsync(query,concerned:true,cancellationToken).ConfigureAwait(false);
+        return File(result.Content,"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",result.FileName);
+    }
+
+    /// <summary>导出 PC 端按管理中心分组的逃费类型统计。</summary>
+    /// <param name="query">统计日期范围、机构和逃费类型筛选条件。</param>
+    /// <param name="cancellationToken">统计查询及工作簿生成取消信号。</param>
+    /// <returns>Excel XLSX 文件。</returns>
+    [HttpGet("exportCarStatics")]
+    public async Task<IActionResult> ExportCarStatics([FromQuery] ReplenishmentStatisticsQuery query,CancellationToken cancellationToken=default)
+    {
+        var result=await excelService.ExportPcCarStatisticsAsync(query,cancellationToken).ConfigureAwait(false);
+        return File(result.Content,"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",result.FileName);
     }
 
     private ActionResult<AjaxResult> SaveResponse(CarConfimFreeSaveResult result) =>

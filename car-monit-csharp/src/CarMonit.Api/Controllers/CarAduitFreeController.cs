@@ -12,7 +12,7 @@ namespace CarMonit.Api.Controllers;
 /// <param name="statisticsService">补缴金额和逃费统计业务服务。</param>
 [ApiController]
 [Route("/manager/aduitfree")]
-public sealed class CarAduitFreeController(ICarAduitFreeService service,IReplenishmentStatisticsService statisticsService) : ControllerBase
+public sealed class CarAduitFreeController(ICarAduitFreeService service,IReplenishmentStatisticsService statisticsService,IReplenishmentExcelService excelService) : ControllerBase
 {
     /// <summary>分页查询补缴处理明细。</summary>
     /// <param name="query">补缴处理单位、人员、金额与确认单筛选条件。</param>
@@ -104,6 +104,40 @@ public sealed class CarAduitFreeController(ICarAduitFreeService service,IRepleni
         if(string.IsNullOrWhiteSpace(query.OrgId))query.OrgId="-1";
         var page=await statisticsService.GetIncomeDetailsAsync(query,pageNum,pageSize,cancellationToken).ConfigureAwait(false);
         return Ok(TableDataInfo.From(page.Rows,page.Total));
+    }
+
+    /// <summary>导出补缴处理明细清单。</summary>
+    /// <param name="query">补缴处理单位、人员、金额及日期筛选条件。</param>
+    /// <param name="cancellationToken">分页读取和工作簿生成取消信号。</param>
+    /// <returns>Excel XLSX 文件，单次最多导出 10000 行。</returns>
+    [HttpGet("export")]
+    public async Task<IActionResult> Export([FromQuery] CarAduitFreeQuery query,CancellationToken cancellationToken=default)
+    {
+        var result=await excelService.ExportAduitListAsync(query,cancellationToken).ConfigureAwait(false);
+        return File(result.Content,"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",result.FileName);
+    }
+
+    /// <summary>导出 PC 端堵漏增收汇总。</summary>
+    /// <param name="query">单位、车牌、日期和 suo/zhan 统计口径。</param>
+    /// <param name="cancellationToken">统计查询及工作簿生成取消信号。</param>
+    /// <returns>Excel XLSX 文件。</returns>
+    [HttpGet("exportIncomeStatics")]
+    public async Task<IActionResult> ExportIncomeStatics([FromQuery] ReplenishmentStatisticsQuery query,CancellationToken cancellationToken=default)
+    {
+        var result=await excelService.ExportIncomeStatisticsAsync(query,cancellationToken).ConfigureAwait(false);
+        return File(result.Content,"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",result.FileName);
+    }
+
+    /// <summary>导出堵漏增收明细。</summary>
+    /// <param name="query">单位 ID、车牌和日期筛选条件。</param>
+    /// <param name="cancellationToken">分页读取和工作簿生成取消信号。</param>
+    /// <returns>Excel XLSX 文件，单次最多导出 10000 行。</returns>
+    [HttpGet("exportIncomeDetailList")]
+    public async Task<IActionResult> ExportIncomeDetailList([FromQuery] ReplenishmentStatisticsQuery query,CancellationToken cancellationToken=default)
+    {
+        if(string.IsNullOrWhiteSpace(query.OrgId))query.OrgId="-1";
+        var result=await excelService.ExportIncomeDetailsAsync(query,cancellationToken).ConfigureAwait(false);
+        return File(result.Content,"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",result.FileName);
     }
 
     private long GetUserId()
