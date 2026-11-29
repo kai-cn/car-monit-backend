@@ -18,5 +18,5 @@ public sealed class RuoYiCaptchaOptions
 
 /// <summary>生成后供控制器返回的验证码图片。</summary>
 /// <param name="Uuid">Redis 验证码键后缀。</param>
-/// <param name="ImageBase64">JPEG 图片的 Base64，不带 data URI 前缀。</param>
+/// <param name="ImageBase64">PNG 图片的 Base64，不带 data URI 前缀。</param>
 public sealed record RuoYiCaptchaImage(string Uuid, string ImageBase64);

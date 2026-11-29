@@ -1,11 +1,11 @@
 /*
- * @description 验证 Java math/char 验证码规则及跨平台 JPEG 输出。
+ * @description 验证 Java math/char 验证码规则及 BCL PNG 输出。
  * @author GPT-6
  * @date 2026-11-29
  */
+using System.Buffers.Binary;
+using System.IO.Compression;
 using CarMonit.Infrastructure.Security;
-using SixLabors.ImageSharp;
-using SixLabors.ImageSharp.PixelFormats;
 using NUnit.Framework;
 
 namespace CarMonit.ContractTests;
@@ -40,18 +40,24 @@ public sealed class RuoYiCaptchaTests
         Assert.That(challenge.Answer.All(alphabet.Contains), Is.True);
     }
 
-    /// <summary>验证码渲染输出 160x60 JPEG，可由 ImageSharp 解码且有正确文件签名。</summary>
+    /// <summary>验证码渲染输出标准 160x60 PNG 并以 ZLib 压缩扫描行。</summary>
     [Test]
-    public void Renderer_ProducesReadableJpegWithExpectedDimensions()
+    public void Renderer_ProducesValidPngWithExpectedDimensions()
     {
-        var bytes = RuoYiCaptchaRenderer.RenderJpeg("3*4=?");
+        var bytes = RuoYiCaptchaRenderer.RenderPng("3*4=?");
 
-        Assert.That(bytes.Length, Is.GreaterThan(500));
-        Assert.That(bytes[0], Is.EqualTo(0xFF));
-        Assert.That(bytes[1], Is.EqualTo(0xD8));
+        Assert.That(bytes.Length, Is.GreaterThan(100));
+        Assert.That(bytes.Take(8), Is.EqualTo(new byte[] { 137, 80, 78, 71, 13, 10, 26, 10 }));
+        Assert.That(BinaryPrimitives.ReadInt32BigEndian(bytes.AsSpan(16, 4)), Is.EqualTo(160));
+        Assert.That(BinaryPrimitives.ReadInt32BigEndian(bytes.AsSpan(20, 4)), Is.EqualTo(60));
 
-        using var image = Image.Load<Rgba32>(bytes);
-        Assert.That(image.Width, Is.EqualTo(160));
-        Assert.That(image.Height, Is.EqualTo(60));
+        var idatOffset = 8 + 25;
+        Assert.That(System.Text.Encoding.ASCII.GetString(bytes, idatOffset + 4, 4), Is.EqualTo("IDAT"));
+        var idatLength = BinaryPrimitives.ReadInt32BigEndian(bytes.AsSpan(idatOffset, 4));
+        using var compressed = new MemoryStream(bytes, idatOffset + 8, idatLength);
+        using var zlib = new ZLibStream(compressed, CompressionMode.Decompress);
+        using var raw = new MemoryStream();
+        zlib.CopyTo(raw);
+        Assert.That(raw.Length, Is.EqualTo(60 * (1 + 160 * 3)));
     }
 }

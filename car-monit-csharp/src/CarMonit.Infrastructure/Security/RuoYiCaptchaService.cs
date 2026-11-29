@@ -31,7 +31,7 @@ public sealed class RuoYiCaptchaService(
             var challenge = mathStyle
                 ? RuoYiCaptchaGenerator.CreateMath()
                 : RuoYiCaptchaGenerator.CreateCharacters();
-            var jpeg = RuoYiCaptchaRenderer.RenderJpeg(challenge.DisplayText, mathStyle);
+            var jpeg = RuoYiCaptchaRenderer.RenderPng(challenge.DisplayText, mathStyle);
             var uuid = Guid.NewGuid().ToString("N");
             var saved = await loginState.CreateCaptchaAsync(
                 uuid, challenge.Answer, CaptchaLifetime, cancellationToken).ConfigureAwait(false);

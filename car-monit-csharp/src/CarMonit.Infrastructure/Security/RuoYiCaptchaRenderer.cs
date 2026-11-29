@@ -1,18 +1,18 @@
 /*
- * @description 使用 ImageSharp 绘制跨平台 JPEG 验证码，避免依赖 System.Drawing/GDI+。
+ * @description 使用 BCL ZLibStream 和 PNG chunk/CRC 生成无第三方图像依赖的验证码图片。
  * @author GPT-6
  * @date 2026-11-29
- * @dependencies SixLabors.ImageSharp
  */
-using SixLabors.ImageSharp;
-using SixLabors.ImageSharp.Formats.Jpeg;
-using SixLabors.ImageSharp.PixelFormats;
+using System.Buffers.Binary;
+using System.IO.Compression;
 
 namespace CarMonit.Infrastructure.Security;
 
-/// <summary>使用内置 5x7 点阵字体绘制 Java 登录验证码图像。</summary>
+/// <summary>使用内置 5x7 点阵字体绘制 160x60 PNG 验证码图片。</summary>
 public static class RuoYiCaptchaRenderer
 {
+    private const int Width = 160;
+    private const int Height = 60;
     private static readonly IReadOnlyDictionary<char, string[]> Glyphs = new Dictionary<char, string[]>
     {
         ['0'] = ["01110","10001","10011","10101","11001","10001","01110"],
@@ -46,67 +46,118 @@ public static class RuoYiCaptchaRenderer
         ['x'] = ["00000","10001","01010","00100","01010","10001","10001"]
     };
 
-    /// <summary>绘制 160x60 JPEG 图片；未知字符会被替换为问号。</summary>
+    /// <summary>绘制 160x60 PNG 图片；未知字符会被替换为问号。</summary>
     /// <param name="text">待绘制题面。</param>
-    /// <param name="mathStyle">true 时使用 Java math producer 的蓝字/绿色边框。</param>
-    /// <returns>JPEG 编码字节数组。</returns>
-    public static byte[] RenderJpeg(string text, bool mathStyle = true)
+    /// <param name="mathStyle">true 时使用数学验证码蓝字/绿色边框。</param>
+    /// <returns>PNG 编码字节数组。</returns>
+    public static byte[] RenderPng(string text, bool mathStyle = true)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(text);
-        const int width = 160;
-        const int height = 60;
+        var pixels = new byte[Width * Height * 3];
+        Array.Fill(pixels, (byte)255);
+        var border = mathStyle ? new byte[] { 105, 179, 90 } : new byte[] { 35, 35, 35 };
+        var foreground = mathStyle ? new byte[] { 20, 45, 170 } : new byte[] { 25, 25, 25 };
+
+        for (var x = 0; x < Width; x++)
+        {
+            SetPixel(pixels, x, 0, border);
+            SetPixel(pixels, x, Height - 1, border);
+        }
+        for (var y = 0; y < Height; y++)
+        {
+            SetPixel(pixels, 0, y, border);
+            SetPixel(pixels, Width - 1, y, border);
+        }
+
         const int scale = 5;
         const int spacing = 4;
-
-        using var image = new Image<Rgba32>(width, height, new Rgba32(255, 255, 255, 255));
-        var border = mathStyle
-            ? new Rgba32(105, 179, 90, 255)
-            : new Rgba32(35, 35, 35, 255);
-        var foreground = mathStyle
-            ? new Rgba32(20, 45, 170, 255)
-            : new Rgba32(25, 25, 25, 255);
-
-        for (var x = 0; x < width; x++)
-        {
-            image[x, 0] = border;
-            image[x, height - 1] = border;
-        }
-        for (var y = 0; y < height; y++)
-        {
-            image[0, y] = border;
-            image[width - 1, y] = border;
-        }
-
-        var totalWidth = (text.Length * 5 * scale) + (Math.Max(0, text.Length - 1) * spacing);
-        var left = Math.Max(3, (width - totalWidth) / 2);
-        var top = (height - (7 * scale)) / 2;
+        var totalWidth = text.Length * 5 * scale + Math.Max(0, text.Length - 1) * spacing;
+        var left = Math.Max(3, (Width - totalWidth) / 2);
+        var top = (Height - 7 * scale) / 2;
 
         for (var index = 0; index < text.Length; index++)
         {
             var glyph = Glyphs.TryGetValue(char.ToLowerInvariant(text[index]), out var pattern)
-                ? pattern
-                : Glyphs['?'];
+                ? pattern : Glyphs['?'];
             for (var row = 0; row < 7; row++)
+            for (var column = 0; column < 5; column++)
             {
-                for (var column = 0; column < 5; column++)
+                if (glyph[row][column] != '1') continue;
+                for (var dy = 0; dy < scale; dy++)
+                for (var dx = 0; dx < scale; dx++)
                 {
-                    if (glyph[row][column] != '1') continue;
-                    for (var dy = 0; dy < scale; dy++)
-                    {
-                        for (var dx = 0; dx < scale; dx++)
-                        {
-                            var pixelX = left + index * (5 * scale + spacing) + column * scale + dx;
-                            var pixelY = top + row * scale + dy;
-                            if ((uint)pixelX < width && (uint)pixelY < height)
-                                image[pixelX, pixelY] = foreground;
-                        }
-                    }
+                    var pixelX = left + index * (5 * scale + spacing) + column * scale + dx;
+                    var pixelY = top + row * scale + dy;
+                    if ((uint)pixelX < Width && (uint)pixelY < Height)
+                        SetPixel(pixels, pixelX, pixelY, foreground);
                 }
             }
         }
 
-        using var stream = new MemoryStream();
-        image.Save(stream, new JpegEncoder { Quality = 85 });
-        return stream.ToArray();
+        using var raw = new MemoryStream();
+        for (var y = 0; y < Height; y++)
+        {
+            raw.WriteByte(0); // PNG filter 0: None
+            raw.Write(pixels, y * Width * 3, Width * 3);
+        }
+
+        using var compressed = new MemoryStream();
+        using (var zlib = new ZLibStream(compressed, CompressionLevel.Optimal, leaveOpen: true))
+        {
+            raw.Position = 0;
+            raw.CopyTo(zlib);
+        }
+
+        using var png = new MemoryStream();
+        png.Write([137, 80, 78, 71, 13, 10, 26, 10]);
+        Span<byte> header = stackalloc byte[13];
+        BinaryPrimitives.WriteInt32BigEndian(header[..4], Width);
+        BinaryPrimitives.WriteInt32BigEndian(header.Slice(4, 4), Height);
+        header[8] = 8;  // bit depth
+        header[9] = 2;  // truecolour RGB
+        header[10] = 0; // compression
+        header[11] = 0; // filter
+        header[12] = 0; // no interlace
+        WriteChunk(png, "IHDR", header);
+        WriteChunk(png, "IDAT", compressed.ToArray());
+        WriteChunk(png, "IEND", ReadOnlySpan<byte>.Empty);
+        return png.ToArray();
+    }
+
+    private static void SetPixel(byte[] pixels, int x, int y, byte[] rgb)
+    {
+        var offset = (y * Width + x) * 3;
+        pixels[offset] = rgb[0];
+        pixels[offset + 1] = rgb[1];
+        pixels[offset + 2] = rgb[2];
+    }
+
+    private static void WriteChunk(Stream output, string type, ReadOnlySpan<byte> data)
+    {
+        Span<byte> length = stackalloc byte[4];
+        BinaryPrimitives.WriteUInt32BigEndian(length, checked((uint)data.Length));
+        output.Write(length);
+        var typeBytes = System.Text.Encoding.ASCII.GetBytes(type);
+        output.Write(typeBytes);
+        output.Write(data);
+
+        var crcInput = new byte[typeBytes.Length + data.Length];
+        typeBytes.CopyTo(crcInput, 0);
+        data.CopyTo(crcInput.AsSpan(typeBytes.Length));
+        Span<byte> crc = stackalloc byte[4];
+        BinaryPrimitives.WriteUInt32BigEndian(crc, ComputeCrc32(crcInput));
+        output.Write(crc);
+    }
+
+    private static uint ComputeCrc32(ReadOnlySpan<byte> bytes)
+    {
+        var crc = 0xFFFFFFFFu;
+        foreach (var value in bytes)
+        {
+            crc ^= value;
+            for (var bit = 0; bit < 8; bit++)
+                crc = (crc & 1) != 0 ? (crc >> 1) ^ 0xEDB88320u : crc >> 1;
+        }
+        return crc ^ 0xFFFFFFFFu;
     }
 }

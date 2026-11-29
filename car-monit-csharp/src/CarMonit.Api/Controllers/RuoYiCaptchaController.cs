@@ -17,7 +17,7 @@ public sealed class RuoYiCaptchaController(RuoYiCaptchaService captchaService) :
 {
     /// <summary>生成数学或字符验证码，供登录页面展示。</summary>
     /// <param name="cancellationToken">生成/Redis 操作取消信号。</param>
-    /// <returns>AjaxResult.img 为 JPEG Base64，uuid 用于 POST /login。</returns>
+    /// <returns>AjaxResult.img 为 PNG Base64，uuid 用于 POST /login。</returns>
     [AllowAnonymous]
     [HttpGet("/captchaImage")]
     public async Task<ActionResult<AjaxResult>> GetCaptcha(CancellationToken cancellationToken)
