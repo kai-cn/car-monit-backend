@@ -14,7 +14,7 @@ namespace CarMonit.Infrastructure.Persistence;
 
 /// <summary>异常追缴记录仓储。</summary>
 /// <param name="connectionFactory">管理数据库连接工厂。</param>
-public sealed class CarExceptRecordRepository(IDbConnectionFactory connectionFactory) : ICarExceptRecordRepository
+public sealed partial class CarExceptRecordRepository(IDbConnectionFactory connectionFactory) : ICarExceptRecordRepository
 {
     private const string Columns = "`id`, `car_id`, `car_no`, `car_type`, `car_vehicle`, `car_num`, `pass_type`, `in_station_id`, `in_station`, `in_time`, `out_station_id`, `out_station`, `out_time`, `total_amount`, `charge_amount`, `dif_amount`, `escaped_type`, `confirm_id`, `remark`, `back_col1`, `back_col2`, `status`, `sort`, `eps_id`, `del_flag`, `create_by`, `create_time`, `update_by`, `update_time`, `tenant_id`";
 
