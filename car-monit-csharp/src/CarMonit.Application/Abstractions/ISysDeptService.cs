@@ -24,10 +24,18 @@ public interface ISysDeptService
     Task<(IReadOnlyList<long> CheckedKeys, IReadOnlyList<SysDeptTreeSelect> Departments)> BuildRoleTreeAsync(long roleId, RuoYiDataScopeFilter dataScope, CancellationToken cancellationToken = default);
     /// <summary>检查部门名称在同一父部门下是否唯一。</summary>
     Task<bool> IsNameUniqueAsync(SysDept item, CancellationToken cancellationToken = default);
-    /// <summary>新增部门，返回自增主键。</summary>
-    Task<long> CreateAsync(SysDept item, CancellationToken cancellationToken = default);
-    /// <summary>修改部门。</summary>
-    Task<bool> UpdateAsync(SysDept item, CancellationToken cancellationToken = default);
+    /// <summary>在用户数据权限范围内新增部门，返回自增主键。</summary>
+    /// <param name="item">新增部门数据。</param>
+    /// <param name="dataScope">当前用户部门数据范围；用于验证父部门可见性。</param>
+    /// <param name="cancellationToken">数据库写入取消信号。</param>
+    /// <returns>新部门自增主键。</returns>
+    Task<long> CreateAsync(SysDept item, RuoYiDataScopeFilter dataScope, CancellationToken cancellationToken = default);
+    /// <summary>在用户数据权限范围内修改部门，并验证新旧父部门均可见。</summary>
+    /// <param name="item">修改部门数据，必须包含 deptId。</param>
+    /// <param name="dataScope">当前用户部门数据范围；用于验证部门和目标父部门可见性。</param>
+    /// <param name="cancellationToken">数据库写入取消信号。</param>
+    /// <returns>更新成功时 true；记录不存在或不在数据范围时 false。</returns>
+    Task<bool> UpdateAsync(SysDept item, RuoYiDataScopeFilter dataScope, CancellationToken cancellationToken = default);
     /// <summary>删除部门；先检查子部门和用户，再写逻辑删除标记。</summary>
     Task<SysDeptDeleteResult> DeleteAsync(long deptId, RuoYiDataScopeFilter dataScope, CancellationToken cancellationToken = default);
 }
