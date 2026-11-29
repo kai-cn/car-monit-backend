@@ -56,6 +56,6 @@ public sealed class RuoYiRedisSessionStore(
                 new RedisValue(updatedJson),
                 new RedisValue(Math.Max(1L, (long)ttl.TotalMilliseconds))
             ]).WaitAsync(cancellationToken).ConfigureAwait(false);
-        return (long)result == 1L;
+        return string.Equals(result.ToString(), "1", StringComparison.Ordinal);
     }
 }

@@ -9,6 +9,7 @@ using System.Text.Json;
 using CarMonit.Application.Abstractions;
 using CarMonit.Domain.Contracts;
 using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 
