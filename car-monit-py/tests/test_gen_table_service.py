@@ -237,13 +237,17 @@ def test_get_gen_path_root_goes_to_cwd(services: _Services) -> None:
     assert f"src{service_module.os.sep}" in path
 
 
-def test_get_gen_path_custom(services: _Services) -> None:
+def test_get_gen_path_custom(
+    services: _Services, tmp_path: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("RUOYI_GENERATOR_ALLOWED_ROOT", str(tmp_path))
+    custom_root = tmp_path / "out"
     path = GenTableService.get_gen_path(
-        _crud_table(gen_path="D:/out"), "vmplus/java/domain.java.vm"
+        _crud_table(gen_path=str(custom_root)), "vmplus/java/domain.java.vm"
     )
 
-    assert path.startswith(f"D:/out{service_module.os.sep}")
-    assert not path.startswith(f"D:/out{service_module.os.sep}src")
+    assert path.startswith(f"{custom_root}{service_module.os.sep}")
+    assert not path.startswith(f"{custom_root}{service_module.os.sep}src")
 
 
 # --------------------------------------------------------------------------- 三个 init 顺序
@@ -288,6 +292,7 @@ def test_generator_code_init_order(
     services: _Services, monkeypatch: pytest.MonkeyPatch, tmp_path: Any
 ) -> None:
     """dict -> richText -> filter -> link -> upload."""
+    monkeypatch.setenv("RUOYI_GENERATOR_ALLOWED_ROOT", str(tmp_path))
     services.tables.table_by_name = _crud_table(gen_path=str(tmp_path))
     order = _stub_init_chain(
         monkeypatch,
@@ -327,6 +332,7 @@ def test_generator_code_skips_four_templates_but_keeps_index_form(
     services: _Services, monkeypatch: pytest.MonkeyPatch, tmp_path: Any
 ) -> None:
     """``containsAny`` 是**子串**匹配 —— ``index-form.vue.vm`` 不含 ``index.vue.vm``."""
+    monkeypatch.setenv("RUOYI_GENERATOR_ALLOWED_ROOT", str(tmp_path))
     services.tables.table_by_name = _crud_table(gen_path=str(tmp_path))
     _stub_init_chain(monkeypatch, ("set_pk_column",))
     _TemplateStubs(
