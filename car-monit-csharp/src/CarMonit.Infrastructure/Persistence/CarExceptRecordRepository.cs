@@ -222,7 +222,6 @@ public sealed class CarExceptRecordRepository(IDbConnectionFactory connectionFac
         await using var tx=await db.BeginTransactionAsync(IsolationLevel.Serializable,cancellationToken).ConfigureAwait(false);
         try
         {
-            var idNames=CreateListParameters(db,null,normalized,"@id");
             await using var read=db.CreateCommand();
             read.Transaction=tx;
             read.CommandText=$"SELECT id,car_no FROM car_except_record WHERE del_flag='0' AND id IN ({string.Join(",",idNames)}) FOR UPDATE";
