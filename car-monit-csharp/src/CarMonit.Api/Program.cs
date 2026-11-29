@@ -212,6 +212,7 @@ builder.Services.AddScoped<ISysConfigService, SysConfigService>();
 builder.Services.AddScoped<ISysDictDataRepository, SysDictDataRepository>();
 builder.Services.AddScoped<ICarInfoRepository, CarInfoRepository>();
 builder.Services.AddScoped<ICarInfoService, CarInfoService>();
+builder.Services.AddScoped<ICarInfoExcelService, CarInfoExcelService>();
 builder.Services.AddScoped<ISysDictDataService, SysDictDataService>();
 builder.Services.AddScoped<ISysDictTypeRepository, SysDictTypeRepository>();
 builder.Services.AddScoped<ISysDictTypeService, SysDictTypeService>();

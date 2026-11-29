@@ -23,7 +23,7 @@
 ## 已知差异与下一切片
 
 - Java 详情接口还解析 track_josn，调用轨迹服务补充道路几何和设备计数；该关联逻辑需在轨迹模块迁移时接入。
-- Java 导出为模板 XLSX，导入使用 EasyPOI；本切片未用 CSV 冒充 XLSX，也未迁移 Excel 导入。待添加 Excel 库后按 Java 模板、字典翻译、最多 100 条错误反馈和车牌 upsert 语义实现。
+- Excel 导出/导入使用原始 carInfo.xlsx 模板；8 个表头和 EasyPOI entitylist 字段顺序保留。导出最多 10000 行，导入文件最大 10 MiB、最多 10000 行、错误最多 100 条；字典标签/多值逃费类型按启用字典解析，所有验证完成后再按车牌逐条 upsert。
 - Java 新增/修改后刷新 Redis car_list、car_list_jc 和 car_list_version。车辆 Redis 快照同步尚未迁移，切换前必须验证 Fastjson2 WriteClassName 数组格式与 API 消费端兼容。
 - Java 批量软删除当前未刷新车辆缓存；需在缓存迁移时统一定义写后失效策略，不能复刻可能残留旧快照的行为。
 - 车牌重复保护在数据库没有唯一约束时依赖 Serializable 事务锁定读；其他直接写库的系统不经过该服务时仍可能造成重复。需评估经 DBA 确认后增加唯一约束或统一写入口。

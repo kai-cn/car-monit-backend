@@ -4,23 +4,31 @@ using System.Reflection;
 
 namespace CarMonit.ContractTests;
 
-/// <summary>临时探查 Java EasyPOI 导出模板的 sheet 和单元格占位结构。</summary>
+/// <summary>验证已迁移的 Java 车辆信息 XLSX 模板。</summary>
 [TestFixture]
-public sealed class CarInfoTemplateProbeTests
+public sealed class CarInfoTemplateTests
 {
-    /// <summary>输出模板的实际占位内容，供 C# 模板填充逻辑按原文件实现。</summary>
+    /// <summary>验证模板表头和 EasyPOI entitylist 字段顺序没有被 C# 改写。</summary>
     [Test]
-    public void ProbeOriginalTemplate()
+    public void OriginalTemplate_HasLegacyHeaderAndLoopColumns()
     {
         var assembly = Assembly.Load("CarMonit.Infrastructure");
         var resourceName = assembly.GetManifestResourceNames()
             .Single(name => name.EndsWith("carInfo.xlsx", StringComparison.OrdinalIgnoreCase));
         using var stream = assembly.GetManifestResourceStream(resourceName)!;
         using var workbook = new XLWorkbook(stream);
-        var lines = workbook.Worksheets.SelectMany(sheet =>
-                sheet.CellsUsed().Select(cell => $"{sheet.Name}!{cell.Address}=[{cell.GetString()}]"))
-            .Take(250)
-            .ToArray();
-        Assert.Fail(string.Join("\n", lines));
+        var sheet = workbook.Worksheet(1);
+        var expected = new[]
+        {
+            "车牌颜色", "车牌号", "车型", "车种", "轴数", "逃费类型", "逃费金额（元）", "备注"
+        };
+
+        for (var index = 0; index < expected.Length; index++)
+        {
+            Assert.That(sheet.Cell(1, index + 1).GetString(), Is.EqualTo(expected[index]));
+        }
+
+        Assert.That(sheet.Cell(2, 1).GetString(), Does.StartWith("{{$fe:entitylist"));
+        Assert.That(sheet.Cell(2, 8).GetString(), Does.EndWith("remark}}"));
     }
 }

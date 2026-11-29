@@ -3,6 +3,7 @@ using System.Security.Claims;
 using CarMonit.Application.Abstractions;
 using CarMonit.Domain.Contracts;
 using CarMonit.Domain.Vehicles;
+using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
@@ -12,7 +13,7 @@ namespace CarMonit.Api.Controllers;
 /// <param name="service">车辆档案应用服务。</param>
 [ApiController]
 [Route("/manager/carinfo")]
-public sealed class CarInfoController(ICarInfoService service) : ControllerBase
+public sealed class CarInfoController(ICarInfoService service, ICarInfoExcelService excelService) : ControllerBase
 {
     /// <summary>按车辆属性分页查询列表。</summary>
     /// <param name="query">对应 Java CarInfoMapper 的查询条件。</param>
@@ -108,6 +109,66 @@ public sealed class CarInfoController(ICarInfoService service) : ControllerBase
 
         var deleted = await service.DeleteAsync(parsed, cancellationToken).ConfigureAwait(false);
         return Ok(AjaxResult.Success(deleted));
+    }
+
+
+    /// <summary>按原 Java EasyPOI 模板导出车辆档案 XLSX 文件。</summary>
+    /// <param name="query">与列表一致的车辆筛选条件。</param>
+    /// <param name="cancellationToken">数据库查询和 Excel 生成取消信号。</param>
+    /// <returns>application/vnd.openxmlformats-officedocument.spreadsheetml.sheet 文件流。</returns>
+    /// <remarks>最大导出 10000 行；超过上限返回业务错误，避免将无界列表全部载入 Web 工作进程内存。</remarks>
+    [Authorize(Policy = "perm:manager:carinfo:export")]
+    [HttpGet("export")]
+    public async Task<IActionResult> Export(
+        [FromQuery] CarInfo query, CancellationToken cancellationToken = default)
+    {
+        var result = await excelService.ExportAsync(query, cancellationToken).ConfigureAwait(false);
+        return File(
+            result.Content,
+            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+            result.FileName);
+    }
+
+    /// <summary>按原车辆模板导入 XLSX，并在写库前完成表头、字段格式和字典标签校验。</summary>
+    /// <param name="file">字段顺序必须与 Java carInfo.xlsx 一致的 XLSX 文件。</param>
+    /// <param name="cancellationToken">文件读取、字典回源和数据库操作取消信号。</param>
+    /// <returns>导入成功记录或最多 100 条行级校验错误。</returns>
+    /// <remarks>
+    /// 文件最大 10 MiB、数据最多 10000 行。所有格式/字典验证完成后才开始 upsert；
+    /// 数据库执行阶段若发生故障，已完成的单行事务不会自动回滚为整份文件事务。
+    /// </remarks>
+    [HttpPost("import")]
+    [Consumes("multipart/form-data")]
+    [RequestSizeLimit(10 * 1024 * 1024)]
+    public async Task<ActionResult<AjaxResult>> Import(
+        [FromForm] IFormFile? file, CancellationToken cancellationToken = default)
+    {
+        if (file is null || file.Length <= 0)
+        {
+            return Ok(AjaxResult.Error("请上传Excel文件(.xlsx)"));
+        }
+
+        if (file.Length > 10 * 1024 * 1024)
+        {
+            return StatusCode(StatusCodes.Status413PayloadTooLarge,
+                AjaxResult.Error("Excel 文件不能超过 10 MiB。"));
+        }
+
+        if (!string.Equals(Path.GetExtension(file.FileName), ".xlsx", StringComparison.OrdinalIgnoreCase))
+        {
+            return Ok(AjaxResult.Error("请上传Excel文件(.xlsx)"));
+        }
+
+        await using var input = file.OpenReadStream();
+        var result = await excelService.ImportAsync(
+            input, GetUserId(), GetEpsId(), cancellationToken).ConfigureAwait(false);
+
+        if (result.Errors.Count > 0)
+        {
+            return Ok(AjaxResult.Error("error", result.Errors));
+        }
+
+        return Ok(AjaxResult.Success("数据导入成功", result.Items));
     }
 
     private ActionResult<AjaxResult> ToSaveResponse(CarInfoSaveResult result) =>
