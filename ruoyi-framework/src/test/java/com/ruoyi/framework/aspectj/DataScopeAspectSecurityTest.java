@@ -3,7 +3,6 @@ package com.ruoyi.framework.aspectj;
 import com.ruoyi.common.core.domain.BaseEntity;
 import com.ruoyi.common.core.domain.entity.SysRole;
 import com.ruoyi.common.core.domain.entity.SysUser;
-import com.ruoyi.system.mapper.SysRoleMapper;
 import org.apache.ibatis.mapping.BoundSql;
 import org.apache.ibatis.session.Configuration;
 import org.apache.ibatis.builder.xml.XMLMapperBuilder;
@@ -15,7 +14,6 @@ import java.io.InputStream;
 import java.lang.reflect.Proxy;
 import java.util.ArrayList;
 import java.util.Arrays;
-import java.util.Collections;
 
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -63,6 +61,32 @@ class DataScopeAspectSecurityTest
         DataScopeAspect.dataScopeFilter(joinPoint(query), user, "d", "u");
 
         assertFalse(query.getParams().containsKey(DataScopeAspect.DATA_SCOPE));
+    }
+
+    @Test
+    void nullRoleCollectionRemovesCallerSuppliedSqlFragment()
+    {
+        SysUser user = user(100L, 20L);
+        user.setRoles(null);
+        SysRole query = queryWithUntrustedScope();
+
+        DataScopeAspect.dataScopeFilter(joinPoint(query), user, "d", "u");
+
+        assertFalse(query.getParams().containsKey(DataScopeAspect.DATA_SCOPE));
+    }
+
+    @Test
+    void customDepartmentScopeUsesNumericRoleId()
+    {
+        SysUser user = user(100L, 20L, role(30L, DataScopeAspect.DATA_SCOPE_CUSTOM));
+        SysRole query = queryWithUntrustedScope();
+
+        DataScopeAspect.dataScopeFilter(joinPoint(query), user, "d", "u");
+
+        String scope = query.getParams().get(DataScopeAspect.DATA_SCOPE).toString();
+        assertTrue(scope.contains("d.dept_id IN"));
+        assertTrue(scope.contains("role_id = 30"));
+        assertFalse(scope.contains(ATTACKER_SQL));
     }
 
     @Test
