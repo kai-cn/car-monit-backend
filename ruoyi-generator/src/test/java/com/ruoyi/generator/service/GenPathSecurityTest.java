@@ -6,11 +6,15 @@ import com.ruoyi.generator.domain.GenTable;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.io.TempDir;
 import org.springframework.security.access.prepost.PreAuthorize;
 
+import java.io.IOException;
 import java.lang.reflect.Method;
+import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -103,6 +107,27 @@ class GenPathSecurityTest
 
         assertThrows(CustomException.class,
                 () -> GenTableServiceImpl.getGenPath(table, "vm/vue/index.vue.vm"));
+    }
+
+    @Test
+    void rejectsSymlinkThatEscapesAllowedRoot() throws IOException
+    {
+        Path outside = tempDir.getParent().resolve("generator-outside-" + UUID.randomUUID());
+        Files.createDirectories(outside);
+        Path link = tempDir.resolve("outside-link");
+        try
+        {
+            Files.createSymbolicLink(link, outside);
+        }
+        catch (UnsupportedOperationException | IOException | SecurityException e)
+        {
+            Assumptions.assumeTrue(false, "Symbolic links are not available in this test environment");
+            return;
+        }
+
+        GenTable table = validTable(link.toString());
+        assertThrows(CustomException.class,
+                () -> GenTableServiceImpl.getGenPath(table, "vm/java/domain.java.vm"));
     }
 
     @Test
