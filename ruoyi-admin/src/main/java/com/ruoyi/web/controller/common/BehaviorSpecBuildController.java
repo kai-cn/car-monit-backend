@@ -4,6 +4,7 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.regex.Pattern;
 
+import org.springframework.http.CacheControl;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -44,6 +45,6 @@ public class BehaviorSpecBuildController
         identity.put("variant", "java");
         identity.put("build_ref", buildRef);
         identity.put("environment_id", environmentId);
-        return ResponseEntity.ok(identity);
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(identity);
     }
 }
