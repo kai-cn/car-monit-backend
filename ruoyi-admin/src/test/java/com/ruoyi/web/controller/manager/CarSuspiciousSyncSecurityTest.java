@@ -5,7 +5,6 @@ import com.ruoyi.base.domain.SuspiciousCarVO;
 import com.ruoyi.base.domain.TrailInfo;
 import com.ruoyi.common.core.domain.AjaxResult;
 import com.ruoyi.common.core.redis.RedisCache;
-import com.ruoyi.common.constant.HttpStatus;
 import com.ruoyi.common.utils.SuspiciousSyncSignatureUtils;
 import com.ruoyi.manager.service.ICarSuspiciousService;
 import org.junit.jupiter.api.BeforeEach;
@@ -72,7 +71,7 @@ class CarSuspiciousSyncSecurityTest
 
         AjaxResult result = controller.syncSuspiciousCarTask(request);
 
-        assertEquals(HttpStatus.SUCCESS, result.getCode());
+        assertTrue(result.isSuccess());
         assertEquals(1, syncCalls.get());
         assertEquals(1, receivedTrails.get().size());
         assertEquals("trail-1", receivedTrails.get().get(0).getTrailUuid());
@@ -90,7 +89,7 @@ class CarSuspiciousSyncSecurityTest
 
         AjaxResult result = controller.syncSuspiciousCarTask(request);
 
-        assertEquals(HttpStatus.ERROR, result.getCode());
+        assertTrue(result.isError());
         assertEquals(0, redisCache.calls);
         assertEquals(0, syncCalls.get());
     }
@@ -103,7 +102,7 @@ class CarSuspiciousSyncSecurityTest
 
         AjaxResult result = controller.syncSuspiciousCarTask(request);
 
-        assertEquals(HttpStatus.ERROR, result.getCode());
+        assertTrue(result.isError());
         assertEquals(0, redisCache.calls);
         assertEquals(0, syncCalls.get());
     }
@@ -116,7 +115,7 @@ class CarSuspiciousSyncSecurityTest
 
         AjaxResult result = controller.syncSuspiciousCarTask(request);
 
-        assertEquals(HttpStatus.ERROR, result.getCode());
+        assertTrue(result.isError());
         assertEquals(1, redisCache.calls);
         assertEquals(0, syncCalls.get());
     }
@@ -129,7 +128,7 @@ class CarSuspiciousSyncSecurityTest
 
         AjaxResult result = controller.syncSuspiciousCarTask(request);
 
-        assertEquals(HttpStatus.ERROR, result.getCode());
+        assertTrue(result.isError());
         assertEquals(0, redisCache.calls);
         assertEquals(0, syncCalls.get());
     }
@@ -144,7 +143,7 @@ class CarSuspiciousSyncSecurityTest
 
         AjaxResult result = controller.syncSuspiciousCarTask(request);
 
-        assertEquals(HttpStatus.ERROR, result.getCode());
+        assertTrue(result.isError());
         assertEquals(0, redisCache.calls);
         assertEquals(0, syncCalls.get());
     }
