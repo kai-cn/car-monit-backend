@@ -23,6 +23,20 @@ pub enum Access {
 
 /// 按 SecurityConfig 的声明顺序判断。
 pub fn access(method: &Method, path: &str) -> Access {
+    let identity_enabled = std::env::var("BEHAVIOR_SPEC_IDENTITY_ENABLED")
+        .map(|value| value.trim().eq_ignore_ascii_case("true"))
+        .unwrap_or(false);
+    access_with_identity_enabled(method, path, identity_enabled)
+}
+
+fn access_with_identity_enabled(method: &Method, path: &str, identity_enabled: bool) -> Access {
+    if identity_enabled
+        && method == Method::GET
+        && path == "/.well-known/behavior-spec/identity"
+    {
+        return Access::PermitAll;
+    }
+
     // .antMatchers("/login", "/captchaImage").permitAll()
     if path == "/login" || path == "/captchaImage" {
         return Access::PermitAll;
@@ -95,6 +109,34 @@ pub fn require_permission(user: &LoginUser, permission: &str) -> Result<(), AppE
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn identity_endpoint_is_anonymous_only_when_explicitly_enabled() {
+        assert_eq!(
+            access_with_identity_enabled(
+                &Method::GET,
+                "/.well-known/behavior-spec/identity",
+                true
+            ),
+            Access::PermitAll
+        );
+        assert_eq!(
+            access_with_identity_enabled(
+                &Method::POST,
+                "/.well-known/behavior-spec/identity",
+                true
+            ),
+            Access::Authenticated
+        );
+        assert_eq!(
+            access_with_identity_enabled(
+                &Method::GET,
+                "/.well-known/behavior-spec/identity",
+                false
+            ),
+            Access::Authenticated
+        );
+    }
 
     #[test]
     fn security_order_matches_java() {
