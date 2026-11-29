@@ -10,6 +10,7 @@ import cn.afterturn.easypoi.excel.ExcelExportUtil;
 import cn.afterturn.easypoi.excel.entity.TemplateExportParams;
 import com.ruoyi.common.utils.DateUtils;
 import com.ruoyi.common.utils.SecurityUtils;
+import com.ruoyi.common.utils.StringUtils;
 import com.ruoyi.flow.domain.FlowList;
 import com.ruoyi.flow.service.IFlowListService;
 import org.apache.poi.ss.usermodel.Workbook;
@@ -175,7 +176,7 @@ public class FlowMessageInfoController extends BaseController
     @GetMapping("/exportShrz")
     public AjaxResult exportShrz(FlowMessageInfo flowMessageInfo, HttpServletResponse response) {
         FlowMessageInfo messageInfo = getAccessibleMessage(flowMessageInfo.getId());
-        if (messageInfo == null)
+        if (messageInfo == null || StringUtils.isEmpty(messageInfo.getBillOid()))
         {
             return AjaxResult.error("消息不存在或无权导出");
         }
