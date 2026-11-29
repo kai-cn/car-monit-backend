@@ -220,6 +220,8 @@ builder.Services.AddScoped<ISysUserRepository, SysUserRepository>();
 builder.Services.AddScoped<ISysUserService, SysUserService>();
 builder.Services.AddScoped<ISysUserProfileRepository, SysUserProfileRepository>();
 builder.Services.AddScoped<ISysUserProfileService, SysUserProfileService>();
+builder.Services.AddScoped<ISysIndexMenuRepository, SysIndexMenuRepository>();
+builder.Services.AddScoped<ISysIndexMenuService, SysIndexMenuService>();
 builder.Services.AddScoped<ISysPostService, SysPostService>();
 builder.Services.AddScoped<ISysDeptRepository, SysDeptRepository>();
 builder.Services.AddScoped<ISysDeptService, SysDeptService>();

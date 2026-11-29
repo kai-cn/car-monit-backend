@@ -50,3 +50,12 @@
 - DB 写入后调用现有 Redis Fastjson LoginUser compare-and-set 刷新器，刷新当前会话的用户字段、角色、权限，同时保留原始 JSON 类型和扩展字段。
 - 头像上传未迁移：依赖 Java FileUploadUtils/RuoYiConfig 和文件服务，待文件存储适配完成后实施。
 - 真实 MySQL/Redis/Java Fastjson 会话互通和前端差分仍未执行。
+
+
+## 用户常用菜单迁移增量（2026-11-29）
+
+- 新增 /system/indexmenu 候选列表、我的收藏、详情、导出、新增/替换、编辑和删除接口。
+- 保留可见菜单/授权叶子菜单/已收藏排除过滤、最近 9 条收藏及 XLSX 输出。
+- 收藏详情、更新、删除均限定当前 userId；批量替换在事务内校验目标菜单的角色授权并更新收藏。
+- BaseUuidEntity 字符串 UUID ID 在 C# 端按字符串路由处理，避免 Java Controller Long 参数与 UUID 实体不一致。
+- 真正的 MySQL schema、前端 UUID ID 联调和并发授权变化测试仍需隔离环境验收。
