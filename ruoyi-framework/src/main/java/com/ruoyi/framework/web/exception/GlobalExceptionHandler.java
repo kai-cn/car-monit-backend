@@ -18,8 +18,11 @@ import com.ruoyi.common.exception.ServiceException;
 import com.ruoyi.common.utils.StringUtils;
 
 /**
- * 全局异常处理器
- * 
+ * 将 Controller 调用链中未被业务代码处理的异常映射为统一 AjaxResult 响应。
+ *
+ * <p>部分处理器会将异常 message 直接返回客户端；不要在异常消息中放置密码、令牌、
+ * SQL 详情、文件系统路径或其他内部敏感信息。该类负责响应转换，不替代异常分类和安全日志策略。</p>
+ *
  * @author ruoyi
  */
 @RestControllerAdvice
@@ -84,7 +87,7 @@ public class GlobalExceptionHandler
     }
 
     /**
-     * 拦截未知的运行时异常
+     * 将未专门处理的 RuntimeException 转换为错误响应；当前实现直接返回 e.getMessage()。
      */
     @ExceptionHandler(RuntimeException.class)
     public AjaxResult handleRuntimeException(RuntimeException e, HttpServletRequest request)
@@ -95,7 +98,7 @@ public class GlobalExceptionHandler
     }
 
     /**
-     * 系统异常
+     * 将其他 Exception 转换为错误响应；当前实现直接返回 e.getMessage()。
      */
     @ExceptionHandler(Exception.class)
     public AjaxResult handleException(Exception e, HttpServletRequest request)

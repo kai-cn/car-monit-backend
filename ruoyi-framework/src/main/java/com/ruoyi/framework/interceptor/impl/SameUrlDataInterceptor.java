@@ -17,9 +17,12 @@ import com.ruoyi.common.utils.http.HttpHelper;
 import com.ruoyi.framework.interceptor.RepeatSubmitInterceptor;
 
 /**
- * 判断请求url和数据是否和上一次相同，
- * 如果和上次相同，则是重复提交表单。 有效时间为10秒内。
- * 
+ * 以请求 URI、请求头中的 token 标识及请求参数内容构造 Redis 去重键。
+ *
+ * <p>判断窗口使用 RepeatSubmit.interval，单位毫秒，注解默认值为 5000ms；
+ * 不应将类注释中的固定秒数理解为所有接口的实际窗口。当前实现先读 Redis、比较后再写入，
+ * 不是原子 compare-and-set，并发请求可能同时通过；无 token 请求头时，不同用户可能共用同一 URI 键。</p>
+ *
  * @author ruoyi
  */
 @Component
@@ -36,6 +39,15 @@ public class SameUrlDataInterceptor extends RepeatSubmitInterceptor
     @Autowired
     private RedisCache redisCache;
 
+    /**
+     * 比较当前请求与 Redis 中最近一次请求的序列化参数，并按注解间隔判断是否重复。
+     *
+     * <p>请求体优先于 ParameterMap；去重键由请求 URI 和配置的 token 请求头值组成。</p>
+     *
+     * @param request 当前请求
+     * @param annotation 当前方法的重复提交配置
+     * @return 参数相同且时间间隔小于 annotation.interval 时返回 true
+     */
     @SuppressWarnings("unchecked")
     @Override
     public boolean isRepeatSubmit(HttpServletRequest request, RepeatSubmit annotation)

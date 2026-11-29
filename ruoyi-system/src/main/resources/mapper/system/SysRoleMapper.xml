@@ -49,9 +49,10 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
 			and date_format(r.create_time,'%y%m%d') &lt;= date_format(#{params.endTime},'%y%m%d')
 		</if>
 		<!--
-			这里的 params.dataScope 是 DataScopeAspect 写入第一个 BaseEntity 参数的 SQL 片段，
-			通过 ${...} 原样拼接到 SQL；不要将用户可控文本直接写入该参数。
-			服务层需在对应查询方法上启用 @DataScope，且查询参数需支持 BaseEntity.params。
+			这里通过 ${params.dataScope} 原样拼接 SQL。BaseEntity.params 是通用 Map，也可能来自请求绑定，
+			该键并非天然可信。DataScopeAspect 仅在非管理员且生成的 SQL 片段非空时写入/覆盖 dataScope；
+			管理员或空片段路径不会在切面中覆盖该键。必须确保客户端不能提交 params.dataScope，
+			且此处只接收切面生成的可信 SQL 片段。
 		-->
 		${params.dataScope}
 		order by r.role_sort

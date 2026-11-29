@@ -19,7 +19,10 @@ import org.springframework.data.redis.core.ValueOperations;
 import org.springframework.stereotype.Component;
 
 /**
- * spring redis 工具类
+ * RedisTemplate 常用数据结构的缓存读写封装。
+ *
+ * <p>keys(pattern) 使用 Redis KEYS 命令，可能在大 keyspace 下阻塞 Redis；
+ * 批量扫描应优先评估 scan(pattern)，并注意 SCAN 是游标迭代而非一致性快照。</p>
  *
  * @author ruoyi
  **/
@@ -275,10 +278,13 @@ public class RedisCache
     }
 
     /**
-     * 获得缓存的基本对象列表
+     * 使用 Redis KEYS 命令查找匹配模式的所有键。
      *
-     * @param pattern 字符串前缀
-     * @return 对象列表
+     * <p>该命令可能阻塞 Redis 主线程，不应用于大规模 keyspace 或高频业务请求；
+     * 大集合遍历应评估 scan(pattern)。</p>
+     *
+     * @param pattern Redis glob 匹配模式
+     * @return 匹配到的键集合
      */
     public Collection<String> keys(final String pattern)
     {

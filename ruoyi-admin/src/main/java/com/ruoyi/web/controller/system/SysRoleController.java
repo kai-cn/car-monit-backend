@@ -44,6 +44,12 @@ public class SysRoleController extends BaseController
     @Autowired
     private ISysUserService userService;
 
+    /**
+     * 分页查询角色列表。
+     *
+     * <p>当前 system:role:list 的 @PreAuthorize 注解处于注释状态，因此此入口没有执行该细粒度权限检查；
+     * 仍受 SecurityConfig 的全局认证要求约束。查询服务另有 @DataScope 切面处理。</p>
+     */
     // @PreAuthorize("@ss.hasPermi('system:role:list')")
     @GetMapping("/list")
     public TableDataInfo list(SysRole role)

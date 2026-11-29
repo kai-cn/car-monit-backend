@@ -32,8 +32,12 @@ import com.ruoyi.framework.manager.factory.AsyncFactory;
 import com.ruoyi.system.domain.SysOperLog;
 
 /**
- * 操作日志记录处理
- * 
+ * 根据 Controller 方法上的 Log 注解采集操作日志，并异步提交持久化任务。
+ *
+ * <p>当前显式排除 password、oldPassword、newPassword、confirmPassword 字段；
+ * 其他业务字段仍可能进入日志参数。日志写入通过 AsyncManager 延迟执行，
+ * 不属于当前 HTTP 请求的数据库事务。</p>
+ *
  * @author ruoyi
  */
 @Aspect
@@ -80,6 +84,11 @@ public class LogAspect
         handleLog(joinPoint, controllerLog, e, null);
     }
 
+    /**
+     * 组装操作人、请求地址、方法、参数及异常信息，并提交异步日志任务。
+     *
+     * <p>日志采集自身异常会被捕获并写本地日志，不会在此处重新抛给 Controller 调用方。</p>
+     */
     protected void handleLog(final JoinPoint joinPoint, Log controllerLog, final Exception e, Object jsonResult)
     {
         try

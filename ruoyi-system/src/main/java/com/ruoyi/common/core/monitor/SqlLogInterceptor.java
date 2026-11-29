@@ -47,6 +47,9 @@ import java.util.Properties;
  * 5. 慢SQL标记：超过阈值的SQL会被标注 [慢SQL]
  * </pre>
  *
+ * <p>注意：printFullSql 默认开启，日志可能包含替换后的 SQL 参数值；参数值可能含个人信息或业务敏感数据。
+ * 生产环境应结合日志访问控制、脱敏策略和配置评估是否关闭完整 SQL 输出。</p>
+ *
  * @author ruoyi
  */
 @Intercepts({
@@ -70,7 +73,7 @@ public class SqlLogInterceptor implements Interceptor {
     private long slowSqlThreshold = 1000L;
 
     /**
-     * 是否打印完整SQL（包含参数值）
+     * 是否打印完整 SQL（包含绑定参数值）；默认 true，启用后日志可能暴露敏感业务数据。
      */
     private boolean printFullSql = true;
 
