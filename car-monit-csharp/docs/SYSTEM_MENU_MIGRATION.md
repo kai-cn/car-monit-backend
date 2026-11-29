@@ -2,13 +2,13 @@
 
 ## Java 基线
 
-- Controller：\`ruoyi-admin/.../system/SysMenuController.java\`
-- Service：\`ruoyi-system/.../impl/SysMenuServiceImpl.java\`
-- Mapper：\`ruoyi-system/.../mapper/system/SysMenuMapper.xml\`
-- 角色菜单 Mapper：\`SysRoleMenuMapper.xml\`
-- Entity：\`ruoyi-common/.../core/domain/entity/SysMenu.java\`
+- Controller：`ruoyi-admin/.../system/SysMenuController.java`
+- Service：`ruoyi-system/.../impl/SysMenuServiceImpl.java`
+- Mapper：`ruoyi-system/.../mapper/system/SysMenuMapper.xml`
+- 角色菜单 Mapper：`SysRoleMenuMapper.xml`
+- Entity：`ruoyi-common/.../core/domain/entity/SysMenu.java`
 
-## 本次已迁移读取接口
+## 已迁移接口
 
 | Java 路由 | C# 路由 | 权限 |
 |---|---|---|
@@ -16,28 +16,30 @@
 | GET /system/menu/{menuId} | GET /system/menu/{menuId} | system:menu:query |
 | GET /system/menu/treeselect | GET /system/menu/treeselect | 已登录会话 |
 | GET /system/menu/roleMenuTreeselect/{roleId} | GET /system/menu/roleMenuTreeselect/{roleId} | 已登录会话 |
+| POST /system/menu | POST /system/menu | system:menu:add |
+| PUT /system/menu | PUT /system/menu | system:menu:edit |
+| DELETE /system/menu/{menuId} | DELETE /system/menu/{menuId} | system:menu:remove |
 
-- 管理员 userId=1 的列表使用全量 SysMenuMapper 查询；普通用户通过 sys_user_role 与 sys_role_menu 读取已分配菜单，完全按 Java 的 userId 分支实现。
+## 兼容行为
+
+- 管理员 userId=1 的列表使用全量查询；普通用户通过 sys_user_role 与 sys_role_menu 读取授权菜单。
 - 菜单名称包含筛选、visible/status 精确筛选和 parent_id/order_num 排序与 Java Mapper 一致。
-- 角色菜单回显按 sys_role.menu_check_strictly 规则剔除父节点，复用 Java selectMenuListByRoleId。
-- 菜单下拉树使用 Java TreeSelect 的 id/label/children 结构；叶子节点省略 children 属性。
-- 所有查询参数均通过 DbParameter 绑定，菜单管理权限使用动态 Policy provider 的 perm:system:menu:*。
+- 角色菜单回显按 sys_role.menu_check_strictly 规则处理。
+- 新增/修改按父节点和菜单名检查同级唯一；is_frame=0 时 path 必须以 http(s):// 开头；编辑拒绝 menuId=parentId。
+- 删除在单一事务中锁定目标菜单，检查子菜单和 sys_role_menu 引用后再删除，避免将仍被使用的菜单移除。
+- 所有数据库筛选值均通过 DbParameter 绑定。
 
 ## C# 分层
 
-- Domain：\`SysMenu\`、\`SysMenuTreeSelect\`。
-- Application：\`SysMenuQuery\`、\`ISysMenuRepository\`、\`ISysMenuService\`。
-- Infrastructure：\`SysMenuSqlBuilder\`、\`SysMenuRepository\`、\`SysMenuTreeBuilder\`、\`SysMenuService\`。
-- API：\`SysMenuController\`。
-- Tests：\`SysMenuMigrationTests\`。
+- Domain：`SysMenu`、`SysMenuTreeSelect`。
+- Application：`SysMenuQuery`、`ISysMenuRepository`、`ISysMenuService`。
+- Infrastructure：`SysMenuSqlBuilder`、`SysMenuRepository`、`SysMenuTreeBuilder`、`SysMenuMutationValidator`、`SysMenuService`。
+- API：`SysMenuController`。
+- Tests：`SysMenuMigrationTests`。
 
-## 尚未迁移
+## 仍需生产验收
 
-- POST /system/menu：菜单新增、菜单名称同父级唯一性和外链 URL 校验。
-- PUT /system/menu：菜单编辑、自身不能作为父菜单的校验、菜单更新时间。
-- DELETE /system/menu/{menuId}：子菜单与 sys_role_menu 分配检查及删除。
-- 菜单写入后的当前会话权限快照刷新策略与 Java TokenService 行为差分。
-
-## 验收
-
-契约测试覆盖管理员/普通用户 SQL 分支、参数化过滤、菜单树结构与 list 权限。生产验收仍需隔离 MySQL 与 Java 对照菜单树顺序、角色严格/非严格勾选以及角色菜单写入后的 Redis 会话权限刷新。
+- 同级菜单唯一性目前遵循 Java 的服务层预检查；需检查实际 sys_menu 索引，并在隔离 MySQL 测试并发新增同名菜单。
+- 删除事务与 sys_role_menu 插入并发需使用真实 schema/隔离级别验证；Role 菜单授权写入仍由既有 SysRole 事务维护。
+- 菜单写入后权限缓存是否需要主动刷新，需与 Java TokenService / 菜单权限加载实际行为作差分；当前不擅自写 Redis 权限快照。
+- 需在 Java/C# 前端联调中验证路由刷新、菜单树顺序、外链和权限按钮。
