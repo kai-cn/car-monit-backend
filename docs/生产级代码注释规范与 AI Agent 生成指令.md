@@ -285,3 +285,16 @@ AI Agent 禁止：
 5. **自动化检查**：先对新增/变更文件执行 Javadoc/格式和占位符检查；历史遗留问题采用基线或增量门禁，避免一次性阻断全部构建。静态检查不能替代对业务语义的人工审查。
 
 建议在 CI 中逐步启用 Java 编译、Javadoc DocLint（先针对新增公共 API）、TODO 标记扫描和变更文件审查。不要仅以“注释行数”或“Javadoc 覆盖率”作为质量指标。
+
+
+### 9.1 增量注释门禁
+
+本仓库通过 `.github/workflows/comment-policy.yml` 对每个 Pull Request 执行增量 JavaDoc 检查：
+
+- 只检查本次新增的 Java 行，不扫描或阻断历史存量问题；
+- 禁止将 ChatGPT、GPT、Claude、Copilot、Gemini、DeepSeek、Codex、Cursor 等 AI 工具写入 `@author`；
+- 禁止未注册的 `@sideEffect` 自定义标签；
+- 检查新增 Javadoc 中没有说明文字的 `@param`、`@return`、`@throws` / `@exception` 标签；
+- 检查器自身由 `scripts/tests/test_comment_policy.py` 覆盖。
+
+该门禁只做格式和元数据底线检查，不判断注释中的业务事实是否正确，也不要求 Javadoc 覆盖率达到固定比例。业务语义仍须通过源码调用链、测试和 Code Review 验证。
