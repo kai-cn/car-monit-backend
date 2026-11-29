@@ -30,3 +30,5 @@ jobs:
 
       - name: Run all tests in affected modules
         run: mvn -B -pl ruoyi-framework -am test
+
+# DataScope SQL trust-boundary regression suite for all pull requests.
