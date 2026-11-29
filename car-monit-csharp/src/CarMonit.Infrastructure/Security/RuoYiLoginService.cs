@@ -100,7 +100,7 @@ public sealed class RuoYiLoginService(
         {
             passwordMatches = BCrypt.Net.BCrypt.Verify(password, user.PasswordHash);
         }
-        catch (Exception exception) when (exception is SaltParseException or ArgumentException)
+        catch (Exception exception) when (exception is ArgumentException || exception.GetType().Name == "SaltParseException")
         {
             passwordMatches = false;
         }
