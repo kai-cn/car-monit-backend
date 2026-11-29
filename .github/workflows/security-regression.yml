@@ -2,6 +2,9 @@ name: security-regression
 
 on:
   pull_request:
+  push:
+    branches:
+      - security/quartz-invoke-allowlist
 
 permissions:
   contents: read
@@ -30,3 +33,23 @@ jobs:
 
       - name: Run all tests in affected modules
         run: mvn -B -pl ruoyi-framework -am test
+
+  quartz-regression:
+    name: Quartz reflective invocation tests (JDK 8)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 8
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '8'
+          cache: maven
+
+      - name: Verify Quartz invocation allowlist
+        run: mvn -B -pl ruoyi-quartz -am -Dtest=JobInvokeUtilSecurityTest -Dsurefire.failIfNoSpecifiedTests=false test
+
+      - name: Run all tests in Quartz dependency modules
+        run: mvn -B -pl ruoyi-quartz -am test
