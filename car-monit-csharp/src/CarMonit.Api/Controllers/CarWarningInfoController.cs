@@ -13,7 +13,7 @@ namespace CarMonit.Api.Controllers;
 /// <param name="service">预警车辆应用服务。</param>
 [ApiController]
 [Route("/manager/carwarning")]
-public sealed class CarWarningInfoController(ICarWarningInfoService service) : ControllerBase
+public sealed class CarWarningInfoController(ICarWarningInfoService service, ICarWarningInfoExcelService excelService) : ControllerBase
 {
     /// <summary>按日期模式、路段和设施范围查询预警记录。</summary>
     /// <param name="query">兼容 Java CarWarningInfo 筛选字段；queryRante 保留前端历史拼写。</param>

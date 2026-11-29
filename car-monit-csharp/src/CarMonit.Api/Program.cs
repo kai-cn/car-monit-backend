@@ -223,6 +223,7 @@ builder.Services.AddScoped<ICarWarningRuleRepository, CarWarningRuleRepository>(
 builder.Services.AddScoped<ICarWarningRuleService, CarWarningRuleService>();
 builder.Services.AddScoped<ICarWarningInfoRepository, CarWarningInfoRepository>();
 builder.Services.AddScoped<ICarWarningInfoService, CarWarningInfoService>();
+builder.Services.AddScoped<ICarWarningInfoExcelService, CarWarningInfoExcelService>();
 builder.Services.AddScoped<ICarWhiteInfoRepository, CarWhiteInfoRepository>();
 builder.Services.AddScoped<ICarWhiteInfoService, CarWhiteInfoService>();
 builder.Services.AddScoped<ICarWhiteInfoExcelService, CarWhiteInfoExcelService>();
