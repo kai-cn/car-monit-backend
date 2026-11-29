@@ -17,7 +17,7 @@ Java 原文
     }
 
 具体规则由子类 :class:`~app.framework.interceptor.impl.same_url_data_interceptor.SameUrlDataInterceptor`
-实现（URL + 请求体 + 令牌，10 秒/注解间隔内视为重复）。
+实现：URL + 请求内容 + 身份摘要作为 Redis key，通过 SET NX + TTL 原子预留。
 
 Python 等价物
 -------------
