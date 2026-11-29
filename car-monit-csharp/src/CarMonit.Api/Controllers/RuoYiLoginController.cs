@@ -20,7 +20,8 @@ namespace CarMonit.Api.Controllers;
 [ApiController]
 public sealed class RuoYiLoginController(
     IRuoYiLoginService loginService,
-    IRuoYiSessionStore sessionStore) : ControllerBase
+    IRuoYiSessionStore sessionStore,
+    IRuoYiLoginUserRepository userRepository) : ControllerBase
 {
     /// <summary>验证用户名/密码并返回 Java 兼容 JWT。</summary>
     /// <param name="request">登录名、密码、验证码和验证码 UUID。</param>
@@ -105,6 +106,25 @@ public sealed class RuoYiLoginController(
         }
 
         return Unauthorized(AjaxResult.Error(401, "登录权限信息不完整，请重新登录。"));
+    }
+
+    /// <summary>获取当前用户的动态前端路由，兼容 Java SysLoginController.getRouters。</summary>
+    /// <param name="cancellationToken">数据库操作取消信号。</param>
+    /// <returns>AjaxResult.data 为 RouterVo 风格路由树。</returns>
+    [Authorize]
+    [HttpGet("/getRouters")]
+    public async Task<ActionResult<AjaxResult>> GetRouters(CancellationToken cancellationToken)
+    {
+        var userId = User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+        if (string.IsNullOrWhiteSpace(userId))
+        {
+            return Unauthorized(AjaxResult.Error(401, "身份认证失败，请重新登录。"));
+        }
+
+        var menus = await userRepository.GetRouterMenusAsync(userId, cancellationToken)
+            .ConfigureAwait(false);
+        var routes = RuoYiMenuRouterBuilder.Build(menus);
+        return Ok(AjaxResult.Success(routes));
     }
 
     /// <summary>注销当前 Redis LoginUser 会话，使该 JWT 后续请求失败。</summary>

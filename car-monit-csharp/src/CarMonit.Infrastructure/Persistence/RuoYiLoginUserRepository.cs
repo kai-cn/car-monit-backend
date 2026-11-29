@@ -16,6 +16,29 @@ namespace CarMonit.Infrastructure.Persistence;
 public sealed class RuoYiLoginUserRepository(IDbConnectionFactory connectionFactory)
     : IRuoYiLoginUserRepository
 {
+    private const string AllRouterMenusSql = """
+        SELECT menu_id, parent_id, menu_name, order_num, path, component, is_frame,
+               is_cache, menu_type, visible, icon
+        FROM sys_menu
+        WHERE menu_type IN ('M', 'C') AND status = '0'
+        ORDER BY parent_id, order_num
+        """;
+
+    private const string UserRouterMenusSql = """
+        SELECT DISTINCT m.menu_id, m.parent_id, m.menu_name, m.order_num, m.path,
+               m.component, m.is_frame, m.is_cache, m.menu_type, m.visible, m.icon
+        FROM sys_menu m
+        LEFT JOIN sys_role_menu rm ON m.menu_id = rm.menu_id
+        LEFT JOIN sys_user_role ur ON rm.role_id = ur.role_id
+        LEFT JOIN sys_role ro ON ur.role_id = ro.role_id
+        LEFT JOIN sys_user u ON ur.user_id = u.user_id
+        WHERE u.user_id = @userId
+          AND m.menu_type IN ('M', 'C')
+          AND m.status = '0'
+          AND ro.status = '0'
+        ORDER BY m.parent_id, m.order_num
+        """;
+
     private const string UserSql = """
         SELECT
             u.user_id, u.user_no, u.dept_id, u.user_name, u.nick_name, u.email, u.avatar,
@@ -98,6 +121,46 @@ public sealed class RuoYiLoginUserRepository(IDbConnectionFactory connectionFact
         return new RuoYiLoginUserRecord(
             userId, userName, passwordHash, status, deleteFlag,
             roles, permissions, user);
+    }
+
+    /// <inheritdoc/>
+    public async Task<IReadOnlyList<RuoYiMenuRecord>> GetRouterMenusAsync(
+        string userId, CancellationToken cancellationToken = default)
+    {
+        if (!long.TryParse(userId, NumberStyles.None, CultureInfo.InvariantCulture, out var numericUserId))
+            return [];
+
+        await using var connection = await connectionFactory.OpenConnectionAsync(cancellationToken)
+            .ConfigureAwait(false);
+        await using var command = connection.CreateCommand();
+        command.CommandText = numericUserId == 1 ? AllRouterMenusSql : UserRouterMenusSql;
+        if (numericUserId != 1) AddParameter(command, "@userId", numericUserId);
+
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+        var menus = new List<RuoYiMenuRecord>();
+        while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+        {
+            menus.Add(new RuoYiMenuRecord(
+                ReadLong(reader, "menu_id"),
+                ReadLong(reader, "parent_id"),
+                ReadOptionalString(reader, "menu_name") ?? "",
+                ReadOptionalString(reader, "order_num") ?? "",
+                ReadOptionalString(reader, "path") ?? "",
+                ReadOptionalString(reader, "component"),
+                ReadOptionalString(reader, "is_frame") ?? "1",
+                ReadOptionalString(reader, "is_cache") ?? "0",
+                ReadOptionalString(reader, "menu_type") ?? "",
+                ReadOptionalString(reader, "visible") ?? "0",
+                ReadOptionalString(reader, "icon")));
+        }
+        return menus;
+    }
+
+    private static long ReadLong(DbDataReader reader, string column)
+    {
+        var value = ReadValue(reader, column);
+        return long.TryParse(Convert.ToString(value, CultureInfo.InvariantCulture),
+            NumberStyles.Integer, CultureInfo.InvariantCulture, out var result) ? result : 0L;
     }
 
     private static async Task<List<RuoYiLoginRoleRecord>> ReadRolesAsync(
