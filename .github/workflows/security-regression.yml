@@ -111,6 +111,29 @@ jobs:
           tests/test_exception_handler_security.py
           -q
 
+  role-list-authorization:
+    name: Controller role-list permission test (JDK 8)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 8
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '8'
+          cache: maven
+
+      - name: Verify role-list endpoint authorization
+        run: >-
+          mvn -B -pl ruoyi-admin -am
+          -Dtest=SysRoleControllerPermissionTest
+          -Dsurefire.failIfNoSpecifiedTests=false test
+
+      - name: Run all tests in admin dependency modules
+        run: mvn -B -pl ruoyi-admin -am test
+
   observability-regression:
     name: Logging, exception, and duplicate-submit security tests (JDK 8)
     runs-on: ubuntu-latest
