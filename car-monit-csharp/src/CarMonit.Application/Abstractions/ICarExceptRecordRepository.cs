@@ -18,14 +18,3 @@ public interface ICarExceptRecordRepository
     /// <summary>按主键查询单条异常追缴记录。</summary>
     Task<CarExceptRecord?> FindByIdAsync(string id, CancellationToken cancellationToken = default);
 }
-
-/// <summary>异常追缴记录查询服务。</summary>
-public interface ICarExceptRecordService
-{
-    /// <summary>查询异常追缴列表。</summary>
-    Task<IReadOnlyList<CarExceptRecord>> QueryAsync(CarExceptRecordQuery query, CancellationToken cancellationToken = default);
-    /// <summary>分页查询异常追缴列表。</summary>
-    Task<(IReadOnlyList<CarExceptRecord> Rows, long Total)> QueryPageAsync(CarExceptRecordQuery query, int pageNum, int pageSize, CancellationToken cancellationToken = default);
-    /// <summary>按主键查询详情。</summary>
-    Task<CarExceptRecord?> FindByIdAsync(string id, CancellationToken cancellationToken = default);
-}
