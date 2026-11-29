@@ -13,7 +13,11 @@ import java.util.HashSet;
 import java.util.List;
 
 /**
- * 模板处理工具类
+ * 组织代码生成模板列表、输出文件名及 Velocity 渲染上下文。
+ *
+ * <p>上下文中的包名、类名、表名、列名、权限前缀和输出路径变量来自 GenTable
+ * 及其关联列/子表/字段映射配置；模板会将这些值渲染进 Java、XML、SQL 和前端源码。
+ * 这些元数据应来自受信任的数据库结构与经过授权的生成配置。</p>
  *
  * @author ruoyi
  */
@@ -34,9 +38,12 @@ public class VelocityUtils {
     private static final String DEFAULT_PARENT_MENU_ID = "3";
 
     /**
-     * 设置模板变量信息
+     * 将表配置及关联元数据转换为 Velocity 模板上下文。
      *
-     * @return 模板列表
+     * <p>树形、主子表模板会额外解析 GenTable.options 中的 JSON 配置并添加专用变量。</p>
+     *
+     * @param genTable 已完成表、列、主键和关联信息初始化的生成配置
+     * @return 可供 Velocity 模板读取的变量上下文
      */
     public static VelocityContext prepareContext(GenTable genTable) {
         String moduleName = genTable.getModuleName();
@@ -124,9 +131,11 @@ public class VelocityUtils {
     }
 
     /**
-     * 获取模板信息
+     * 按模板类型及 MyBatis/MyBatis-Plus 模式返回待渲染模板资源路径。
      *
-     * @return 模板列表
+     * @param tplCategory CRUD、树形或主子表模板类别
+     * @param isMybatisPlus 是否选择 vmplus 模板目录
+     * @return 需要渲染的模板资源路径列表
      */
     public static List<String> getTemplateList(String tplCategory, boolean isMybatisPlus) {
         String vm = isMybatisPlus ? "vmplus" : "vm";
