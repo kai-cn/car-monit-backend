@@ -9,6 +9,7 @@ import com.ruoyi.common.utils.poi.ExcelUtil;
 import com.ruoyi.flow.domain.FlowCurrentNode;
 import com.ruoyi.flow.service.IFlowCurrentNodeService;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
@@ -29,7 +30,7 @@ public class FlowCurrentNodeController extends BaseController
     /**
      * 查询流程_当前节点列表
      */
-    // @PreAuthorize("@ss.hasPermi('flow:currentnode:list')")
+    @PreAuthorize("@ss.hasPermi('flow:applyinfo:list')")
     @GetMapping("/list")
     public TableDataInfo list(FlowCurrentNode flowCurrentNode)
     {
@@ -41,7 +42,7 @@ public class FlowCurrentNodeController extends BaseController
     /**
      * 导出流程_当前节点列表
      */
-    // @PreAuthorize("@ss.hasPermi('flow:currentnode:export')")
+    @PreAuthorize("@ss.hasPermi('flow:applyinfo:list')")
     @Log(title = "流程_当前节点", businessType = BusinessType.EXPORT)
     @GetMapping("/export")
     public AjaxResult export(FlowCurrentNode flowCurrentNode)
@@ -54,7 +55,7 @@ public class FlowCurrentNodeController extends BaseController
     /**
      * 获取流程_当前节点详细信息
      */
-    // @PreAuthorize("@ss.hasPermi('flow:currentnode:query')")
+    @PreAuthorize("@ss.hasPermi('flow:applyinfo:list')")
     @GetMapping(value = "/{id}")
     public AjaxResult getInfo(@PathVariable("id") String id)
     {
@@ -83,7 +84,7 @@ public class FlowCurrentNodeController extends BaseController
     /**
      * 新增流程_当前节点
      */
-    // @PreAuthorize("@ss.hasPermi('flow:currentnode:add')")
+    @PreAuthorize("@ss.hasPermi('flow:applyinfo:list')")
     @Log(title = "流程_当前节点", businessType = BusinessType.INSERT)
     @PostMapping
     public AjaxResult add(@RequestBody FlowCurrentNode flowCurrentNode)
@@ -94,7 +95,7 @@ public class FlowCurrentNodeController extends BaseController
     /**
      * 修改流程_当前节点
      */
-    // @PreAuthorize("@ss.hasPermi('flow:currentnode:edit')")
+    @PreAuthorize("@ss.hasPermi('flow:applyinfo:list')")
     @Log(title = "流程_当前节点", businessType = BusinessType.UPDATE)
     @PutMapping
     public AjaxResult edit(@RequestBody FlowCurrentNode flowCurrentNode)
@@ -105,7 +106,7 @@ public class FlowCurrentNodeController extends BaseController
     /**
      * 删除流程_当前节点
      */
-    // @PreAuthorize("@ss.hasPermi('flow:currentnode:remove')")
+    @PreAuthorize("@ss.hasPermi('flow:applyinfo:list')")
     @Log(title = "流程_当前节点", businessType = BusinessType.DELETE)
 	@DeleteMapping("/{ids}")
     public AjaxResult remove(@PathVariable String[] ids)
@@ -118,6 +119,7 @@ public class FlowCurrentNodeController extends BaseController
      * @param flowCurrentNode
      * @return
      */
+    @PreAuthorize("@ss.hasPermi('flow:applyinfo:query')")
     @PutMapping("/saveFlowAuit")
     public AjaxResult saveFlowAuit(@RequestBody FlowCurrentNode flowCurrentNode)
     {
@@ -129,6 +131,7 @@ public class FlowCurrentNodeController extends BaseController
      * @param flowCurrentNode
      * @return
      */
+    @PreAuthorize("@ss.hasPermi('flow:applyinfo:query')")
     @PostMapping("/submitReturn")
     public AjaxResult submitReturn(@RequestBody FlowCurrentNode flowCurrentNode)
     {
@@ -140,6 +143,7 @@ public class FlowCurrentNodeController extends BaseController
      * @param flowCurrentNode
      * @return
      */
+    @PreAuthorize("@ss.hasPermi('flow:applyinfo:query')")
     @PostMapping("/submitEntrustFlow")
     public AjaxResult submitEntrustFlow(@RequestBody FlowCurrentNode flowCurrentNode) {
         return flowCurrentNodeService.submitEntrustFlow(flowCurrentNode);
