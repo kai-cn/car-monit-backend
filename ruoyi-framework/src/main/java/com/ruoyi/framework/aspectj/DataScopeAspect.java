@@ -88,6 +88,10 @@ public class DataScopeAspect
         {
             return;
         }
+        // params.dataScope 会被 Mapper XML 通过 ${...} 原样拼接，绝不能信任请求绑定值。
+        // 先清除调用方传入的保留键，再根据当前用户角色生成服务端数据范围 SQL。
+        clearClientSuppliedDataScope(joinPoint.getArgs());
+
         // 获取当前的用户
         LoginUser loginUser = SpringUtils.getBean(TokenService.class).getLoginUser(ServletUtils.getRequest());
         if (StringUtils.isNotNull(loginUser))
@@ -109,6 +113,27 @@ public class DataScopeAspect
      * @param user 用户
      * @param userAlias 别名
      */
+    /**
+     * 清除请求对象中可能由客户端绑定的 DataScope SQL 片段。
+     *
+     * <p>Mapper XML 使用 ${params.dataScope} 原样拼接该值，因此只有本切面随后生成的内容才可信。
+     * 必须在管理员、全部数据权限等提前跳过分支之前执行清理。</p>
+     *
+     * @param arguments 被拦截方法的参数
+     */
+    static void clearClientSuppliedDataScope(Object[] arguments)
+    {
+        if (arguments == null || arguments.length == 0)
+        {
+            return;
+        }
+        Object firstArgument = arguments[0];
+        if (firstArgument instanceof BaseEntity)
+        {
+            ((BaseEntity) firstArgument).getParams().remove(DATA_SCOPE);
+        }
+    }
+
     /**
      * 汇总用户角色的数据范围规则，并将生成的 SQL 条件写入目标方法第一个 BaseEntity 参数。
      *
