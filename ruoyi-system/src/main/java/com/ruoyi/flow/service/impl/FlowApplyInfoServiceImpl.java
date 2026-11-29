@@ -187,31 +187,50 @@ public class FlowApplyInfoServiceImpl implements IFlowApplyInfoService
         Long userId = SecurityUtils.getUserId();
         java.sql.Timestamp curDate = DateUtils.getTimestamp();
 
-        // 根据业务查询是否有记录
-        FlowApplyInfo querybo = new FlowApplyInfo();
-        querybo.setBillOid(flowApplyInfo.getBillOid());
-        List<FlowApplyInfo> queryList = this.selectFlowApplyInfoList(querybo);
-        if (queryList.size() > 0){
-            flowApplyInfo.setId(queryList.get(0).getId());
-        }
-
+        // Existing rows are resolved by ID first, otherwise by business ID; both paths enforce persisted ownership.
+        FlowApplyInfo persisted = null;
         if (StringUtils.isNotEmpty(flowApplyInfo.getId()))
         {
-            // 修改
-            flowApplyInfo.setUpdateBy(userId); // 更新人
-            flowApplyInfo.setUpdateTime(curDate); // 更新时间
-            flowApplyInfoMapper.updateFlowApplyInfo(flowApplyInfo);
+            persisted = flowApplyInfoMapper.selectFlowApplyInfoById(flowApplyInfo.getId());
         }
         else
         {
-            // 新增
-            flowApplyInfo.setId(StringUtils.getUUID()); // 主键
+            FlowApplyInfo query = new FlowApplyInfo();
+            query.setBillOid(flowApplyInfo.getBillOid());
+            List<FlowApplyInfo> queryList = this.selectFlowApplyInfoList(query);
+            if (!queryList.isEmpty())
+            {
+                persisted = queryList.get(0);
+            }
+        }
+
+        if (persisted != null)
+        {
+            if (!isCreatedByCurrentUser(persisted))
+            {
+                throw new IllegalStateException("申请不存在或无权修改");
+            }
+            flowApplyInfo.setId(persisted.getId());
+            flowApplyInfo.setCreateBy(persisted.getCreateBy());
+            flowApplyInfo.setCreateTime(persisted.getCreateTime());
+            flowApplyInfo.setEpsId(persisted.getEpsId());
+            flowApplyInfo.setDelFlag(persisted.getDelFlag());
+            flowApplyInfo.setUpdateBy(userId);
+            flowApplyInfo.setUpdateTime(curDate);
+            if (flowApplyInfoMapper.updateFlowApplyInfoForOwner(flowApplyInfo) == 0)
+            {
+                throw new IllegalStateException("申请归属已变化，更新操作已拒绝");
+            }
+        }
+        else
+        {
+            flowApplyInfo.setId(StringUtils.getUUID());
             flowApplyInfo.setDelFlag("0");
-            flowApplyInfo.setEpsId(SecurityUtils.getEpsId()); // 当前人所在的部门
-            flowApplyInfo.setCreateBy(userId); // 创建人
-            flowApplyInfo.setCreateTime(curDate); // 创建时间
-            flowApplyInfo.setUpdateBy(userId); // 更新人
-            flowApplyInfo.setUpdateTime(curDate); // 更新时间
+            flowApplyInfo.setEpsId(SecurityUtils.getEpsId());
+            flowApplyInfo.setCreateBy(userId);
+            flowApplyInfo.setCreateTime(curDate);
+            flowApplyInfo.setUpdateBy(userId);
+            flowApplyInfo.setUpdateTime(curDate);
             flowApplyInfoMapper.insertFlowApplyInfo(flowApplyInfo);
         }
         return flowApplyInfo.getId();
