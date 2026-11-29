@@ -132,12 +132,13 @@ public sealed class ReplenishmentStatisticsRepository(IDbConnectionFactory conne
     {
         ArgumentNullException.ThrowIfNull(query);
         var month=ParseMonth(query.StartDate);
+        var queryDateType=string.IsNullOrWhiteSpace(query.QueryDateType)?"suo":query.QueryDateType.Trim();
         await using var db=await connectionFactory.OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
         await using var command=db.CreateCommand();
         var where=new List<string>{"a.del_flag='0'","d.del_flag='0'"};
         var parameters=new Dictionary<string,object?>(StringComparer.Ordinal);
-        if(string.Equals(query.QueryDateType,"suo",StringComparison.OrdinalIgnoreCase))where.Add("a.status='0'");
-        else if(!string.IsNullOrWhiteSpace(query.QueryDateType)&&!string.Equals(query.QueryDateType,"zhan",StringComparison.OrdinalIgnoreCase))
+        if(string.Equals(queryDateType,"suo",StringComparison.OrdinalIgnoreCase))where.Add("a.status='0'");
+        else if(!string.Equals(queryDateType,"zhan",StringComparison.OrdinalIgnoreCase))
             throw new ArgumentException("queryDateType 仅支持 suo 或 zhan。",nameof(query));
         AddOrganizationPrefix(where,parameters,"a.org_id",null,query.OrgCode);
         if(month.HasValue)
@@ -147,7 +148,7 @@ public sealed class ReplenishmentStatisticsRepository(IDbConnectionFactory conne
             parameters["@monthEnd"]=month.Value.AddMonths(1);
         }
         AddDateRange(where,parameters,"a.create_time",query.ApplyTime1,query.ApplyTime2);
-        where.Add(string.Equals(query.QueryDateType,"zhan",StringComparison.OrdinalIgnoreCase)?"d.tree_leavel=3":"d.tree_leavel=2");
+        where.Add(string.Equals(queryDateType,"zhan",StringComparison.OrdinalIgnoreCase)?"d.tree_leavel=3":"d.tree_leavel=2");
         command.CommandText="SELECT a.org_id,d.dept_name AS org_name,COALESCE(SUM(COALESCE(a.amount,0)),0) AS amount, " +
             "COUNT(DISTINCT a.car_no) AS car_number FROM (" +
             "SELECT car_no,amount,org_id,create_time,del_flag,status FROM car_confim_free WHERE del_flag='0' AND status='0' " +
