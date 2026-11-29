@@ -4,10 +4,12 @@ import org.quartz.JobExecutionContext;
 import com.ruoyi.quartz.domain.SysJob;
 
 /**
- * 定时任务处理（允许并发执行）
- * 
- * @author ruoyi
+ * 允许并发执行的 Quartz Job 实现。
  *
+ * <p>该类未标注 DisallowConcurrentExecution，具体任务方法由 JobInvokeUtil 根据 invokeTarget 反射调用；
+ * 是否并发由 ScheduleUtils 根据 SysJob.concurrent 选择本类。</p>
+ *
+ * @author ruoyi
  */
 public class QuartzJobExecution extends AbstractQuartzJob
 {

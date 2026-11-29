@@ -25,8 +25,11 @@ import com.ruoyi.quartz.service.ISysJobService;
 import com.ruoyi.quartz.util.CronUtils;
 
 /**
- * 调度任务信息操作处理
- * 
+ * 定时任务配置、状态控制和手动触发入口。
+ *
+ * <p>各接口通过 monitor:job 权限标识进行方法级授权。新增/修改入口显式校验 Cron 表达式，
+ * 调用目标 invokeTarget 的实际执行由 Quartz 任务运行时通过反射完成。</p>
+ *
  * @author ruoyi
  */
 @RestController
@@ -72,7 +75,9 @@ public class SysJobController extends BaseController
     }
 
     /**
-     * 新增定时任务
+     * 新增定时任务；本入口显式校验 Cron 表达式并记录创建人。
+     *
+     * <p>invokeTarget 将作为运行时反射调用目标保存，配置该字段应视为高权限操作。</p>
      */
     @PreAuthorize("@ss.hasPermi('monitor:job:add')")
     @Log(title = "定时任务", businessType = BusinessType.INSERT)
@@ -88,7 +93,9 @@ public class SysJobController extends BaseController
     }
 
     /**
-     * 修改定时任务
+     * 修改定时任务；本入口显式校验 Cron 表达式并记录修改人。
+     *
+     * <p>invokeTarget 将作为运行时反射调用目标保存，配置该字段应视为高权限操作。</p>
      */
     @PreAuthorize("@ss.hasPermi('monitor:job:edit')")
     @Log(title = "定时任务", businessType = BusinessType.UPDATE)
@@ -117,7 +124,10 @@ public class SysJobController extends BaseController
     }
 
     /**
-     * 定时任务立即执行一次
+     * 触发指定任务立即执行一次；该接口复用 monitor:job:changeStatus 权限标识。
+     *
+     * @param job 任务标识
+     * @return 触发请求的操作结果
      */
     @PreAuthorize("@ss.hasPermi('monitor:job:changeStatus')")
     @Log(title = "定时任务", businessType = BusinessType.UPDATE)

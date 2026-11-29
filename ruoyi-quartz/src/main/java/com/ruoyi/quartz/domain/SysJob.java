@@ -35,7 +35,10 @@ public class SysJob extends BaseEntity implements Serializable
     @Excel(name = "任务组名")
     private String jobGroup;
 
-    /** 调用目标字符串 */
+    /**
+     * 运行时反射调用目标，格式由 JobInvokeUtil 解析为 Spring Bean 或类名、方法名和参数。
+     * 该字段决定后台可执行的方法，应限制为受信任的调度配置。
+     */
     @Excel(name = "调用目标字符串")
     private String invokeTarget;
 
@@ -43,11 +46,15 @@ public class SysJob extends BaseEntity implements Serializable
     @Excel(name = "执行表达式 ")
     private String cronExpression;
 
-    /** cron计划策略 */
+    /**
+     * Cron misfire 策略；由 ScheduleUtils 转换为 Quartz 对应的触发器处理指令。
+     */
     @Excel(name = "计划策略 ", readConverterExp = "0=默认,1=立即触发执行,2=触发一次执行,3=不触发立即执行")
     private String misfirePolicy = ScheduleConstants.MISFIRE_DEFAULT;
 
-    /** 是否并发执行（0允许 1禁止） */
+    /**
+     * 是否允许同一 JobKey 并发执行（0 允许，1 禁止）；具体执行类由 ScheduleUtils 选择。
+     */
     @Excel(name = "并发执行", readConverterExp = "0=允许,1=禁止")
     private String concurrent;
 

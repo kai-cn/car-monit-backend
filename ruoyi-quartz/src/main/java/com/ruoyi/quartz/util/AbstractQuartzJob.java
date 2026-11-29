@@ -17,7 +17,11 @@ import com.ruoyi.quartz.domain.SysJobLog;
 import com.ruoyi.quartz.service.ISysJobLogService;
 
 /**
- * 抽象quartz调用
+ * Quartz Job 执行模板：统一记录开始时间、捕获任务异常并写入调度日志。
+ *
+ * <p>子类只需实现 doExecute。当前 execute 在捕获 doExecute 异常后记录失败日志，
+ * 不会在 catch 分支重新抛出 JobExecutionException；因此 Quartz 层看到的完成状态
+ * 不等同于业务方法是否成功，业务失败以 SysJobLog.status 和 exceptionInfo 为准。</p>
  *
  * @author ruoyi
  */
@@ -30,6 +34,14 @@ public abstract class AbstractQuartzJob implements Job
      */
     private static ThreadLocal<Date> threadLocal = new ThreadLocal<>();
 
+    /**
+     * 从 Quartz 合并后的 JobDataMap 读取任务配置，执行前后钩子并写入任务日志。
+     *
+     * <p>业务执行异常会被捕获并传给 after 记录，不会由本方法的 catch 分支继续向 Quartz 抛出。</p>
+     *
+     * @param context Quartz 本次任务执行上下文
+     * @throws JobExecutionException 方法签名声明的 Quartz 执行异常；当前业务异常分支不会主动包装后抛出
+     */ 
     @Override
     public void execute(JobExecutionContext context) throws JobExecutionException
     {
@@ -67,6 +79,16 @@ public abstract class AbstractQuartzJob implements Job
      *
      * @param context 工作执行上下文对象
      * @param sysJob 系统计划任务
+     */
+    /**
+     * 清理线程本地开始时间并写入本次任务执行日志。
+     *
+     * <p>日志包含任务名称、分组、调用目标、耗时和成功/失败状态；异常摘要最多保留 2000 个字符。
+     * 日志通过 Spring 容器中的 ISysJobLogService 写入数据库。</p>
+     *
+     * @param context Quartz 执行上下文
+     * @param sysJob 本次执行的任务配置
+     * @param e 业务执行异常；为 null 时记录成功
      */
     protected void after(JobExecutionContext context, SysJob sysJob, Exception e)
     {

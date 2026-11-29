@@ -16,10 +16,12 @@ import com.ruoyi.common.exception.job.TaskException.Code;
 import com.ruoyi.quartz.domain.SysJob;
 
 /**
- * 定时任务工具类
- * 
- * @author ruoyi
+ * Quartz Job、Trigger 标识及 Cron 调度配置的构建工具。
  *
+ * <p>任务并发策略由 SysJob.concurrent 选择不同 Job 类；触发器使用任务配置中的 Cron 表达式和 misfire 策略。
+ * 重建已存在任务时会先删除旧 Job，再创建新的 JobDetail 和 Trigger。</p>
+ *
+ * @author ruoyi
  */
 public class ScheduleUtils
 {
@@ -28,6 +30,13 @@ public class ScheduleUtils
      *
      * @param sysJob 执行计划
      * @return 具体执行任务类
+     */
+    /**
+     * 按任务并发标志选择执行类：值为 0 时允许并发，其他值使用带有
+     * DisallowConcurrentExecution 注解的执行类。
+     *
+     * @param sysJob 任务配置
+     * @return 对应的 Quartz Job 实现类
      */
     private static Class<? extends Job> getQuartzJobClass(SysJob sysJob)
     {
@@ -53,6 +62,17 @@ public class ScheduleUtils
 
     /**
      * 创建定时任务
+     */
+    /**
+     * 根据任务配置创建 Quartz JobDetail 和 CronTrigger。
+     *
+     * <p>若相同 JobKey 已存在，先删除旧 Job 再重新调度；任务状态为暂停时，
+     * 创建后还会显式暂停该 Job。调用方需注意该替换操作不是数据库任务记录的事务一部分。</p>
+     *
+     * @param scheduler Quartz 调度器
+     * @param job 任务配置，包含任务 ID、分组、并发标志、Cron 表达式、misfire 策略和状态
+     * @throws SchedulerException Quartz 调度器操作失败时抛出
+     * @throws TaskException Cron misfire 策略不受支持时抛出
      */
     public static void createScheduleJob(Scheduler scheduler, SysJob job) throws SchedulerException, TaskException
     {
@@ -91,6 +111,14 @@ public class ScheduleUtils
 
     /**
      * 设置定时任务策略
+     */
+    /**
+     * 将任务配置中的 misfire 策略映射为 Quartz CronScheduleBuilder 指令。
+     *
+     * @param job 任务配置
+     * @param cb 已根据 Cron 表达式创建的调度构建器
+     * @return 应用对应 misfire 指令后的构建器
+     * @throws TaskException 策略值不属于当前支持的 Cron misfire 类型时抛出
      */
     public static CronScheduleBuilder handleCronScheduleMisfirePolicy(SysJob job, CronScheduleBuilder cb)
             throws TaskException
