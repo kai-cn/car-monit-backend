@@ -132,6 +132,12 @@ pub fn build_router(state: AppState) -> Router {
         router = router.route("/health", get(api::health::health));
     }
 
+    // 仅隔离行为测试部署显式启用身份端点；无效身份配置会阻止服务启动。
+    router = router.merge(
+        api::behavior_spec_identity::routes()
+            .expect("invalid behavior-spec deployment identity configuration"),
+    );
+
     // Java: ResourcesConfig.addResourceHandlers —— /profile/** -> file:{profile}/
     router = router.nest_service(
         "/profile",
