@@ -4,6 +4,9 @@
  * @date 2026-11-29
  */
 using CarMonit.Application.Configuration;
+using CarMonit.Api.Controllers;
+using Microsoft.AspNetCore.Authorization;
+using System.Reflection;
 using CarMonit.Application.Security;
 using CarMonit.Domain.Entities;
 using CarMonit.Infrastructure.Configuration;
@@ -149,6 +152,17 @@ public sealed class SysRoleMigrationTests
         }));
     }
 
+    /// <summary>角色分页列表必须具备与 Java 相同的 system:role:list 权限。</summary>
+    [Test]
+    public void RoleList_RequiresJavaListPermission()
+    {
+        var method = typeof(SysRoleController).GetMethod(nameof(SysRoleController.List),
+            BindingFlags.Instance | BindingFlags.Public);
+        var authorize = method?.GetCustomAttribute<AuthorizeAttribute>();
+
+        Assert.That(authorize?.Policy, Is.EqualTo("perm:system:role:list"));
+    }
+
     private sealed class FakeSysRoleRepository : CarMonit.Application.Abstractions.ISysRoleRepository
     {
         public SysRole? ExistingName { get; init; }
@@ -171,6 +185,11 @@ public sealed class SysRoleMigrationTests
 
         public Task<IReadOnlyList<SysRole>> FindAllAsync(
             RuoYiDataScopeFilter dataScope, CancellationToken cancellationToken = default) =>
+            Task.FromResult<IReadOnlyList<SysRole>>([]);
+
+        public Task<IReadOnlyList<SysRole>> QueryForExportAsync(
+            SysRoleQuery query, RuoYiDataScopeFilter dataScope, int maxRows,
+            CancellationToken cancellationToken = default) =>
             Task.FromResult<IReadOnlyList<SysRole>>([]);
 
         public Task<SysRole?> FindByNameAsync(string roleName, CancellationToken cancellationToken = default) =>

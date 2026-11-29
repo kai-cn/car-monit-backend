@@ -87,6 +87,27 @@ public sealed class SysRoleRepository(IDbConnectionFactory connectionFactory) : 
     }
 
     /// <inheritdoc/>
+    public async Task<IReadOnlyList<SysRole>> QueryForExportAsync(
+        SysRoleQuery query, RuoYiDataScopeFilter dataScope, int maxRows,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(query);
+        ArgumentNullException.ThrowIfNull(dataScope);
+        var safeMaxRows = Math.Clamp(maxRows, 1, 10_001);
+        var parts = SysRoleSqlBuilder.Build(query, dataScope);
+        await using var connection = await connectionFactory.OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
+        await using var command = connection.CreateCommand();
+        command.CommandText = $"""
+            SELECT DISTINCT {Columns} {Joins} {parts.WhereClause}
+            ORDER BY r.role_sort, r.role_id
+            LIMIT @maxRows
+            """;
+        AddParameters(command, parts.Parameters);
+        AddParameter(command, "@maxRows", safeMaxRows);
+        return await ReadRolesAsync(command, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <inheritdoc/>
     public Task<SysRole?> FindByNameAsync(string roleName, CancellationToken cancellationToken = default) =>
         FindUniqueAsync("role_name", "@roleName", roleName, cancellationToken);
 

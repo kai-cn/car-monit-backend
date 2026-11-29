@@ -5,7 +5,6 @@
  */
 using System.Globalization;
 using System.Security.Claims;
-using System.Text;
 using CarMonit.Application.Abstractions;
 using CarMonit.Application.Configuration;
 using CarMonit.Application.Security;
@@ -13,6 +12,7 @@ using CarMonit.Domain.Contracts;
 using CarMonit.Domain.Entities;
 using CarMonit.Infrastructure.Configuration;
 using CarMonit.Infrastructure.Persistence;
+using ClosedXML.Excel;
 using Microsoft.Extensions.Logging;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -38,7 +38,7 @@ public sealed class SysRoleController(
     /// <param name="pageSize">页大小，最大 200。</param>
     /// <param name="cancellationToken">MySQL 查询取消信号。</param>
     /// <returns>RuoYi TableDataInfo。</returns>
-    [Authorize]
+    [Authorize(Policy = "perm:system:role:list")]
     [HttpGet("list")]
     public async Task<ActionResult<TableDataInfo>> List(
         [FromQuery] SysRoleQuery query,
@@ -238,33 +238,60 @@ public sealed class SysRoleController(
         }
     }
 
-    /// <summary>导出当前 DataScope 内的角色清单为 UTF-8 CSV。</summary>
-    /// <param name="query">角色筛选条件。</param>
+    /// <summary>按 Java SysRole 的 @Excel 列定义导出当前 DataScope 内的 XLSX 角色清单。</summary>
+    /// <param name="query">角色名称、权限字符和状态筛选条件。</param>
     /// <param name="cancellationToken">MySQL 查询取消信号。</param>
-    /// <returns>CSV 文件；最大导出 10000 条，后续可替换成 Java XLSX 模板。</returns>
+    /// <returns>Java 注解兼容的角色 XLSX；最多导出 10000 条并读取一条超限探测记录。</returns>
+    /// <remarks>
+    /// 异常机制：数据库异常和请求取消向 ASP.NET Core 传播。
+    /// 副作用：只读数据库并在内存生成工作簿；最多读取 10001 条，不执行数据变更。
+    /// </remarks>
     [Authorize(Policy = "perm:system:role:export")]
     [HttpGet("export")]
-    public async Task<IActionResult> Export([FromQuery] SysRoleQuery query, CancellationToken cancellationToken)
+    public async Task<IActionResult> Export(
+        [FromQuery] SysRoleQuery query, CancellationToken cancellationToken)
     {
-        var page = await service.QueryAsync(query, BuildDataScope(), 1, 10_000, cancellationToken)
+        var rows = await service.QueryForExportAsync(query, BuildDataScope(), 10_001, cancellationToken)
             .ConfigureAwait(false);
-        if (page.Total > 10_000)
+        if (rows.Count > 10_000)
             return BadRequest(AjaxResult.Error("角色导出最多支持10000条，请缩小筛选范围。"));
 
-        var csv = new StringBuilder();
-        csv.AppendLine("角色编号,角色名称,权限字符,角色顺序,数据范围,状态,备注");
-        foreach (var role in page.Rows)
+        using var workbook = new XLWorkbook();
+        var sheet = workbook.Worksheets.Add("角色数据");
+        var headers = new[] { "角色序号", "角色名称", "角色权限", "角色排序", "数据范围", "角色状态" };
+        for (var column = 0; column < headers.Length; column++)
+            sheet.Cell(1, column + 1).Value = headers[column];
+
+        for (var index = 0; index < rows.Count; index++)
         {
-            csv.AppendLine(string.Join(',', new[]
+            var role = rows[index];
+            var row = index + 2;
+            sheet.Cell(row, 1).Value = role.RoleId ?? 0L;
+            sheet.Cell(row, 2).Value = role.RoleName;
+            sheet.Cell(row, 3).Value = role.RoleKey;
+            sheet.Cell(row, 4).Value = role.RoleSort;
+            sheet.Cell(row, 5).Value = role.DataScope switch
             {
-                Csv(role.RoleId?.ToString(CultureInfo.InvariantCulture)),
-                Csv(role.RoleName), Csv(role.RoleKey), Csv(role.RoleSort), Csv(role.DataScope),
-                Csv(role.Status), Csv(role.Remark)
-            }));
+                "1" => "所有数据权限",
+                "2" => "自定义数据权限",
+                "3" => "本部门数据权限",
+                "4" => "本部门及以下数据权限",
+                _ => role.DataScope
+            };
+            sheet.Cell(row, 6).Value = role.Status switch
+            {
+                "0" => "正常",
+                "1" => "停用",
+                _ => role.Status
+            };
         }
 
-        var bytes = Encoding.UTF8.GetPreamble().Concat(Encoding.UTF8.GetBytes(csv.ToString())).ToArray();
-        return File(bytes, "text/csv; charset=utf-8", "角色数据.csv");
+        sheet.Row(1).Style.Font.Bold = true;
+        sheet.Columns(1, headers.Length).AdjustToContents();
+        using var stream = new MemoryStream();
+        workbook.SaveAs(stream);
+        return File(stream.ToArray(),
+            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "角色数据.xlsx");
     }
 
     private RuoYiDataScopeFilter BuildDataScope()

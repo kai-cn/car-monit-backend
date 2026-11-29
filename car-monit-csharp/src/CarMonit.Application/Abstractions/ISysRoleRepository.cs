@@ -19,6 +19,8 @@ public interface ISysRoleRepository
     Task<SysRole?> FindByIdAsync(long roleId, RuoYiDataScopeFilter dataScope, CancellationToken cancellationToken = default);
     /// <summary>读取所有当前 DataScope 可见的角色选项。</summary>
     Task<IReadOnlyList<SysRole>> FindAllAsync(RuoYiDataScopeFilter dataScope, CancellationToken cancellationToken = default);
+    /// <summary>按筛选和 DataScope 读取导出行；maxRows 用于限制单次导出内存。</summary>
+    Task<IReadOnlyList<SysRole>> QueryForExportAsync(SysRoleQuery query, RuoYiDataScopeFilter dataScope, int maxRows, CancellationToken cancellationToken = default);
     /// <summary>检查角色名称是否被任何（含逻辑删除）记录占用。</summary>
     Task<SysRole?> FindByNameAsync(string roleName, CancellationToken cancellationToken = default);
     /// <summary>检查角色权限标识是否被任何（含逻辑删除）记录占用。</summary>

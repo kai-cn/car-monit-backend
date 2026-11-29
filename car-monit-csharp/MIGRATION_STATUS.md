@@ -22,7 +22,7 @@
 - 登录与菜单基于脱敏/契约样本测试，尚未与真实 Java Redis Fastjson 样本及 MySQL 数据进行跨进程互通。
 - Login audit async queue 尚未验证关闭时 drain、失败重试/死信和真实表 schema。
 - dict/type 和 dict/data 缓存、字典版本键尚未在生产共享 Redis 实例上做跨 Java/C# 差分。
-- 系统用户模块的列表、详情、增改、软删除、状态、重置密码及部门/角色/岗位关联核心写入已迁移；租户扩展路由和 Excel 导入导出待迁移。部门/角色/菜单管理尚为部分实现；通知、监控、定时任务、日志、代码生成、文件和流程业务等仍待迁移。
+- 系统用户模块核心管理已迁移；SysPost 岗位导出已输出 XLSX；SysRole 列表权限和 Java 注解列 XLSX 导出已补齐。用户租户扩展路由和 Excel 导入导出、其它系统管理扩展端点仍待迁移。通知、监控、定时任务、日志、代码生成、文件和流程业务等仍待迁移。
 - Java backend 有 79 个 Controller；现有 C# 只有部分认证、系统配置/字典、BigScreen/traffic endpoints。
 
 ## 数据架构约束

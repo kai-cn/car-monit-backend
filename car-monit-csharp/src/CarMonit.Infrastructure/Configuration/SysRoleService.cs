@@ -31,6 +31,12 @@ public sealed class SysRoleService(ISysRoleRepository repository) : ISysRoleServ
         repository.FindAllAsync(dataScope, cancellationToken);
 
     /// <inheritdoc/>
+    public Task<IReadOnlyList<SysRole>> QueryForExportAsync(
+        SysRoleQuery query, RuoYiDataScopeFilter dataScope, int maxRows,
+        CancellationToken cancellationToken = default) =>
+        repository.QueryForExportAsync(query, dataScope, Math.Clamp(maxRows, 1, 10_001), cancellationToken);
+
+    /// <inheritdoc/>
     public async Task<bool> IsRoleNameUniqueAsync(SysRole role, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(role);
