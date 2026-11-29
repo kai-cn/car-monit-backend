@@ -20,7 +20,14 @@ import org.springframework.stereotype.Component;
 import java.lang.reflect.Method;
 
 /**
- * 数据过滤处理
+ * 根据当前登录用户所拥有角色的数据范围，在被 @DataScope 标注的方法执行前生成 SQL 过滤片段。
+ *
+ * <p>过滤片段写入目标方法第一个参数的 BaseEntity.params.dataScope；
+ * Mapper XML 必须显式使用 ${params.dataScope} 才会将该片段拼接到 SQL。
+ * 如果 XML 中只有注释形式的占位文本，MyBatis 不会执行该过滤。</p>
+ *
+ * <p>超级管理员跳过过滤；角色包含全部数据范围时不生成限制片段。
+ * 实际数据范围仍取决于角色数据范围配置、注解别名及 Mapper SQL 的配合。</p>
  *
  * @author ruoyi
  */
