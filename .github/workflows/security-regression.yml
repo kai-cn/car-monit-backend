@@ -106,6 +106,8 @@ jobs:
           tests/test_gen_table_service.py
           tests/test_gen_controller.py
           tests/test_gen_path_security.py
+          tests/test_log_aspect.py
+          tests/test_repeat_submit_interceptor.py
           -q
 
   observability-regression:
