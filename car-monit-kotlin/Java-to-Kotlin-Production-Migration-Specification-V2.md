@@ -1437,3 +1437,25 @@ git diff
 如果某项操作可能破坏用户数据、改变生产行为或影响现有部署，先提交具体变更方案并等待确认。其余可逆、非破坏性工作可继续推进。
 
 **最终目标不是“把 Java 语法翻译成 Kotlin”，而是在可验证、可回滚的前提下，把现有 Java 系统迁移为 Kotlin/JVM 系统，并保持生产行为与运行可靠性。**
+
+
+## 行为测试基准运行时部署身份端点（强制契约）
+
+Kotlin 目标服务必须实现只读端点 `GET /.well-known/behavior-spec/identity`，供语言无关行为测试运行器在业务场景请求前确认实际部署版本。该端点属于测试基础设施，不属于业务 API。
+
+- 默认关闭；仅当 `BEHAVIOR_SPEC_IDENTITY_ENABLED=true` 时注册。
+- 仅对该精确 GET 路径开放匿名访问，不得放宽其他认证规则。
+- 从部署环境读取 `BEHAVIOR_SPEC_ENVIRONMENT_ID`；受保护行为测试运行器单独固定预期值 `BEHAVIOR_SPEC_KOTLIN_BUILD_REF`。服务端必须从构建阶段嵌入的源码 revision 读取自身 build ref，严禁读取运行时同名变量并原样回显。
+- build ref 必须是实际部署产物的完整 Git commit SHA（40/64 位十六进制）或 SHA-256 内容摘要；禁止使用 `latest`、release tag 或人工编造值。
+- 响应必须是 `application/json`，设置 `Cache-Control: no-store`，严格只包含以下字段：
+
+```json
+{
+  "schema_version": "1.0.0",
+  "environment_id": "behavior-spec-isolated",
+  "variant": "kotlin",
+  "build_ref": "<immutable Git commit SHA or SHA-256 digest>"
+}
+```
+
+环境 ID、变体和构建阶段嵌入的 build ref 必须在启动时完成校验；启用后缺失、dirty source tree 或格式错误应阻止应用启动。不得在响应中包含 token、密码、数据库地址、用户数据或其他 Secret。生产环境必须保持该端点关闭。必须添加测试覆盖精确响应字段、无缓存头、非法环境 ID、可变 tag 拒绝及仅启用时匿名访问。字段规范以 `car-monit-api/behavior-spec/schemas/deployment-identity.schema.json` 为准。
