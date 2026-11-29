@@ -20,8 +20,8 @@ import com.ruoyi.common.utils.StringUtils;
 /**
  * 将 Controller 调用链中未被业务代码处理的异常映射为统一 AjaxResult 响应。
  *
- * <p>部分处理器会将异常 message 直接返回客户端；不要在异常消息中放置密码、令牌、
- * SQL 详情、文件系统路径或其他内部敏感信息。该类负责响应转换，不替代异常分类和安全日志策略。</p>
+ * <p>业务异常保留面向用户的提示；未预期的 RuntimeException/Exception 只返回通用错误信息，
+ * 完整堆栈仅记录在服务端日志，避免向客户端泄露 SQL、文件路径、类名和内部配置。</p>
  *
  * @author ruoyi
  */
@@ -29,6 +29,8 @@ import com.ruoyi.common.utils.StringUtils;
 public class GlobalExceptionHandler
 {
     private static final Logger log = LoggerFactory.getLogger(GlobalExceptionHandler.class);
+
+    private static final String GENERIC_ERROR_MESSAGE = "系统异常，请联系管理员";
 
     /**
      * 权限校验异常
@@ -83,29 +85,29 @@ public class GlobalExceptionHandler
     {
         String requestURI = request.getRequestURI();
         log.error("请求参数类型不匹配'{}',发生系统异常.", requestURI, e);
-        return AjaxResult.error(String.format("请求参数类型不匹配，参数[%s]要求类型为：'%s'，但输入值为：'%s'", e.getName(), e.getRequiredType().getName(), e.getValue()));
+        return AjaxResult.error(String.format("请求参数类型不匹配，参数[%s]要求类型为：'%s'", e.getName(), e.getRequiredType().getSimpleName()));
     }
 
     /**
-     * 将未专门处理的 RuntimeException 转换为错误响应；当前实现直接返回 e.getMessage()。
+     * 将未专门处理的 RuntimeException 转换为通用错误响应，不向客户端暴露异常原始消息。
      */
     @ExceptionHandler(RuntimeException.class)
     public AjaxResult handleRuntimeException(RuntimeException e, HttpServletRequest request)
     {
         String requestURI = request.getRequestURI();
         log.error("请求地址'{}',发生未知异常.", requestURI, e);
-        return AjaxResult.error(e.getMessage());
+        return AjaxResult.error(GENERIC_ERROR_MESSAGE);
     }
 
     /**
-     * 将其他 Exception 转换为错误响应；当前实现直接返回 e.getMessage()。
+     * 将其他 Exception 转换为通用错误响应，不向客户端暴露异常原始消息。
      */
     @ExceptionHandler(Exception.class)
     public AjaxResult handleException(Exception e, HttpServletRequest request)
     {
         String requestURI = request.getRequestURI();
         log.error("请求地址'{}',发生系统异常.", requestURI, e);
-        return AjaxResult.error(e.getMessage());
+        return AjaxResult.error(GENERIC_ERROR_MESSAGE);
     }
 
     /**

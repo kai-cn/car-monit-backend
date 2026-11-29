@@ -34,9 +34,8 @@ import com.ruoyi.system.domain.SysOperLog;
 /**
  * 根据 Controller 方法上的 Log 注解采集操作日志，并异步提交持久化任务。
  *
- * <p>当前显式排除 password、oldPassword、newPassword、confirmPassword 字段；
- * 其他业务字段仍可能进入日志参数。日志写入通过 AsyncManager 延迟执行，
- * 不属于当前 HTTP 请求的数据库事务。</p>
+ * <p>请求参数和响应结果共用敏感字段排除列表；异常审计记录只保存异常类型。
+ * 日志写入通过 AsyncManager 延迟执行，不属于当前 HTTP 请求的数据库事务。</p>
  *
  * @author ruoyi
  */
@@ -46,8 +45,19 @@ public class LogAspect
 {
     private static final Logger log = LoggerFactory.getLogger(LogAspect.class);
 
-    /** 排除敏感属性字段 */
-    public static final String[] EXCLUDE_PROPERTIES = { "password", "oldPassword", "newPassword", "confirmPassword" };
+    /**
+     * 默认不写入操作日志的凭据与个人敏感字段。
+     *
+     * <p>注解上的 excludeParamNames 可以继续追加业务专属字段；请求参数和响应结果使用同一过滤器。</p>
+     */
+    public static final String[] EXCLUDE_PROPERTIES = {
+            "password", "oldPassword", "newPassword", "confirmPassword",
+            "token", "Token", "accessToken", "access_token", "refreshToken", "refresh_token",
+            "authorization", "Authorization", "secret", "clientSecret", "client_secret",
+            "apiKey", "api_key", "apiSecret", "api_secret", "privateKey", "private_key",
+            "cookie", "setCookie", "phone", "phoneNumber", "phone_number", "mobile", "mobilePhone",
+            "email", "idCard", "id_card", "idNumber", "id_number", "bankCard", "bank_card", "cardNo", "card_no"
+    };
 
     /** 计算操作消耗时间 */
     private static final ThreadLocal<Long> TIME_THREADLOCAL = new NamedThreadLocal<Long>("Cost Time");
@@ -116,7 +126,8 @@ public class LogAspect
             if (e != null)
             {
                 operLog.setStatus(BusinessStatus.FAIL.ordinal());
-                operLog.setErrorMsg(StringUtils.substring(e.getMessage(), 0, 2000));
+                // 数据库审计记录只保存异常类型；完整异常详情由服务端日志保留，避免 message 携带 SQL/凭据。 
+                operLog.setErrorMsg(e.getClass().getSimpleName());
             }
             // 设置方法名称
             String className = joinPoint.getTarget().getClass().getName();
@@ -167,7 +178,8 @@ public class LogAspect
         // 是否需要保存response，参数和值
         if (log.isSaveResponseData() && StringUtils.isNotNull(jsonResult))
         {
-            operLog.setJsonResult(StringUtils.substring(JSON.toJSONString(jsonResult), 0, 2000));
+            operLog.setJsonResult(StringUtils.substring(
+                    JSON.toJSONString(jsonResult, excludePropertyPreFilter(log.excludeParamNames())), 0, 2000));
         }
     }
 

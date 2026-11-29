@@ -91,6 +91,17 @@ def _edit_user(user: SysUser) -> AjaxResult:
 def _export_posts() -> AjaxResult:
     return AjaxResult.success()
 
+@log(title="安全测试", business_type=BusinessType.OTHER, java_method="sensitiveResponse", exclude_param_names=("businessSecret",))
+def _sensitive_response() -> Dict[str, str]:
+    return {
+        "accessToken": "access-token-secret",
+        "authorization": "authorization-secret",
+        "phone": "phone-secret",
+        "email": "email-secret",
+        "businessSecret": "business-secret",
+        "safeField": "safeValue",
+    }
+
 
 # --------------------------------------------------------------------------- 测试替身
 
@@ -290,8 +301,8 @@ class TestFailureRow:
 
         row = auditor.written[0]
         assert row.status == BusinessStatus.FAIL.ordinal()
-        # Java: errorMsg = StringUtils.substring(exception.getMessage(), 0, 2000)
-        assert len(row.error_msg) == log_aspect.CONTENT_MAX
+        # Java/Python 审计数据库只保存异常类型，避免 message 携带 SQL/凭据。
+        assert row.error_msg == "CustomException"
         assert row.json_result is None
 
     def test_not_authenticated_writes_nothing(self, auditor: Any) -> None:
@@ -360,11 +371,23 @@ class TestRequestValue:
         assert "secret" not in param
         assert "password" not in param
         assert '"userName":"admin"' in param
+        assert "a@b.c" not in param
 
     def test_response_data_can_be_switched_off(self, auditor: Any) -> None:
         _edit_user(SysUser(user_id=1, user_name="admin"))
 
         assert auditor.written[0].json_result is None
+
+    def test_response_data_redacts_credentials_and_personal_fields(self, auditor: Any) -> None:
+        _sensitive_response()
+
+        result = auditor.written[0].json_result
+        assert "access-token-secret" not in result
+        assert "authorization-secret" not in result
+        assert "phone-secret" not in result
+        assert "business-secret" not in result
+        assert "email-secret" not in result
+        assert "safeValue" in result
 
 
 # --------------------------------------------------------------------------- 截断 / 过滤

@@ -59,7 +59,7 @@ Python 是怎么做的
    * - ``status``
      - ``SUCCESS(0)``；只有**抛异常**才是 ``FAIL(1)``
    * - ``error_msg``
-     - 异常消息，截断 2000
+     - 异常类型名；完整异常只保留在服务端日志
    * - ``oper_time``
      - 由 INSERT 的 ``sysdate()`` 生成（mapper 里已如此）
 
@@ -77,7 +77,7 @@ Java 的判据是 ``ServletUtils.getParamMap(request)`` —— 也就是
 照 Java 走"序列化入参"分支 —— 此时入参已经是 pydantic 实体，``model_dump(by_alias=True)``
 出来的正是 Java 实体字段名。
 
-踩坑记录（全部来自 Java 原逻辑或实测，不要"修好"）
+安全约束与兼容记录
 -------------------------------------------------
 1. **``return AjaxResult.error(...)`` 记的是 SUCCESS**。``@AfterReturning`` 拿到了返回值，
    方法没有抛异常，所以 ``status = 0``、``error_msg = null``，错误信息只出现在
@@ -143,7 +143,14 @@ from app.system.domain.sys_oper_log import SysOperLog
 logger = logging.getLogger("app.framework.aspectj.log_aspect")
 
 #: 排除敏感属性字段. Java: ``public static final String[] EXCLUDE_PROPERTIES``
-EXCLUDE_PROPERTIES: Tuple[str, ...] = ("password", "oldPassword", "newPassword", "confirmPassword")
+EXCLUDE_PROPERTIES: Tuple[str, ...] = (
+    "password", "oldPassword", "newPassword", "confirmPassword",
+    "token", "Token", "accessToken", "access_token", "refreshToken", "refresh_token",
+    "authorization", "Authorization", "secret", "clientSecret", "client_secret",
+    "apiKey", "api_key", "apiSecret", "api_secret", "privateKey", "private_key",
+    "cookie", "setCookie", "phone", "phoneNumber", "phone_number", "mobile", "mobilePhone",
+    "email", "idCard", "id_card", "idNumber", "id_number", "bankCard", "bank_card", "cardNo", "card_no",
+)
 
 #: Java: ``NamedThreadLocal<Long> TIME_THREADLOCAL`` —— 只写不读，见模块 docstring 第 6 条。
 _TIME_CONTEXT: ContextVar[Optional[int]] = ContextVar("log_cost_time", default=None)
@@ -284,7 +291,8 @@ def _handle_log(
 
         if error is not None:
             oper_log.status = BusinessStatus.FAIL.ordinal()
-            oper_log.error_msg = substring(str(error), 0, CONTENT_MAX)
+            # 数据库审计行只保存异常类型；完整异常详情保留在服务端日志。
+            oper_log.error_msg = type(error).__name__
 
         oper_log.method = method_name
         oper_log.request_method = request.method
@@ -315,7 +323,9 @@ def _get_controller_method_description(
         _set_request_value(controller_log, oper_log, request, ordered_args)
     # Java: StringUtils.isNotNull(jsonResult)
     if controller_log.is_save_response_data and json_result is not None:
-        oper_log.json_result = substring(_json_for_result(json_result), 0, CONTENT_MAX)
+        oper_log.json_result = substring(
+            _json_for_result(json_result, controller_log.exclude_param_names), 0, CONTENT_MAX
+        )
 
 
 def _set_request_value(
@@ -427,13 +437,13 @@ def _json_for_params(params_map: Dict[str, str], exclude_param_names: Tuple[str,
     return _dumps(params_map, exclude_param_names, sort_keys=False)
 
 
-def _json_for_result(json_result: Any) -> str:
-    """序列化返回值. Java: ``JSON.toJSONString(Object)``.
+def _json_for_result(json_result: Any, exclude_param_names: Sequence[str] = ()) -> str:
+    """序列化返回值；默认敏感字段与注解附加排除字段共同生效。
 
     ``AjaxResult`` 在 Java 里是 ``HashMap``（``msg`` 先于 ``code`` 出现是哈希顺序使然），
-    Python 的 ``dict`` 保持插入顺序，因此这一步不做排序 —— 排序只会让两边更不像。
+    Python 的 ``dict`` 保持插入顺序，因此这一步不做排序。
     """
-    return _dumps(json_result, (), sort_keys=False)
+    return _dumps(json_result, tuple(exclude_param_names), sort_keys=False)
 
 
 def _dumps(value: Any, exclude_param_names: Tuple[str, ...], sort_keys: bool) -> str:

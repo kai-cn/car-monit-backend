@@ -12,13 +12,11 @@ Java 里拦截器挂在 ``/**``，靠 ``method.getAnnotation(RepeatSubmit.class)
 全项目只有 ``SysConfigController#add`` 一个方法带这个注解。Python 侧改成
 ``dependencies=[Depends(repeat_submit())]``，可观察行为必须一致：
 
-* 判重键 = ``REPEAT_SUBMIT_KEY + requestURI + trim(token.header)`` —— 换一个
-  ``Authorization`` 就是另一条记录，互不影响；
-* 判重值 = ``{requestURI: {"repeatParams": <params>, "repeatTime": <millis>}}``，
-  TTL = ``annotation.interval()`` 毫秒（默认 5000）；
-* ``repeatParams``：JSON 请求取**原始 body 字符串**，其它请求取
-  ``JSON.toJSONString(getParameterMap())``（值是**数组**）；两者都是字符串比较；
-* 时间比较是 ``(now - last) < interval``，**严格小于**且不防时钟回拨 —— 照抄；
+* 判重键 = ``REPEAT_SUBMIT_KEY + SHA256(requestURI + identity + requestContent)``；
+  token 优先作为身份，缺失时按登录用户、Session 或客户端地址隔离；
+* Redis 值只保存 ``"1"`` 预留标记，TTL = ``max(annotation.interval(), 1)`` 毫秒；
+* 请求内容：JSON 请求取**原始 body 字符串**，其它请求取参数表的稳定 JSON；
+* 使用 Redis 原子 ``SET NX + PX``，并发相同请求仅一个能够预留成功；Redis key 不保存原始 token/body；
 * 被拦下时响应 HTTP 200 + ``{"code":500,"msg":"不允许重复提交，请稍候再试"}``，
   业务方法不执行、也**不写** ``sys_oper_log``（``@log`` 环绕通知不会触发）。
 
@@ -49,12 +47,7 @@ from app.common.core.domain.model.login_user import LoginUser
 from app.config.exception_handlers import register_exception_handlers
 from app.framework.aspectj import log_aspect
 from app.framework.interceptor import repeat_submit_interceptor as base
-from app.framework.interceptor.impl import same_url_data_interceptor as implementation
-from app.framework.interceptor.impl.same_url_data_interceptor import (
-    REPEAT_PARAMS,
-    REPEAT_TIME,
-    SameUrlDataInterceptor,
-)
+from app.framework.interceptor.impl.same_url_data_interceptor import SameUrlDataInterceptor, _body_string, _param_map_json
 from app.framework.interceptor.repeat_submit_interceptor import (
     RepeatSubmitException,
     get_interceptor,
@@ -140,11 +133,6 @@ def is_repeat(
     return _await(interceptor.is_repeat_submit(request, annotation or RepeatSubmit()))
 
 
-def cached_params(repeat_submit_redis: Any) -> Any:
-    """取最后一次写入的 ``repeatParams``."""
-    return repeat_submit_redis.writes[-1][1][URL][REPEAT_PARAMS]
-
-
 # --------------------------------------------------------------------------- 注解默认值
 
 
@@ -168,32 +156,20 @@ class TestRepeatSubmitAnnotation:
 
 
 class TestSameUrlData:
-    def test_the_first_submit_is_allowed(
+    def test_first_submit_uses_hashed_atomic_reservation(
         self, interceptor: SameUrlDataInterceptor, repeat_submit_redis: Any
     ) -> None:
         request = make_request(headers={**AUTH, **JSON}, body=b'{"a":1}')
 
         assert is_repeat(interceptor, request) is False
 
-        key = KEY_PREFIX + URL + "Bearer token-A"
-        assert repeat_submit_redis.data[key][1] == 5000  # TTL 按毫秒写
-
-    def test_the_cache_shape_matches_java(
-        self, interceptor: SameUrlDataInterceptor, repeat_submit_redis: Any
-    ) -> None:
-        """``{requestURI: {"repeatParams": <body>, "repeatTime": <millis>}}``."""
-        request = make_request(headers={**AUTH, **JSON}, body=b'{"a":1}')
-
-        is_repeat(interceptor, request)
-
-        (key, value, ttl) = repeat_submit_redis.writes[0]
-        assert key == KEY_PREFIX + URL + "Bearer token-A"
+        key, value, ttl = repeat_submit_redis.writes[0]
+        assert key.startswith(KEY_PREFIX)
+        assert len(key) == len(KEY_PREFIX) + 64
+        assert value == "1"
         assert ttl == 5000
-        assert set(value) == {URL}
-        assert value[URL][REPEAT_PARAMS] == '{"a":1}'
-        assert isinstance(value[URL][REPEAT_TIME], int)
 
-    def test_an_identical_body_within_the_interval_is_blocked(
+    def test_identical_body_within_ttl_is_blocked(
         self, interceptor: SameUrlDataInterceptor
     ) -> None:
         annotation = RepeatSubmit()
@@ -201,197 +177,149 @@ class TestSameUrlData:
         assert is_repeat(interceptor, make_request(headers={**AUTH, **JSON}, body=b'{"a":1}'), annotation) is False
         assert is_repeat(interceptor, make_request(headers={**AUTH, **JSON}, body=b'{"a":1}'), annotation) is True
 
-    def test_a_different_body_is_allowed(self, interceptor: SameUrlDataInterceptor) -> None:
+    def test_different_body_is_allowed(self, interceptor: SameUrlDataInterceptor) -> None:
         annotation = RepeatSubmit()
-
         is_repeat(interceptor, make_request(headers={**AUTH, **JSON}, body=b'{"a":1}'), annotation)
 
         assert is_repeat(
             interceptor, make_request(headers={**AUTH, **JSON}, body=b'{"a":2}'), annotation
         ) is False
 
-    def test_the_body_is_compared_as_a_raw_string(
-        self, interceptor: SameUrlDataInterceptor
-    ) -> None:
-        """``{"a":1}`` 与 ``{ "a":1 }`` 是两份不同的字符串 -> **不算**重复提交.
-
-        Java 就是 ``StringUtils.equals`` 比 ``repeatParams``，不去解析 JSON。
-        """
+    def test_body_is_still_compared_as_a_raw_string(self, interceptor: SameUrlDataInterceptor) -> None:
         annotation = RepeatSubmit()
-
         is_repeat(interceptor, make_request(headers={**AUTH, **JSON}, body=b'{"a":1}'), annotation)
 
         assert is_repeat(
             interceptor, make_request(headers={**AUTH, **JSON}, body=b'{ "a":1 }'), annotation
         ) is False
 
-    def test_a_different_token_is_a_different_submission(
-        self, interceptor: SameUrlDataInterceptor
-    ) -> None:
-        """登出再登录（换 token）不该被上一次的提交挡住。"""
-        annotation = RepeatSubmit()
+    def test_different_token_is_a_different_identity(self, interceptor: SameUrlDataInterceptor) -> None:
         body = b'{"a":1}'
-
-        is_repeat(interceptor, make_request(headers={"Authorization": "Bearer A", **JSON}, body=body), annotation)
+        is_repeat(interceptor, make_request(headers={"Authorization": "Bearer A", **JSON}, body=body))
 
         assert is_repeat(
-            interceptor, make_request(headers={"Authorization": "Bearer B", **JSON}, body=body), annotation
+            interceptor, make_request(headers={"Authorization": "Bearer B", **JSON}, body=body)
         ) is False
 
-    def test_a_missing_token_still_produces_a_key(
+    def test_missing_token_falls_back_to_client_identity(
+        self, interceptor: SameUrlDataInterceptor
+    ) -> None:
+        body = b'{"a":1}'
+        assert is_repeat(interceptor, make_request(headers=JSON, body=body)) is False
+        assert is_repeat(interceptor, make_request(headers=JSON, body=body)) is True
+
+    def test_token_is_trimmed_before_digesting(self, interceptor: SameUrlDataInterceptor) -> None:
+        body = b"{}"
+        assert is_repeat(
+            interceptor, make_request(headers={"Authorization": "  Bearer A  ", **JSON}, body=body)
+        ) is False
+        assert is_repeat(
+            interceptor, make_request(headers={"Authorization": "Bearer A", **JSON}, body=body)
+        ) is True
+
+    def test_query_string_is_not_part_of_uri_when_json_body_is_present(
+        self, interceptor: SameUrlDataInterceptor
+    ) -> None:
+        body = b"{}"
+        assert is_repeat(
+            interceptor, make_request(query="?debug=1", headers={**AUTH, **JSON}, body=body)
+        ) is False
+        assert is_repeat(
+            interceptor, make_request(query="?debug=2", headers={**AUTH, **JSON}, body=body)
+        ) is True
+
+    def test_custom_interval_is_used_as_atomic_key_ttl(
         self, interceptor: SameUrlDataInterceptor, repeat_submit_redis: Any
-    ) -> None:
-        """``trimToEmpty(header(token.header))`` —— 没有消息头就当空串，键仍然成立。"""
-        annotation = RepeatSubmit()
-        body = b'{"a":1}'
-
-        assert is_repeat(interceptor, make_request(headers=JSON, body=body), annotation) is False
-        assert is_repeat(interceptor, make_request(headers=JSON, body=body), annotation) is True
-
-        assert repeat_submit_redis.writes[-1][0] == KEY_PREFIX + URL
-
-    def test_the_token_is_trimmed(
-        self, interceptor: SameUrlDataInterceptor, repeat_submit_redis: Any
-    ) -> None:
-        """Java: ``StringUtils.trimToEmpty(...)``."""
-        is_repeat(interceptor, make_request(headers={"Authorization": "  Bearer A  ", **JSON}, body=b"{}"))
-
-        assert repeat_submit_redis.writes[0][0] == KEY_PREFIX + URL + "Bearer A"
-
-    def test_the_query_string_is_not_part_of_the_key(
-        self, interceptor: SameUrlDataInterceptor, repeat_submit_redis: Any
-    ) -> None:
-        """``getRequestURI()`` 不含 query。"""
-        is_repeat(interceptor, make_request(query="?debug=1", headers={**AUTH, **JSON}, body=b"{}"))
-
-        assert repeat_submit_redis.writes[0][0] == KEY_PREFIX + URL + "Bearer token-A"
-
-    def test_the_interval_boundary_is_exclusive(
-        self, interceptor: SameUrlDataInterceptor, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
-        """``(time1 - time2) < interval`` —— 正好等于 5000ms 时**放行**."""
-        annotation = RepeatSubmit()
-        body = b'{"a":1}'
-        monkeypatch.setattr(implementation, "_now_millis", lambda: 1_000_000)
-
-        is_repeat(interceptor, make_request(headers={**AUTH, **JSON}, body=body), annotation)
-
-        monkeypatch.setattr(implementation, "_now_millis", lambda: 1_005_000)
-        assert is_repeat(interceptor, make_request(headers={**AUTH, **JSON}, body=body), annotation) is False
-
-    def test_one_millisecond_earlier_is_still_a_duplicate(
-        self, interceptor: SameUrlDataInterceptor, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
-        annotation = RepeatSubmit()
-        body = b'{"a":1}'
-        monkeypatch.setattr(implementation, "_now_millis", lambda: 1_000_000)
-
-        is_repeat(interceptor, make_request(headers={**AUTH, **JSON}, body=body), annotation)
-
-        monkeypatch.setattr(implementation, "_now_millis", lambda: 1_004_999)
-        assert is_repeat(interceptor, make_request(headers={**AUTH, **JSON}, body=body), annotation) is True
-
-    def test_clock_skew_counts_as_a_duplicate(
-        self, interceptor: SameUrlDataInterceptor, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
-        """时钟回拨时 ``time1 - time2`` 为负，Java 反而永远判"重复". 照抄这个瑕疵."""
-        annotation = RepeatSubmit()
-        body = b'{"a":1}'
-        monkeypatch.setattr(implementation, "_now_millis", lambda: 1_000_000)
-
-        is_repeat(interceptor, make_request(headers={**AUTH, **JSON}, body=body), annotation)
-
-        monkeypatch.setattr(implementation, "_now_millis", lambda: 1)
-        assert is_repeat(interceptor, make_request(headers={**AUTH, **JSON}, body=body), annotation) is True
-
-    def test_a_custom_interval_extends_the_window(
-        self,
-        interceptor: SameUrlDataInterceptor,
-        monkeypatch: pytest.MonkeyPatch,
-        repeat_submit_redis: Any,
     ) -> None:
         annotation = RepeatSubmit(interval=50_000)
         body = b'{"a":1}'
-        monkeypatch.setattr(implementation, "_now_millis", lambda: 1_000_000)
-
-        is_repeat(interceptor, make_request(headers={**AUTH, **JSON}, body=body), annotation)
-
+        assert is_repeat(interceptor, make_request(headers={**AUTH, **JSON}, body=body), annotation) is False
         assert repeat_submit_redis.writes[0][2] == 50_000
-        monkeypatch.setattr(implementation, "_now_millis", lambda: 1_040_000)
         assert is_repeat(interceptor, make_request(headers={**AUTH, **JSON}, body=body), annotation) is True
 
-    def test_another_token_does_not_overwrite_the_previous_record(
+    def test_redis_key_never_contains_raw_token_or_body(
         self, interceptor: SameUrlDataInterceptor, repeat_submit_redis: Any
     ) -> None:
-        """key 里有 token，两个用户各存各的。"""
-        body = b'{"a":1}'
+        is_repeat(
+            interceptor,
+            make_request(
+                headers={"Authorization": "raw-token-value", **JSON},
+                body=b'{"password":"private-body-value"}',
+            ),
+        )
+        key = repeat_submit_redis.writes[0][0]
+        assert key.startswith(KEY_PREFIX)
+        assert "raw-token-value" not in key
+        assert "private-body-value" not in key
+        assert len(key) == len(KEY_PREFIX) + 64
 
+    def test_concurrent_identical_requests_allow_only_one_winner(
+        self, interceptor: SameUrlDataInterceptor
+    ) -> None:
+        async def submit_many() -> List[bool]:
+            requests = [
+                make_request(headers={"Authorization": "concurrent-token", **JSON}, body=b'{"same":true}')
+                for _ in range(16)
+            ]
+            return await asyncio.gather(
+                *(interceptor.is_repeat_submit(request, RepeatSubmit()) for request in requests)
+            )
+
+        results = _await(submit_many())
+        assert sum(1 for duplicate in results if not duplicate) == 1
+        assert sum(1 for duplicate in results if duplicate) == 15
+
+    def test_another_token_does_not_overwrite_previous_reservation(
+        self, interceptor: SameUrlDataInterceptor, repeat_submit_redis: Any
+    ) -> None:
+        body = b'{"a":1}'
         is_repeat(interceptor, make_request(headers={"Authorization": "A", **JSON}, body=body))
         is_repeat(interceptor, make_request(headers={"Authorization": "B", **JSON}, body=body))
 
         assert len(repeat_submit_redis.data) == 2
 
 
-# --------------------------------------------------------------------------- 参数表分支
-
-
 class TestParameterMapBranch:
-    def test_a_json_body_is_used_verbatim(
-        self, interceptor: SameUrlDataInterceptor, repeat_submit_redis: Any
-    ) -> None:
+    def test_a_json_body_is_used_verbatim(self, interceptor: SameUrlDataInterceptor) -> None:
         """``RepeatableFilter`` 只包装 ``application/json`` -> 直接读 body。"""
         raw = '{"configName":"皮肤"}'
-        is_repeat(interceptor, make_request(headers={**AUTH, **JSON}, body=raw.encode("utf-8")))
+        request = make_request(headers={**AUTH, **JSON}, body=raw.encode("utf-8"))
+        assert _await(_body_string(request)) == raw
+        assert is_repeat(interceptor, make_request(headers={**AUTH, **JSON}, body=raw.encode("utf-8"))) is False
 
-        assert cached_params(repeat_submit_redis) == raw
-
-    def test_a_non_json_body_falls_back_to_the_parameter_map(
-        self, interceptor: SameUrlDataInterceptor, repeat_submit_redis: Any
-    ) -> None:
+    def test_a_non_json_body_falls_back_to_the_parameter_map(self, interceptor: SameUrlDataInterceptor) -> None:
         """表单字段按 ``getParameterMap()`` 序列化 —— 值是**数组**。"""
         headers = {**AUTH, "Content-Type": "application/x-www-form-urlencoded"}
-        is_repeat(interceptor, make_request(headers=headers, body=b"a=1&b=2"))
+        request = make_request(headers=headers, body=b"a=1&b=2")
+        assert _await(_param_map_json(request)) == '{"a":["1"],"b":["2"]}'
+        assert is_repeat(interceptor, make_request(headers=headers, body=b"a=1&b=2")) is False
 
-        assert cached_params(repeat_submit_redis) == '{"a":["1"],"b":["2"]}'
+    def test_query_parameters_are_included_too(self, interceptor: SameUrlDataInterceptor) -> None:
+        request = make_request(query="a=1", headers={**AUTH, "Content-Type": "text/plain"}, body=b"x")
+        assert _await(_param_map_json(request)) == '{"a":["1"]}'
+        assert is_repeat(interceptor, make_request(query="a=1", headers={**AUTH, "Content-Type": "text/plain"}, body=b"x")) is False
 
-    def test_query_parameters_are_included_too(
-        self, interceptor: SameUrlDataInterceptor, repeat_submit_redis: Any
-    ) -> None:
-        is_repeat(
-            interceptor,
-            make_request(query="a=1", headers={**AUTH, "Content-Type": "text/plain"}, body=b"x"),
-        )
+    def test_a_repeated_query_parameter_becomes_a_two_element_array(self, interceptor: SameUrlDataInterceptor) -> None:
+        request = make_request(query="a=1&a=2", headers={**AUTH, "Content-Type": "text/plain"}, body=b"x")
+        assert _await(_param_map_json(request)) == '{"a":["1","2"]}'
+        assert is_repeat(interceptor, make_request(query="a=1&a=2", headers={**AUTH, "Content-Type": "text/plain"}, body=b"x")) is False
 
-        assert cached_params(repeat_submit_redis) == '{"a":["1"]}'
-
-    def test_a_repeated_query_parameter_becomes_a_two_element_array(
-        self, interceptor: SameUrlDataInterceptor, repeat_submit_redis: Any
-    ) -> None:
-        is_repeat(
-            interceptor,
-            make_request(query="a=1&a=2", headers={**AUTH, "Content-Type": "text/plain"}, body=b"x"),
-        )
-
-        assert cached_params(repeat_submit_redis) == '{"a":["1","2"]}'
-
-    def test_an_empty_body_and_no_parameters_is_an_empty_object(
-        self, interceptor: SameUrlDataInterceptor, repeat_submit_redis: Any
-    ) -> None:
+    def test_an_empty_body_and_no_parameters_is_an_empty_object(self, interceptor: SameUrlDataInterceptor) -> None:
         annotation = RepeatSubmit()
-
+        assert _await(_param_map_json(make_request(headers=AUTH))) == "{}"
         assert is_repeat(interceptor, make_request(headers=AUTH), annotation) is False
         assert is_repeat(interceptor, make_request(headers=AUTH), annotation) is True
 
-        assert cached_params(repeat_submit_redis) == "{}"
-
     def test_query_comes_before_form_for_the_same_key(
-        self, interceptor: SameUrlDataInterceptor, repeat_submit_redis: Any
+        self, interceptor: SameUrlDataInterceptor
     ) -> None:
-        """先 query 后 form，键相同时 form 追加在后面（与 ``getParameterMap`` 一致）。"""
+        """先 query 后 form，参数表归一化顺序与 Java getParameterMap 一致。"""
         headers = {**AUTH, "Content-Type": "application/x-www-form-urlencoded"}
-        is_repeat(interceptor, make_request(query="a=1", headers=headers, body=b"a=2"))
+        request = make_request(query="a=1", headers=headers, body=b"a=2")
 
-        assert cached_params(repeat_submit_redis) == '{"a":["1","2"]}'
+        assert _await(_param_map_json(request)) == '{"a":["1","2"]}'
+        assert is_repeat(interceptor, make_request(query="a=1", headers=headers, body=b"a=2")) is False
+        assert is_repeat(interceptor, make_request(query="a=1", headers=headers, body=b"a=2")) is True
 
     def test_a_broken_utf8_body_does_not_blow_up(
         self, interceptor: SameUrlDataInterceptor
@@ -639,7 +567,9 @@ class TestOverHttp:
     ) -> None:
         http.post(URL, json=VALID_BODY, headers=AUTH)
 
-        assert repeat_submit_redis.writes[0][0] == KEY_PREFIX + URL + "Bearer token-A"
+        key = repeat_submit_redis.writes[0][0]
+        assert key.startswith(KEY_PREFIX)
+        assert len(key) == len(KEY_PREFIX) + 64
 
     def test_other_routes_are_untouched(self, http: TestClient, service: Any) -> None:
         """只有 ``add`` 带 ``@RepeatSubmit``；``edit``（PUT）连发两次都放行。"""

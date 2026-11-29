@@ -17,6 +17,7 @@ from __future__ import annotations
 import json
 import os
 from pathlib import Path
+from threading import Lock
 from typing import Any, Dict, Iterator
 
 import pytest
@@ -67,7 +68,7 @@ def client() -> Iterator[TestClient]:
 
 
 class FakeRedisCache:
-    """内存版 ``RedisCache``（只实现拦截器用到的两个方法）.
+    """内存版 ``RedisCache``（实现读取、普通写入和原子 set-if-absent）.
 
     ``RedisCache`` 走 JSON 序列化，取回来的对象与存进去的**不是同一个引用**；
     这里同样做一次 JSON 往返，避免测试里的"改缓存对象等于改上次判定结果"。
@@ -77,6 +78,7 @@ class FakeRedisCache:
         #: ``key -> (value, ttl_millis)``
         self.data: Dict[str, Any] = {}
         self.writes: list = []
+        self._lock = Lock()
 
     def get_cache_object(self, key: str) -> Any:
         stored = self.data.get(key)
@@ -86,6 +88,15 @@ class FakeRedisCache:
         ttl = unit.to_millis(timeout)
         self.writes.append((key, value, ttl))
         self.data[key] = (value, ttl)
+
+    def set_cache_object_if_absent(self, key: str, value: Any, timeout: int, unit: Any) -> bool:
+        ttl = unit.to_millis(timeout)
+        with self._lock:
+            if key in self.data:
+                return False
+            self.writes.append((key, value, ttl))
+            self.data[key] = (value, ttl)
+            return True
 
     def set_cache_object(self, key: str, value: Any) -> None:
         self.data[key] = (value, None)
