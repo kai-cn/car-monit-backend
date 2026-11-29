@@ -102,3 +102,12 @@
 - 新增部门 tenant_id 必须来自 sys_dept 主数据；已禁止客户端 tenant_id 在 dept.tenant_id 为空时回填。
 - CI 最近一次构建发现 SysUserRepository tenantId 条件表达式缺少显式 nullable 类型，已在后续修复提交中修正；以该修复提交的 Actions 结果作为当前最终状态。
 - 数据库并发唯一性、真实事务回滚、FK/索引、账户停用后的 Redis 会话策略和跨 Java/C# 样本差分仍需生产验收。
+
+
+## 2026-11-29 增量迁移记录（系统菜单读取域）
+
+- 新增 SysMenu 领域模型、参数化仓储和菜单树服务。
+- 已迁移 GET /system/menu/list、GET /system/menu/{menuId}、GET /system/menu/treeselect、GET /system/menu/roleMenuTreeselect/{roleId}。
+- 管理员读取全部菜单；普通用户按 sys_user_role/sys_role_menu 取可见菜单；角色回显按 menu_check_strictly 兼容 Java 父节点勾选语义。
+- 菜单列表权限严格使用 system:menu:list；详情使用 system:menu:query；树选择路由要求已登录。
+- 尚未迁移菜单新增、修改、删除及相关会话权限快照刷新；见 docs/SYSTEM_MENU_MIGRATION.md。
