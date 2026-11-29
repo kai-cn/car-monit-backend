@@ -139,15 +139,14 @@ public sealed class SysRoleMigrationTests
         };
         var service = new SysRoleService(repository);
 
-        Assert.ThrowsAsync<SysRoleConflictException>(() => service.CreateAsync(new SysRole
+        await Assert.ThrowsAsync<SysRoleConflictException>(() => service.CreateAsync(new SysRole
         {
             RoleName = "运营员", RoleKey = "ops-new", RoleSort = "1"
         }));
-        Assert.ThrowsAsync<SysRoleConflictException>(() => service.CreateAsync(new SysRole
+        await Assert.ThrowsAsync<SysRoleConflictException>(() => service.CreateAsync(new SysRole
         {
             RoleName = "新增角色", RoleKey = "audit", RoleSort = "2"
         }));
-        await Task.CompletedTask;
     }
 
     private sealed class FakeSysRoleRepository : CarMonit.Application.Abstractions.ISysRoleRepository
