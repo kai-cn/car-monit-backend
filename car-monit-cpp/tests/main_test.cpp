@@ -29,6 +29,7 @@
 #include "cm/framework/security/SecurityUtils.hpp"
 #include "cm/framework/web/RepeatSubmit.hpp"
 #include "cm/framework/web/Router.hpp"
+#include "cm/common/utils/BehaviorSpecBuildInfo.hpp"
 #include "cm/framework/web/Server.hpp"
 
 // 各测试文件共用的失败计数（tests/*.cpp 通过 extern 引用）
@@ -492,6 +493,11 @@ static void testRepeatSubmit() {
 }
 
 /** Spring URL 层规则的顺序与语义（SecurityConfig 是逐条 antMatchers，先命中先生效） */
+static void testEmbeddedBehaviorSpecBuildRef() {
+    const std::string buildRef = CM_BEHAVIOR_SPEC_BUILD_REF;
+    CHECK(std::regex_match(buildRef, std::regex("^[0-9a-fA-F]{40}$")));
+}
+
 static void testSecurityUrlRules() {
     using Rule = cm::web::AuthType;
     // .antMatchers("/common/download**").anonymous() == access("isAnonymous()")
@@ -511,6 +517,10 @@ static void testSecurityUrlRules() {
     CHECK_EQ(cm::web::Router::securityRule("GET", "/system/user/list"), Rule::Authenticated);
     // 未命中任何 antMatchers ⇒ 交回路由级标记（C++ 扩展端点靠这个保持 permitAll）
     CHECK(!cm::web::Router::urlRule("GET", "/health").has_value());
+    const std::string identityPath = "/.well-known/behavior-spec/identity";
+    CHECK_EQ(cm::web::Router::urlRule("GET", identityPath, true).value(), Rule::PermitAll);
+    CHECK(!cm::web::Router::urlRule("GET", identityPath, false).has_value());
+    CHECK(!cm::web::Router::urlRule("POST", identityPath, true).has_value());
 }
 
 /** Windows 下 UTF-8 路径必须能往返：窄字符串会被 std::filesystem 按 GBK 解释 */
@@ -716,6 +726,7 @@ int main() {
     testUrlDecode();
     testXlsxWriter();
     testSecurityUrlRules();
+    testEmbeddedBehaviorSpecBuildRef();
     testChunkSizeLine();
     testChunkedRequest();
     testRequestDeadline();

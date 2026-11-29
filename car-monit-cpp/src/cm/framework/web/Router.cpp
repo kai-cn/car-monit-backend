@@ -1,6 +1,7 @@
 #include "cm/framework/web/Router.hpp"
 
 #include <algorithm>
+#include <cstdlib>
 
 #include "cm/common/exception/Exceptions.hpp"
 #include "cm/common/utils/Convert.hpp"
@@ -238,6 +239,18 @@ bool Router::anyRouteMatches(const std::string& path) const {
 }
 
 std::optional<AuthType> Router::urlRule(const std::string& method, const std::string& path) {
+    const char* enabled = std::getenv("BEHAVIOR_SPEC_IDENTITY_ENABLED");
+    const bool identityEnabled = enabled != nullptr &&
+        (std::string(enabled) == "true" || std::string(enabled) == "TRUE");
+    return urlRule(method, path, identityEnabled);
+}
+
+std::optional<AuthType> Router::urlRule(const std::string& method, const std::string& path,
+                                        bool behaviorSpecIdentityEnabled) {
+    if (behaviorSpecIdentityEnabled && method == "GET" &&
+        path == "/.well-known/behavior-spec/identity") {
+        return AuthType::PermitAll;
+    }
     // 顺序严格对应 SecurityConfig：先匹配者生效
     if (path == "/login" || path == "/captchaImage") return AuthType::PermitAll;
     if (method == "GET") {
