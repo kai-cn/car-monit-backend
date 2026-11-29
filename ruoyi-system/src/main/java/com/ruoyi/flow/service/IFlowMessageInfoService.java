@@ -21,6 +21,14 @@ public interface IFlowMessageInfoService {
     FlowMessageInfo selectFlowMessageInfoById(String id);
 
     /**
+     * Queries a message only when the current user has a live recipient/disposition row for it.
+     *
+     * @param id message ID
+     * @return the message when the current user is a recipient; otherwise null
+     */
+    FlowMessageInfo selectFlowMessageInfoByIdForCurrentUser(String id);
+
+    /**
      * 查询系统内部消息列表
      *
      * @param flowMessageInfo 系统内部消息
