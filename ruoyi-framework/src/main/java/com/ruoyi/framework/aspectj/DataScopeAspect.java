@@ -106,6 +106,17 @@ public class DataScopeAspect
      * @param user 用户
      * @param userAlias 别名
      */
+    /**
+     * 汇总用户角色的数据范围规则，并将生成的 SQL 条件写入目标方法第一个 BaseEntity 参数。
+     *
+     * <p>本方法只负责生成并保存 SQL 片段，不直接执行 SQL；Mapper XML 是否引用
+     * params.dataScope 决定过滤条件是否真正进入最终语句。</p>
+     *
+     * @param joinPoint 被拦截的方法调用及参数
+     * @param user 当前登录用户
+     * @param deptAlias Mapper 查询中部门表的别名
+     * @param userAlias Mapper 查询中用户表的别名；为空时“仅本人”规则生成恒假条件
+     */
     public static void dataScopeFilter(JoinPoint joinPoint, SysUser user, String deptAlias, String userAlias)
     {
         StringBuilder sqlString = new StringBuilder();
