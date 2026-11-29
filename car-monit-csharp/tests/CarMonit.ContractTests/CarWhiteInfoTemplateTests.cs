@@ -19,7 +19,7 @@ public sealed class CarWhiteInfoTemplateTests
         using var workbook = new XLWorkbook(stream);
         var sheet = workbook.Worksheet(1);
         var expected = new[] { "车牌颜色", "车牌号", "车型", "车种", "轴数", "备注" };
-        var fields = new[] { "plateColor", "carNo", "carType", "carVehicle", "carNum" };
+        var fields = new[] { "carNo", "carType", "carVehicle", "carNum" };
 
         for (var index = 0; index < expected.Length; index++)
         {
@@ -27,6 +27,7 @@ public sealed class CarWhiteInfoTemplateTests
         }
 
         Assert.That(sheet.Cell(2, 1).GetString(), Does.StartWith("{{$fe:entitylist"));
+        Assert.That(sheet.Cell(2, 1).GetString(), Does.Contain("t.plateColor"));
         for (var index = 0; index < fields.Length; index++)
         {
             Assert.That(sheet.Cell(2, index + 2).GetString(), Is.EqualTo("t." + fields[index]));
