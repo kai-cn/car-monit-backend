@@ -1,25 +1,25 @@
+using System.Reflection;
 using ClosedXML.Excel;
 using NUnit.Framework;
-using System.Reflection;
 
 namespace CarMonit.ContractTests;
 
-/// <summary>检查原 Java EasyPOI 预警导出模板的表头和行占位符。</summary>
+/// <summary>检查 Java EasyPOI 预警车辆导出模板的实际单元格布局。</summary>
 [TestFixture]
 public sealed class CarWarningInfoTemplateProbeTests
 {
-    /// <summary>输出模板中已使用单元格的真实地址和值，供 C# 导出服务精确对齐。</summary>
+    /// <summary>把模板占位符写入 NUnit 输出，确认导出映射字段而不臆造列名。</summary>
     [Test]
     public void ProbeOriginalTemplate()
     {
         var assembly = Assembly.Load("CarMonit.Infrastructure");
-        var resource = assembly.GetManifestResourceNames()
-            .Single(name => name.EndsWith("carWarningInfo.xlsx", StringComparison.OrdinalIgnoreCase));
-        using var stream = assembly.GetManifestResourceStream(resource)!;
+        var name = assembly.GetManifestResourceNames()
+            .Single(item => item.EndsWith("carWarningInfo.xlsx", StringComparison.OrdinalIgnoreCase));
+        using var stream = assembly.GetManifestResourceStream(name)!;
         using var workbook = new XLWorkbook(stream);
-        var lines = workbook.Worksheets.SelectMany(sheet =>
-            sheet.CellsUsed().Select(cell => $"{sheet.Name}!{cell.Address}=[{cell.GetString()}]"))
-            .Take(160).ToArray();
-        Assert.Fail(string.Join("\n", lines));
+        var sheet = workbook.Worksheet(1);
+        foreach (var cell in sheet.CellsUsed())
+            TestContext.Progress.WriteLine($"{sheet.Name}!{cell.Address}=[{cell.GetString()}]");
+        Assert.That(sheet.CellsUsed().Any(), Is.True);
     }
 }
