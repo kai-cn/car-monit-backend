@@ -343,6 +343,7 @@ public sealed class CarConfimFreeRepository(IDbConnectionFactory connectionFacto
     }
 
     /// <inheritdoc/>
+    /// <inheritdoc/>
     public async Task<CarConfimFreeDeleteResult> DeleteAsync(
         IReadOnlyList<string> ids,CancellationToken cancellationToken=default)
     {
@@ -354,44 +355,76 @@ public sealed class CarConfimFreeRepository(IDbConnectionFactory connectionFacto
         await using var tx=await db.BeginTransactionAsync(IsolationLevel.Serializable,cancellationToken).ConfigureAwait(false);
         try
         {
-            await using var query=db.CreateCommand();
-            query.Transaction=tx;
-            var names=AddIdParams(query,keys,"@id");
-            query.CommandText=$"SELECT id,except_ids FROM car_confim_free WHERE del_flag='0' AND id IN ({string.Join(",",names)}) FOR UPDATE";
-            var parentRows=new List<(string Id,string ExceptIds)>();
-            await using(var reader=await query.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false))
+            // NOTE: 先无锁读取候选主单，仅用于推导关联异常 ID；后续会在事务内锁定异常行并复核主单关联。
+            var candidateParents=new List<(string Id,string ExceptIds)>();
+            await using(var candidate=db.CreateCommand())
             {
+                candidate.Transaction=tx;
+                var names=AddIdParams(candidate,keys,"@candidate");
+                candidate.CommandText="SELECT id,except_ids FROM car_confim_free WHERE del_flag='0' AND id IN ("+string.Join(",",names)+") ORDER BY id";
+                await using var reader=await candidate.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
                 while(await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
-                    parentRows.Add((ReadString(reader,"id")??"",ReadString(reader,"except_ids")??""));
+                    candidateParents.Add((ReadString(reader,"id")??"",ReadString(reader,"except_ids")??""));
             }
-            if(parentRows.Count==0)
+            if(candidateParents.Count==0)
             {
                 await tx.CommitAsync(cancellationToken).ConfigureAwait(false);
                 return new CarConfimFreeDeleteResult(CarConfimFreeDeleteStatus.NotFound,0);
             }
 
-            var exceptionIds=parentRows.SelectMany(x=>x.ExceptIds.Split(',',StringSplitOptions.RemoveEmptyEntries|StringSplitOptions.TrimEntries))
-                .Distinct(StringComparer.Ordinal).ToArray();
-            var confirmationIds=parentRows.Select(x=>x.Id).ToArray();
-            await using var deleteAduit=db.CreateCommand();
-            deleteAduit.Transaction=tx;
-            var confirmNames=AddIdParams(deleteAduit,confirmationIds,"@confirm");
-            deleteAduit.CommandText=$"DELETE FROM car_aduit_free WHERE confirm_id IN ({string.Join(",",confirmNames)})";
-            await deleteAduit.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
+            var exceptionIds=candidateParents
+                .SelectMany(item=>item.ExceptIds.Split(',',StringSplitOptions.RemoveEmptyEntries|StringSplitOptions.TrimEntries))
+                .Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal).ToArray();
+            if(exceptionIds.Length>500)
+                throw new ArgumentOutOfRangeException(nameof(ids),"确认单关联的异常流水总数超过 500，必须拆分删除请求。");
+
+            // NOTE: 保持与确认单 Save、异常流水 Delete 相同的锁顺序：异常流水 -> 确认单。
+            var lockedExceptions=exceptionIds.Length==0
+                ? new List<LockedExceptionRecord>()
+                : await LockExceptionRowsAsync(db,tx,exceptionIds,cancellationToken).ConfigureAwait(false);
+            if(lockedExceptions.Count!=exceptionIds.Length)
+                throw new InvalidOperationException("确认单关联的异常流水已变更或不存在，请刷新后重试。");
+
+            var parentRows=new List<(string Id,string ExceptIds)>();
+            await using(var parentLock=db.CreateCommand())
+            {
+                parentLock.Transaction=tx;
+                var names=AddIdParams(parentLock,keys,"@parent");
+                parentLock.CommandText="SELECT id,except_ids FROM car_confim_free WHERE del_flag='0' AND id IN ("+string.Join(",",names)+") ORDER BY id FOR UPDATE";
+                await using var reader=await parentLock.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+                while(await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+                    parentRows.Add((ReadString(reader,"id")??"",ReadString(reader,"except_ids")??""));
+            }
+            if(parentRows.Count!=candidateParents.Count)
+                throw new InvalidOperationException("确认单状态已变化，请刷新后重试。");
+
+            var currentIds=parentRows.SelectMany(item=>item.ExceptIds.Split(',',StringSplitOptions.RemoveEmptyEntries|StringSplitOptions.TrimEntries))
+                .Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal).ToArray();
+            if(!currentIds.SequenceEqual(exceptionIds,StringComparer.Ordinal))
+                throw new InvalidOperationException("确认单关联的异常流水在删除期间发生变化，请刷新后重试。");
+
+            var confirmationIds=parentRows.Select(item=>item.Id).ToArray();
+            await using(var deleteAduit=db.CreateCommand())
+            {
+                deleteAduit.Transaction=tx;
+                var names=AddIdParams(deleteAduit,confirmationIds,"@confirm");
+                deleteAduit.CommandText="DELETE FROM car_aduit_free WHERE confirm_id IN ("+string.Join(",",names)+")";
+                await deleteAduit.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
+            }
 
             if(exceptionIds.Length>0)
             {
                 await using var reset=db.CreateCommand();
                 reset.Transaction=tx;
-                var exceptionNames=AddIdParams(reset,exceptionIds,"@exception");
-                reset.CommandText=$"UPDATE car_except_record SET status='0',confirm_id=NULL WHERE id IN ({string.Join(",",exceptionNames)})";
+                var names=AddIdParams(reset,exceptionIds,"@exception");
+                reset.CommandText="UPDATE car_except_record SET status='0',confirm_id=NULL WHERE del_flag='0' AND id IN ("+string.Join(",",names)+")";
                 await reset.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
             }
 
             await using var soft=db.CreateCommand();
             soft.Transaction=tx;
             var softNames=AddIdParams(soft,confirmationIds,"@soft");
-            soft.CommandText=$"UPDATE car_confim_free SET del_flag='1',update_time=@now WHERE del_flag='0' AND id IN ({string.Join(",",softNames)})";
+            soft.CommandText="UPDATE car_confim_free SET del_flag='1',update_time=@now WHERE del_flag='0' AND id IN ("+string.Join(",",softNames)+")";
             Add(soft,"@now",ChinaNow());
             var affected=await soft.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
             await tx.CommitAsync(cancellationToken).ConfigureAwait(false);
