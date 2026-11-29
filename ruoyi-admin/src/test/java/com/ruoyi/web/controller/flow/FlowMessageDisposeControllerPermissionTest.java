@@ -28,6 +28,15 @@ class FlowMessageDisposeControllerPermissionTest
     }
 
     @Test
+    void assigningOrChangingRecipientsRequiresGlobalMessageListPermission() throws Exception
+    {
+        assertPermission("add", new Class<?>[] { FlowMessageDispose.class },
+                "@ss.hasPermi('flow:messageinfo:list')");
+        assertPermission("edit", new Class<?>[] { FlowMessageDispose.class },
+                "@ss.hasPermi('flow:messageinfo:list')");
+    }
+
+    @Test
     void genericBatchDeleteRequiresGlobalMessageListPermission() throws Exception
     {
         assertPermission("remove", new Class<?>[] { String[].class },
