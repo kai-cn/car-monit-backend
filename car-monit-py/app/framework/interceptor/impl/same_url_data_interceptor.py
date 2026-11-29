@@ -83,7 +83,7 @@ class SameUrlDataInterceptor(RepeatSubmitInterceptor):
 
         url = _request_uri(request)
         identity = _request_identity(request, self.header)
-        key_material = "\\0".join((url, identity, now_params)).encode("utf-8")
+        key_material = "\0".join((url, identity, now_params)).encode("utf-8")
         digest = hashlib.sha256(key_material).hexdigest()
         cache_repeat_key = REPEAT_SUBMIT_KEY + digest
 
