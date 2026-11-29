@@ -51,9 +51,14 @@ public class TokenService
     private RedisCache redisCache;
 
     /**
-     * 获取用户身份信息
+     * 从请求头令牌恢复 Redis 中的登录用户。
      *
-     * @return 用户信息
+     * <p>先从配置指定的请求头提取令牌并解析其签名声明，再读取声明中的登录用户标识，
+     * 最后按该标识查询 Redis。没有令牌时返回 null；令牌格式/签名错误、
+     * 声明解析失败等异常不会在本方法中转换为 null。</p>
+     *
+     * @param request 当前 HTTP 请求
+     * @return Redis 中缓存的登录用户；请求未携带令牌或对应缓存不存在时为 null
      */
     public LoginUser getLoginUser(HttpServletRequest request)
     {
@@ -83,7 +88,11 @@ public class TokenService
     }
 
     /**
-     * 删除用户身份信息
+     * 删除 Redis 中指定登录用户标识对应的身份缓存。
+     *
+     * <p>参数应传入 LoginUser#getToken 返回的缓存标识，而不是请求头中的完整 JWT 字符串。</p>
+     *
+     * @param token 登录用户缓存标识
      */
     public void delLoginUser(String token)
     {
@@ -95,10 +104,12 @@ public class TokenService
     }
 
     /**
-     * 创建令牌
+     * 为登录用户生成随机缓存标识，将登录主体写入 Redis，并签发携带该标识的 JWT。
+     *
+     * <p>JWT 本身不承载完整用户资料；后续请求还需通过 JWT 中的标识读取 Redis 登录主体。</p>
      *
      * @param loginUser 用户信息
-     * @return 令牌
+     * @return 签名后的 JWT
      */
     public String createToken(LoginUser loginUser)
     {
@@ -113,10 +124,9 @@ public class TokenService
     }
 
     /**
-     * 验证令牌有效期，相差不足20分钟，自动刷新缓存
+     * 当登录主体记录的剩余有效时间不超过 20 分钟时刷新其 Redis 缓存和过期时间。
      *
-     * @param loginUser
-     * @return 令牌
+     * @param loginUser 当前 Redis 登录主体
      */
     public void verifyToken(LoginUser loginUser)
     {
@@ -129,7 +139,7 @@ public class TokenService
     }
 
     /**
-     * 刷新令牌有效期
+     * 更新登录主体的登录时间、过期时间，并按配置的令牌有效期重写 Redis 缓存。
      *
      * @param loginUser 登录信息
      */
