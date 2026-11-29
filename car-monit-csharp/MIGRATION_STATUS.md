@@ -14,7 +14,7 @@
 ## 主要未完成和未验收项
 
 - Java /captchaImage 的 Base64 图像协议与前端联调；部分 ExcelUtil 模板导出和导入；用户租户扩展路由。
-- 通知、监控、定时任务、操作/登录日志、代码生成、文件和流程业务模块。
+- 监控、定时任务、操作/登录日志、代码生成、文件和流程业务模块。
 - 可疑车辆同步任务与异常通行证据报告依赖 API、附件和几何的端到端迁移。
 - 登录/菜单权限与真实 Java Fastjson Redis 会话跨进程互通；登录审计队列关闭 drain、失败重试和真实表 schema。
 - MySQL/Redis/car-monit-api 真实集成、Java/C# API 和数据副作用差分、生产配置与部署演练。
@@ -29,3 +29,13 @@
 - 新增/编辑校验同级名称唯一、外链协议和父节点自引用；删除会拒绝存在子菜单或角色授权的菜单。
 - 删除在单一 MySQL 事务中锁定菜单并检查子菜单/角色关联；并发角色授权和同级唯一性仍待隔离 MySQL 验证。
 - 自动化契约测试覆盖写入权限声明和菜单字段/外链校验；本增量 Actions 结果以对应提交运行状态为准。
+
+
+## 系统通知公告迁移增量（2026-11-29）
+
+- 新增 `/system/notice` 管理列表、已发布列表、登录用户详情、匿名 `/view/{noticeId}`、新增、编辑和批量删除；仅匿名查看路由带 `AllowAnonymous`，其他路由仍要求登录。
+- 新增/编辑/删除权限分别为 `system:notice:add/edit/remove`；Java 原管理列表无方法权限注解，C# 保持已登录即可访问。
+- 新增时服务端强制 `noticeType=1`、`createBy=current userId`、`tenantId=current session tenantId`；不采纳请求体伪造的这三项。
+- 查询条件逐项映射 Java SysNoticeMapper，包括 title/bussName 包含匹配、noticeType/status/createBy/bussId 精确匹配、content 精确匹配，以及 tenantId 同时匹配租户自身和公共租户 100。
+- 保留内部业务通知去重用例 `AddDeliveryTimeAbnormalAsync`，未虚构对外 HTTP 路由。
+- 真实 MySQL 富文本字段、匿名查看代理缓存、tenant 100 共享公告和与 Java 的接口差分仍需隔离环境验收。

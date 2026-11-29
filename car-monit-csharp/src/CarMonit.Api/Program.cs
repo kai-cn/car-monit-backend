@@ -225,6 +225,8 @@ builder.Services.AddScoped<ISysRoleRepository, SysRoleRepository>();
 builder.Services.AddScoped<ISysRoleService, SysRoleService>();
 builder.Services.AddScoped<ISysMenuRepository, SysMenuRepository>();
 builder.Services.AddScoped<ISysMenuService, SysMenuService>();
+builder.Services.AddScoped<ISysNoticeRepository, SysNoticeRepository>();
+builder.Services.AddScoped<ISysNoticeService, SysNoticeService>();
 builder.Services.AddScoped<ISysConfigRepository, SysConfigRepository>();
 builder.Services.AddScoped<ISysConfigService, SysConfigService>();
 builder.Services.AddScoped<ISysDictDataRepository, SysDictDataRepository>();
