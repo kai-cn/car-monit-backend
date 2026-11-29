@@ -17,8 +17,11 @@ import com.ruoyi.system.service.ISysOperLogService;
 import eu.bitwalker.useragentutils.UserAgent;
 
 /**
- * 异步工厂（产生任务用）
- * 
+ * 创建登录审计和操作审计的异步 TimerTask。
+ *
+ * <p>工厂方法创建任务时会先读取当前请求的 User-Agent/IP 等信息；
+ * TimerTask.run 执行时再通过 Spring 容器调用审计 Service 写库。</p>
+ *
  * @author ruoyi
  */
 public class AsyncFactory
@@ -33,6 +36,16 @@ public class AsyncFactory
      * @param message 消息
      * @param args 列表
      * @return 任务task
+     */
+    /**
+     * 创建登录审计任务；客户端 IP 和 User-Agent 在创建任务时从当前请求读取，
+     * 任务执行时补充 IP 归属地并写入登录日志表。
+     *
+     * @param username 登录账号
+     * @param status 登录/登出状态标识
+     * @param message 审计消息
+     * @param args 附加日志参数
+     * @return 延迟执行的登录审计任务
      */
     public static TimerTask recordLogininfor(final String username, final String status, final String message,
             final Object... args)
@@ -85,6 +98,12 @@ public class AsyncFactory
      * 
      * @param operLog 操作日志信息
      * @return 任务task
+     */
+    /**
+     * 创建操作日志持久化任务；执行时查询操作 IP 归属地并插入操作日志表。
+     *
+     * @param operLog 已组装的操作日志
+     * @return 延迟执行的操作日志任务
      */
     public static TimerTask recordOper(final SysOperLog operLog)
     {
