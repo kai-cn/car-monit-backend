@@ -37,6 +37,23 @@ public class FlowMessageDisposeServiceImpl implements IFlowMessageDisposeService
     }
 
     /**
+     * 查询当前登录用户自己的有效消息处理记录。
+     *
+     * @param id 消息处理记录 ID
+     * @return 当前用户拥有的有效处理记录；否则返回 null
+     */
+    @Override
+    public FlowMessageDispose selectFlowMessageDisposeByIdForCurrentUser(String id)
+    {
+        FlowMessageDispose query = new FlowMessageDispose();
+        query.setId(id);
+        query.setBussId(String.valueOf(SecurityUtils.getUserId()));
+        query.setDelFlag("0");
+        List<FlowMessageDispose> rows = flowMessageDisposeMapper.selectFlowMessageDisposeList(query);
+        return rows == null || rows.isEmpty() ? null : rows.get(0);
+    }
+
+    /**
      * 查询系统消息处理人列表
      * 
      * @param flowMessageDispose 系统消息处理人
