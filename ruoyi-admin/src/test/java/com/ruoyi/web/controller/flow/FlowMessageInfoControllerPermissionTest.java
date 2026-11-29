@@ -12,6 +12,7 @@ import java.lang.reflect.Method;
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 
 /**
  * Verifies message read/export and destructive routes have explicit existing permission checks.
@@ -40,6 +41,32 @@ class FlowMessageInfoControllerPermissionTest
         DeleteMapping mapping = method.getAnnotation(DeleteMapping.class);
         assertNotNull(mapping);
         assertArrayEquals(new String[] { "/{ids}" }, mapping.value());
+    }
+
+    @Test
+    void exportScopeRejectsUnknownFlagsAndAlwaysOverridesCallerUserId()
+    {
+        FlowMessageInfo query = new FlowMessageInfo();
+        query.setFlag("unrestricted");
+        query.setUserId(999L);
+
+        FlowMessageInfoController.enforceExportScope(query, 100L);
+
+        assertEquals("myxx", query.getFlag());
+        assertEquals(100L, query.getUserId());
+    }
+
+    @Test
+    void exportScopePreservesOnlyKnownRecipientViewFlags()
+    {
+        FlowMessageInfo query = new FlowMessageInfo();
+        query.setFlag("myyb");
+        query.setUserId(999L);
+
+        FlowMessageInfoController.enforceExportScope(query, 100L);
+
+        assertEquals("myyb", query.getFlag());
+        assertEquals(100L, query.getUserId());
     }
 
     private static void assertReadPermission(String methodName, Class<?>[] parameters) throws Exception
