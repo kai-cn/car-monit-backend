@@ -55,7 +55,7 @@ public sealed class CarInfoMigrationTests
         await service.SaveAsync(item, 100, 101);
 
         Assert.That(repository.Saved!.CarNo, Is.EqualTo("赣A12345"));
-        Assert.ThrowsAsync<ArgumentException>(async () =>
+        await Assert.ThrowsAsync<ArgumentException>(async () =>
             await service.SaveAsync(new CarInfo { CarNo = " " }, 100, 101));
     }
 
@@ -65,7 +65,7 @@ public sealed class CarInfoMigrationTests
     {
         var service = new CarInfoService(new FakeRepository());
         var ids = Enumerable.Range(1, 501).Select(value => value.ToString()).ToArray();
-        Assert.ThrowsAsync<ArgumentOutOfRangeException>(async () => await service.DeleteAsync(ids));
+        await Assert.ThrowsAsync<ArgumentOutOfRangeException>(async () => await service.DeleteAsync(ids));
     }
 
     private sealed class FakeRepository : ICarInfoRepository
