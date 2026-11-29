@@ -16,6 +16,7 @@ namespace CarMonit.Api.Controllers;
 
 /// <summary>可疑车辆主档管理；人工核实事务和轨迹同步任务由独立工作流负责。</summary>
 /// <param name="service">可疑车辆主档应用服务。</param>
+/// <param name="reviewService">可疑车辆人工核实原子事务与提交后缓存刷新服务。</param>
 [ApiController]
 [Route("/manager/suspicious")]
 public sealed class CarSuspiciousController(ICarSuspiciousService service, ICarSuspiciousReviewService reviewService) : ControllerBase

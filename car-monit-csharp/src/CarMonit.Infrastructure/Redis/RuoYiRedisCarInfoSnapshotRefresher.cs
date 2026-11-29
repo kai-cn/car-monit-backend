@@ -27,7 +27,7 @@ public sealed class RuoYiRedisCarInfoSnapshotRefresher(
     private const string CarListJcKey = "car_list_jc";
     private const string CarListVersionKey = "car_list_version";
     private const string CarInfoJavaType = "com.ruoyi.manager.domain.CarInfo";
-    private const string CarVoJavaType = "com.ruoyi.manager.domain.vo.CarVO";
+    private const string CarVoJavaType = "com.ruoyi.base.domain.CarVO";
     private static readonly JsonSerializerOptions Options = new(JsonSerializerDefaults.Web)
     {
         Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping
@@ -52,7 +52,10 @@ public sealed class RuoYiRedisCarInfoSnapshotRefresher(
             {
                 ["@type"] = CarVoJavaType,
                 ["carId"] = item.Id,
-                ["carNo"] = item.CarNo
+                ["carNo"] = item.CarNo,
+                ["trackId"] = item.TrackId,
+                ["trackJosn"] = item.TrackJosn,
+                ["flag"] = item.Flag
             };
             ids.Add(compact);
         }
