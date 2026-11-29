@@ -6,7 +6,9 @@ import java.util.regex.Pattern;
 
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.http.CacheControl;
 import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -64,13 +66,16 @@ public class BehaviorSpecIdentityController
      * @return 仅包含 schema_version、environment_id、variant 和 build_ref 的身份对象
      */
     @GetMapping(value = "/.well-known/behavior-spec/identity", produces = MediaType.APPLICATION_JSON_VALUE)
-    public Map<String, String> getIdentity()
+    public ResponseEntity<Map<String, String>> getIdentity()
     {
         Map<String, String> identity = new LinkedHashMap<>();
         identity.put("schema_version", "1.0.0");
         identity.put("environment_id", environmentId);
         identity.put("variant", VARIANT);
         identity.put("build_ref", buildRef);
-        return identity;
+        return ResponseEntity.ok()
+                .cacheControl(CacheControl.noStore())
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(identity);
     }
 }
