@@ -61,7 +61,7 @@ public sealed class CarInfoMigrationTests
 
     /// <summary>验证服务限制单批删除数量。</summary>
     [Test]
-    public void Service_RejectsOversizedDeleteBatch()
+    public async Task Service_RejectsOversizedDeleteBatch()
     {
         var service = new CarInfoService(new FakeRepository());
         var ids = Enumerable.Range(1, 501).Select(value => value.ToString()).ToArray();
