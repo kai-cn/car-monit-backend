@@ -7,6 +7,7 @@ using CarMonit.Application.Abstractions;
 using CarMonit.Application.Configuration;
 using CarMonit.Domain.Entities;
 using CarMonit.Infrastructure.Configuration;
+using CarMonit.Infrastructure.Persistence;
 using Microsoft.Extensions.Logging.Abstractions;
 using NUnit.Framework;
 
