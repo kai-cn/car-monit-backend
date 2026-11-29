@@ -5,10 +5,12 @@ import org.quartz.JobExecutionContext;
 import com.ruoyi.quartz.domain.SysJob;
 
 /**
- * 定时任务处理（禁止并发执行）
- * 
- * @author ruoyi
+ * 禁止同一 JobDetail 并发执行的 Quartz Job 实现。
  *
+ * <p>DisallowConcurrentExecution 作用于该 Job 类对应的 JobKey；不同 JobKey 的任务仍可并发执行。
+ * 具体任务方法由 JobInvokeUtil 根据 invokeTarget 反射调用。</p>
+ *
+ * @author ruoyi
  */
 @DisallowConcurrentExecution
 public class QuartzDisallowConcurrentExecution extends AbstractQuartzJob
