@@ -376,7 +376,7 @@ public sealed class CarExceptRecordRepository(IDbConnectionFactory connectionFac
     {
         var values=new Dictionary<string,object?>(StringComparer.Ordinal)
         {
-            ["car_id"]=item.CarId,["car_no"]=item.CarNo,["car_type"]=item.CarType,["car_vehicle"]=item.CarVehicle,
+            ["id"]=item.Id,["car_id"]=item.CarId,["car_no"]=item.CarNo,["car_type"]=item.CarType,["car_vehicle"]=item.CarVehicle,
             ["car_num"]=item.CarNum,["pass_type"]=item.PassType,["in_station_id"]=item.InStationId,
             ["in_station"]=item.InStation,["in_time"]=item.InTime,["out_station_id"]=item.OutStationId,
             ["out_station"]=item.OutStation,["out_time"]=item.OutTime,["total_amount"]=item.TotalAmount,
@@ -390,7 +390,7 @@ public sealed class CarExceptRecordRepository(IDbConnectionFactory connectionFac
         foreach(var key in values.Where(x=>x.Value is null).Select(x=>x.Key).ToArray())values.Remove(key);
         if(!includeAudit)
         {
-            values.Remove("del_flag");values.Remove("create_by");values.Remove("create_time");
+            values.Remove("id");values.Remove("del_flag");values.Remove("create_by");values.Remove("create_time");
             values.Remove("eps_id");values.Remove("tenant_id");
         }
         return values;
