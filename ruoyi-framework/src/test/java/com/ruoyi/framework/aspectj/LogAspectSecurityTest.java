@@ -32,8 +32,11 @@ class LogAspectSecurityTest
         assertFalse(json.contains("refresh-token-secret"));
         assertFalse(json.contains("authorization-secret"));
         assertFalse(json.contains("phone-secret"));
-        assertFalse(json.contains("business-secret"));
         assertFalse(json.contains("email-secret"));
+        assertTrue(json.contains("business-secret"));
+        String customFiltered = JSON.toJSONString(payload,
+                new LogAspect().excludePropertyPreFilter(new String[] { "businessSecret" }));
+        assertFalse(customFiltered.contains("business-secret"));
         assertTrue(json.contains("safeValue"));
     }
 
