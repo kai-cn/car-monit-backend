@@ -53,6 +53,12 @@ public sealed class CarWarningInfo : AuditedEntity
     public string? TrackJosn { get; set; }
     /// <summary>轨迹设备编码集合 JSON/文本，用于旧系统范围匹配。</summary>
     public string? TrackNames { get; set; }
+    /// <summary>同步日期标记，Java 查询当天在线/历史记录时使用 yyyyMMdd。</summary>
+    public string? BackCol1 { get; set; }
+    /// <summary>备用字段二。</summary>
+    public string? BackCol2 { get; set; }
+    /// <summary>状态编码；保留 Java 数据库列的 0/1 字符串值。</summary>
+    public string? Status { get; set; }
     /// <summary>逃费信息，从 car_info 关联读取。</summary>
     public string? EscapedType { get; set; }
     /// <summary>逃费金额，从 car_info 关联读取。</summary>
