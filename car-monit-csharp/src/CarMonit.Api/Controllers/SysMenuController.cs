@@ -104,7 +104,6 @@ public sealed class SysMenuController(ISysMenuService service) : ControllerBase
             return Ok(updated ? AjaxResult.Success() : AjaxResult.Error("菜单不存在。"));
         }
         catch (SysMenuConflictException exception) { return Ok(AjaxResult.Error(exception.Message)); }
-        catch (SysMenuHierarchyException exception) { return Ok(AjaxResult.Error(exception.Message)); }
         catch (ArgumentException exception) { return Ok(AjaxResult.Error(exception.Message)); }
     }
 

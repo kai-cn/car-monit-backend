@@ -20,6 +20,8 @@ public static class SysMenuMutationValidator
         ArgumentNullException.ThrowIfNull(menu);
         if (requireId && menu.MenuId is not > 0)
             throw new ArgumentException("修改菜单必须提供 menuId。", nameof(menu));
+        if (requireId && menu.MenuId == menu.ParentId)
+            throw new ArgumentException($"修改菜单“{menu.MenuName}”失败，上级菜单不能选择自己。", nameof(menu.ParentId));
         if (string.IsNullOrWhiteSpace(menu.MenuName) || menu.MenuName.Length > 50)
             throw new ArgumentException("菜单名称不能为空且不能超过50个字符。", nameof(menu.MenuName));
         if (string.IsNullOrWhiteSpace(menu.OrderNum))
@@ -42,5 +44,3 @@ public static class SysMenuMutationValidator
 /// <summary>同一父菜单下存在同名菜单。</summary>
 public sealed class SysMenuConflictException(string message) : Exception(message);
 
-/// <summary>菜单树出现直接自引用。</summary>
-public sealed class SysMenuHierarchyException(string message) : Exception(message);

@@ -57,9 +57,6 @@ public sealed class SysMenuService(ISysMenuRepository repository) : ISysMenuServ
     {
         ArgumentNullException.ThrowIfNull(menu);
         SysMenuMutationValidator.Validate(menu, requireId: true);
-        if (menu.MenuId == menu.ParentId)
-            throw new SysMenuHierarchyException($"修改菜单“{menu.MenuName}”失败，上级菜单不能选择自己。");
-
         var duplicate = await repository.FindByNameAndParentAsync(menu.MenuName, menu.ParentId, cancellationToken)
             .ConfigureAwait(false);
         if (duplicate is not null && duplicate.MenuId != menu.MenuId)
