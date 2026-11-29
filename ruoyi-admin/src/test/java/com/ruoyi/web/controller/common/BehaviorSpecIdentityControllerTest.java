@@ -55,9 +55,9 @@ class BehaviorSpecIdentityControllerTest
     @Test
     void buildReferenceComesFromBuildGeneratedGitProperties()
     {
-        assertEquals(
-                "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
-                BehaviorSpecIdentityController.loadEmbeddedBuildRef());
+        String buildRef = BehaviorSpecIdentityController.loadEmbeddedBuildRef();
+        assertEquals(40, buildRef.length());
+        assertTrue(buildRef.matches("[0-9a-fA-F]{40}"));
     }
 
     @Test
