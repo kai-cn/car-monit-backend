@@ -29,6 +29,7 @@
 #include "cm/framework/security/SecurityUtils.hpp"
 #include "cm/framework/web/RepeatSubmit.hpp"
 #include "cm/framework/web/Router.hpp"
+#include "cm/common/utils/BehaviorSpecBuildInfo.hpp"
 #include "cm/framework/web/Server.hpp"
 
 // 各测试文件共用的失败计数（tests/*.cpp 通过 extern 引用）
@@ -492,6 +493,11 @@ static void testRepeatSubmit() {
 }
 
 /** Spring URL 层规则的顺序与语义（SecurityConfig 是逐条 antMatchers，先命中先生效） */
+static void testEmbeddedBehaviorSpecBuildRef() {
+    const std::string buildRef = CM_BEHAVIOR_SPEC_BUILD_REF;
+    CHECK(std::regex_match(buildRef, std::regex("^[0-9a-fA-F]{40}$")));
+}
+
 static void testSecurityUrlRules() {
     using Rule = cm::web::AuthType;
     // .antMatchers("/common/download**").anonymous() == access("isAnonymous()")
@@ -720,6 +726,7 @@ int main() {
     testUrlDecode();
     testXlsxWriter();
     testSecurityUrlRules();
+    testEmbeddedBehaviorSpecBuildRef();
     testChunkSizeLine();
     testChunkedRequest();
     testRequestDeadline();
