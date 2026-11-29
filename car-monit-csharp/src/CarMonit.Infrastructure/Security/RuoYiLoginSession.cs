@@ -6,6 +6,7 @@
 using System.Text.Encodings.Web;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using CarMonit.Application.Security;
 
 namespace CarMonit.Infrastructure.Security;
 
@@ -18,10 +19,16 @@ public sealed record RuoYiLoginSession(
     string? DepartmentId,
     string? TenantId,
     string? EpsId,
-    IReadOnlySet<string> Roles,
+    IReadOnlyList<RuoYiLoginRoleRecord> RoleAssignments,
     IReadOnlySet<string> Permissions,
     long ExpireTimeUnixMs,
-    long LoginTimeUnixMs);
+    long LoginTimeUnixMs)
+{
+    /// <summary>当前用户拥有的角色权限标识集合。</summary>
+    public IReadOnlySet<string> Roles => RoleAssignments
+        .Select(role => role.RoleKey)
+        .ToHashSet(StringComparer.Ordinal);
+}
 
 /// <summary>Fastjson LoginUser 最小解析器与滑动续期序列化工具。</summary>
 public static class RuoYiLoginSessionReader
@@ -58,16 +65,26 @@ public static class RuoYiLoginSessionReader
             var delFlag = ReadOptionalString(user, "delFlag");
             if ((!string.IsNullOrEmpty(status) && status != "0") || delFlag == "2") return false;
 
-            var roles = new HashSet<string>(StringComparer.Ordinal);
+            var roleAssignments = new List<RuoYiLoginRoleRecord>();
             if (user.TryGetProperty("roles", out var userRoles) && userRoles.ValueKind == JsonValueKind.Array)
             {
                 foreach (var role in userRoles.EnumerateArray())
                 {
-                    if (role.ValueKind == JsonValueKind.Object &&
-                        TryReadString(role, "roleKey", out var roleKey))
+                    if (role.ValueKind != JsonValueKind.Object ||
+                        !TryReadString(role, "roleId", out var roleId) ||
+                        !TryReadString(role, "roleKey", out var roleKey))
                     {
-                        roles.Add(roleKey);
+                        continue;
                     }
+
+                    roleAssignments.Add(new RuoYiLoginRoleRecord(
+                        roleId,
+                        ReadOptionalString(role, "roleName") ?? "",
+                        roleKey,
+                        ReadOptionalString(role, "roleSort") ?? "",
+                        ReadOptionalString(role, "dataScope") ?? "5",
+                        ReadOptionalString(role, "status") ?? "0",
+                        ReadOptionalString(role, "delFlag") ?? "0"));
                 }
             }
 
@@ -85,7 +102,7 @@ public static class RuoYiLoginSessionReader
                 ReadOptionalString(user, "deptId"),
                 ReadOptionalString(user, "tenantId"),
                 ReadOptionalString(user, "epsId"),
-                roles, permissions, expireTime, loginTime);
+                roleAssignments, permissions, expireTime, loginTime);
             return true;
         }
         catch (Exception exception) when (exception is JsonException or InvalidOperationException)

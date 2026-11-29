@@ -56,6 +56,9 @@ public sealed class RuoYiAuthenticationTests
         Assert.That(session!.UserId, Is.EqualTo("100"));
         Assert.That(session.UserName, Is.EqualTo("admin"));
         Assert.That(session.Permissions, Does.Contain("manager:bigscreen:list"));
+        Assert.That(session.RoleAssignments, Has.Count.EqualTo(2));
+        Assert.That(session.RoleAssignments[0].DataScope, Is.EqualTo("1"));
+        Assert.That(session.RoleAssignments[1].DataScope, Is.EqualTo("4"));
         Assert.That(session.DepartmentId, Is.EqualTo("101"));
         Assert.That(session!.Roles, Does.Contain("admin"));
         Assert.That(session.TenantId, Is.EqualTo("1"));
@@ -119,6 +122,10 @@ public sealed class RuoYiAuthenticationTests
             "userId": 100,
             "userName": "admin",
             "nickName": "系统管理员",
+            "roles": [
+              {"roleId": 1, "roleName": "管理员", "roleKey": "admin", "roleSort": "1", "dataScope": "1", "status": "0", "delFlag": "0"},
+              {"roleId": 2, "roleName": "部门管理员", "roleKey": "deptAdmin", "roleSort": "2", "dataScope": "4", "status": "0", "delFlag": "0"}
+            ],
             "deptId": 101,
             "tenantId": 1,
             "status": "0",

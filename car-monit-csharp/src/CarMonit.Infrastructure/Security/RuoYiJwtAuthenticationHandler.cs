@@ -8,6 +8,7 @@ using System.Text.Encodings.Web;
 using System.Text.Json;
 using CarMonit.Application.Abstractions;
 using CarMonit.Domain.Contracts;
+using CarMonit.Application.Security;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Logging;
@@ -107,9 +108,12 @@ public sealed class RuoYiJwtAuthenticationHandler(
             AddClaim(claims, "ruoyi:dept_id", session.DepartmentId);
             AddClaim(claims, "ruoyi:tenant_id", session.TenantId);
             AddClaim(claims, "ruoyi:eps_id", session.EpsId);
-            foreach (var role in session.Roles)
+            foreach (var role in session.RoleAssignments)
             {
-                claims.Add(new Claim(ClaimTypes.Role, role));
+                claims.Add(new Claim(ClaimTypes.Role, role.RoleKey));
+                claims.Add(new Claim(
+                    "ruoyi:role_scope",
+                    $"{role.RoleId}|{role.DataScope}"));
             }
             foreach (var permission in session.Permissions)
             {
