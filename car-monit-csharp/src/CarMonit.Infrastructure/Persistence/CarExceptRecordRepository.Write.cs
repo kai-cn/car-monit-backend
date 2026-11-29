@@ -189,6 +189,200 @@ public sealed partial class CarExceptRecordRepository
         }
     }
 
+    /// <inheritdoc/>
+    public async Task<CarExceptRecord?> CountByPlateAsync(
+        string carNo, string? status = null, CancellationToken cancellationToken = default)
+    {
+        if (string.IsNullOrWhiteSpace(carNo))
+        {
+            throw new ArgumentException("车牌号不能为空。", nameof(carNo));
+        }
+
+        await using var connection = await connectionFactory.OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
+        await using var command = connection.CreateCommand();
+        command.CommandText = "SELECT car_no, COUNT(1) AS except_num, " +
+            "ROUND(COALESCE(SUM(dif_amount), 0), 2) AS except_amount, " +
+            "ROUND(COALESCE(SUM(total_amount), 0), 2) AS total_amount, " +
+            "ROUND(COALESCE(SUM(charge_amount), 0), 2) AS charge_amount " +
+            "FROM car_except_record WHERE del_flag = '0' AND car_no = @carNo" +
+            (string.IsNullOrWhiteSpace(status) ? "" : " AND status = @status") +
+            " GROUP BY car_no";
+        AddParameter(command, "@carNo", carNo.Trim());
+        if (!string.IsNullOrWhiteSpace(status)) AddParameter(command, "@status", status.Trim());
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+        if (!await reader.ReadAsync(cancellationToken).ConfigureAwait(false)) return null;
+        return new CarExceptRecord
+        {
+            CarNo = ReadString(reader, "car_no"),
+            ExceptNum = Convert.ToInt32(reader["except_num"], CultureInfo.InvariantCulture),
+            ExceptAmount = Convert.ToDecimal(reader["except_amount"], CultureInfo.InvariantCulture),
+            TotalAmount = Convert.ToDecimal(reader["total_amount"], CultureInfo.InvariantCulture),
+            ChargeAmount = Convert.ToDecimal(reader["charge_amount"], CultureInfo.InvariantCulture)
+        };
+    }
+
+    /// <inheritdoc/>
+    public async Task<string> GetConfirmIdAsync(string id, CancellationToken cancellationToken = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(id);
+        await using var connection = await connectionFactory.OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
+        await using var command = connection.CreateCommand();
+        command.CommandText = "SELECT id FROM car_confim_free WHERE del_flag = '0' " +
+            "AND FIND_IN_SET(@exceptId, except_ids) > 0 ORDER BY create_time DESC, id LIMIT 1";
+        AddParameter(command, "@exceptId", id.Trim());
+        var value = await command.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false);
+        return value is null or DBNull ? "-1" : Convert.ToString(value, CultureInfo.InvariantCulture) ?? "-1";
+    }
+
+    /// <inheritdoc/>
+    public async Task<CarExceptRecordDeleteResult> DeleteAsync(
+        IReadOnlyList<string> ids, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(ids);
+        var values = NormalizeRecordIds(ids, 200);
+        if (values.Length == 0) return new CarExceptRecordDeleteResult(CarExceptRecordDeleteStatus.Deleted, 0);
+
+        await using var connection = await connectionFactory.OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
+        await using var transaction = await connection.BeginTransactionAsync(IsolationLevel.Serializable, cancellationToken).ConfigureAwait(false);
+        try
+        {
+            await using var lockCommand = connection.CreateCommand();
+            lockCommand.Transaction = transaction;
+            var lockNames = AddRecordIdParameters(lockCommand, values, "@lockId");
+            lockCommand.CommandText = "SELECT id FROM car_except_record WHERE del_flag = '0' AND id IN (" +
+                string.Join(", ", lockNames) + ") ORDER BY id FOR UPDATE";
+            var lockedIds = new List<string>();
+            await using (var reader = await lockCommand.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false))
+            {
+                while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+                    lockedIds.Add(Convert.ToString(reader["id"], CultureInfo.InvariantCulture) ?? "");
+            }
+            if (lockedIds.Count == 0)
+            {
+                await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
+                return new CarExceptRecordDeleteResult(CarExceptRecordDeleteStatus.NotFound, 0);
+            }
+
+            await using var relationCommand = connection.CreateCommand();
+            relationCommand.Transaction = transaction;
+            var relationTerms = AddRecordIdParameters(relationCommand, lockedIds, "@confirmId");
+            relationCommand.CommandText = "SELECT id FROM car_confim_free WHERE del_flag = '0' AND (" +
+                string.Join(" OR ", relationTerms.Select(name => "FIND_IN_SET(" + name + ", except_ids) > 0")) +
+                ") LIMIT 1 FOR UPDATE";
+            var linked = await relationCommand.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false);
+            if (linked is not null and not DBNull)
+            {
+                await transaction.RollbackAsync(CancellationToken.None).ConfigureAwait(false);
+                return new CarExceptRecordDeleteResult(CarExceptRecordDeleteStatus.BlockedByConfirmation, 0);
+            }
+
+            await using var deleteCommand = connection.CreateCommand();
+            deleteCommand.Transaction = transaction;
+            var deleteNames = AddRecordIdParameters(deleteCommand, lockedIds, "@deleteId");
+            deleteCommand.CommandText = "UPDATE car_except_record SET del_flag = '1', update_time = @updateTime " +
+                "WHERE del_flag = '0' AND id IN (" + string.Join(", ", deleteNames) + ")";
+            AddParameter(deleteCommand, "@updateTime", GetChinaLocalNow());
+            var affected = await deleteCommand.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
+            await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
+            return affected == 0
+                ? new CarExceptRecordDeleteResult(CarExceptRecordDeleteStatus.NotFound, 0)
+                : new CarExceptRecordDeleteResult(CarExceptRecordDeleteStatus.Deleted, affected);
+        }
+        catch
+        {
+            await transaction.RollbackAsync(CancellationToken.None).ConfigureAwait(false);
+            throw;
+        }
+    }
+
+    /// <inheritdoc/>
+    public async Task<int> DeleteByCarIdAsync(string carId, CancellationToken cancellationToken = default)
+    {
+        if (string.IsNullOrWhiteSpace(carId)) throw new ArgumentException("车辆 ID 不能为空。", nameof(carId));
+        await using var connection = await connectionFactory.OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
+        await using var transaction = await connection.BeginTransactionAsync(IsolationLevel.Serializable, cancellationToken).ConfigureAwait(false);
+        try
+        {
+            await using var lockCommand = connection.CreateCommand();
+            lockCommand.Transaction = transaction;
+            lockCommand.CommandText = "SELECT id FROM car_except_record WHERE car_id = @carId ORDER BY id FOR UPDATE";
+            AddParameter(lockCommand, "@carId", carId.Trim());
+            var ids = new List<string>();
+            await using (var reader = await lockCommand.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false))
+            {
+                while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+                    ids.Add(Convert.ToString(reader["id"], CultureInfo.InvariantCulture) ?? "");
+            }
+            if (ids.Count == 0)
+            {
+                await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
+                return 0;
+            }
+            await using var relationCommand = connection.CreateCommand();
+            relationCommand.Transaction = transaction;
+            var terms = AddRecordIdParameters(relationCommand, ids, "@carExceptId");
+            relationCommand.CommandText = "SELECT id FROM car_confim_free WHERE del_flag = '0' AND (" +
+                string.Join(" OR ", terms.Select(name => "FIND_IN_SET(" + name + ", except_ids) > 0")) +
+                ") LIMIT 1 FOR UPDATE";
+            if (await relationCommand.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false) is not null and not DBNull)
+                throw new InvalidOperationException("车辆异常流水已补缴，不能物理删除。");
+
+            await using var deleteCommand = connection.CreateCommand();
+            deleteCommand.Transaction = transaction;
+            deleteCommand.CommandText = "DELETE FROM car_except_record WHERE car_id = @carId";
+            AddParameter(deleteCommand, "@carId", carId.Trim());
+            var affected = await deleteCommand.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
+            await RefreshVehicleSummaryAsync(connection, transaction, carId.Trim(), cancellationToken).ConfigureAwait(false);
+            await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
+            return affected;
+        }
+        catch
+        {
+            await transaction.RollbackAsync(CancellationToken.None).ConfigureAwait(false);
+            throw;
+        }
+    }
+
+    /// <inheritdoc/>
+    public async Task<int> UpdateStatusAsync(
+        IReadOnlyList<string> ids, string status, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(ids);
+        if (string.IsNullOrWhiteSpace(status)) throw new ArgumentException("补缴状态不能为空。", nameof(status));
+        var values = NormalizeRecordIds(ids, 500);
+        if (values.Length == 0) return 0;
+        await using var connection = await connectionFactory.OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
+        await using var command = connection.CreateCommand();
+        var names = AddRecordIdParameters(command, values, "@statusId");
+        command.CommandText = "UPDATE car_except_record SET status = @status " +
+            "WHERE del_flag = '0' AND id IN (" + string.Join(", ", names) + ")";
+        AddParameter(command, "@status", status.Trim());
+        return await command.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
+    }
+
+    private static string[] NormalizeRecordIds(IReadOnlyList<string> ids, int maxCount)
+    {
+        var values = ids.Where(value => !string.IsNullOrWhiteSpace(value))
+            .Select(value => value.Trim()).Distinct(StringComparer.Ordinal).ToArray();
+        if (values.Length > maxCount)
+            throw new ArgumentOutOfRangeException(nameof(ids), "单次操作记录 ID 数量超过允许上限。");
+        if (values.Any(value => value.Length > 50))
+            throw new ArgumentException("异常流水 ID 不能超过 50 个字符。", nameof(ids));
+        return values;
+    }
+
+    private static IReadOnlyList<string> AddRecordIdParameters(DbCommand command, IReadOnlyList<string> ids, string prefix)
+    {
+        var names = new List<string>(ids.Count);
+        for (var index = 0; index < ids.Count; index++)
+        {
+            var name = prefix + index.ToString(CultureInfo.InvariantCulture);
+            names.Add(name);
+            AddParameter(command, name, ids[index]);
+        }
+        return names;
+    }
+
     private static async Task RefreshVehicleSummaryAsync(
         DbConnection connection, DbTransaction transaction, string carNo, CancellationToken cancellationToken)
     {
