@@ -46,8 +46,18 @@ public class LogAspect
 {
     private static final Logger log = LoggerFactory.getLogger(LogAspect.class);
 
-    /** 排除敏感属性字段 */
-    public static final String[] EXCLUDE_PROPERTIES = { "password", "oldPassword", "newPassword", "confirmPassword" };
+    /**
+     * 默认不写入操作日志的凭据与个人敏感字段。
+     *
+     * <p>注解上的 excludeParamNames 可以继续追加业务专属字段；请求参数和响应结果使用同一过滤器。</p>
+     */
+    public static final String[] EXCLUDE_PROPERTIES = {
+            "password", "oldPassword", "newPassword", "confirmPassword",
+            "token", "Token", "accessToken", "refreshToken", "authorization", "Authorization",
+            "secret", "clientSecret", "apiKey", "api_key", "privateKey",
+            "cookie", "setCookie", "phone", "mobile", "email", "idCard", "id_card",
+            "idNumber", "bankCard", "cardNo"
+    };
 
     /** 计算操作消耗时间 */
     private static final ThreadLocal<Long> TIME_THREADLOCAL = new NamedThreadLocal<Long>("Cost Time");
@@ -116,7 +126,8 @@ public class LogAspect
             if (e != null)
             {
                 operLog.setStatus(BusinessStatus.FAIL.ordinal());
-                operLog.setErrorMsg(StringUtils.substring(e.getMessage(), 0, 2000));
+                // 数据库审计记录只保存异常类型；完整异常详情由服务端日志保留，避免 message 携带 SQL/凭据。 
+                operLog.setErrorMsg(e.getClass().getSimpleName());
             }
             // 设置方法名称
             String className = joinPoint.getTarget().getClass().getName();
@@ -167,7 +178,8 @@ public class LogAspect
         // 是否需要保存response，参数和值
         if (log.isSaveResponseData() && StringUtils.isNotNull(jsonResult))
         {
-            operLog.setJsonResult(StringUtils.substring(JSON.toJSONString(jsonResult), 0, 2000));
+            operLog.setJsonResult(StringUtils.substring(
+                    JSON.toJSONString(jsonResult, excludePropertyPreFilter(null)), 0, 2000));
         }
     }
 
