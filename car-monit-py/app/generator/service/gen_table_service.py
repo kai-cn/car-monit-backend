@@ -45,6 +45,7 @@ from __future__ import annotations
 import json
 import os
 import zipfile
+from pathlib import Path
 from io import BytesIO
 from typing import Any, Dict, List, Optional, Sequence, Union
 
@@ -92,6 +93,15 @@ from app.config.database import transactional
 #: Java: ``private static final List<String> FILTER_COLUMN_NAME_LIST``
 #: （``static{}`` 块里逐个 ``add``，顺序即列表顺序）。
 FILTER_COLUMN_NAME_LIST: List[str] = ["sort", "epsId", "delFlag", "tenantId"]
+
+def _path_is_within(path: Path, root: Path) -> bool:
+    """检查规范化物理路径是否位于允许根目录内。"""
+    try:
+        path.relative_to(root)
+        return True
+    except ValueError:
+        return False
+
 
 
 class GenTableService:
@@ -384,15 +394,32 @@ class GenTableService:
     # Java: public static String getGenPath(GenTable table, String template)
     @staticmethod
     def get_gen_path(table: GenTable, template: str) -> str:
-        """``genPath == "/"`` 时落到**当前工作目录**下的 ``src/``.
+        """把生成目标解析到允许根目录内，并阻止模板字段或符号链接逃逸。
 
-        Java 用 ``System.getProperty("user.dir")`` —— 是进程启动目录，不是项目根。
-        这里用 ``os.getcwd()``，语义相同。
+        RUOYI_GENERATOR_ALLOWED_ROOT 与 Java 的 ruoyi.generator.allowed-root 系统属性
+        对应；未设置时以进程工作目录作为允许根。空路径或 "/" 默认输出到 root/src。
         """
-        gen_path = table.gen_path
-        if "/" == gen_path:
-            return os.getcwd() + os.sep + "src" + os.sep + get_file_name(template, table)
-        return str(gen_path) + os.sep + get_file_name(template, table)
+        allowed_root_value = os.getenv("RUOYI_GENERATOR_ALLOWED_ROOT") or os.getcwd()
+        try:
+            allowed_root = Path(allowed_root_value).resolve(strict=False)
+            gen_path = table.gen_path
+            if gen_path is None or not str(gen_path).strip() or "/" == gen_path:
+                output_root = (allowed_root / "src").resolve(strict=False)
+            else:
+                requested_root = Path(str(gen_path))
+                if not requested_root.is_absolute():
+                    requested_root = allowed_root / requested_root
+                output_root = requested_root.resolve(strict=False)
+
+            if not _path_is_within(output_root, allowed_root):
+                raise CustomException("代码生成路径超出允许的输出目录")
+
+            target = (output_root / get_file_name(template, table)).resolve(strict=False)
+            if not _path_is_within(target, output_root) or not _path_is_within(target, allowed_root):
+                raise CustomException("代码生成文件路径超出允许的输出目录")
+            return str(target)
+        except (OSError, RuntimeError, ValueError) as error:
+            raise CustomException("代码生成路径格式不正确或无法安全解析") from error
 
     # ------------------------------------------------------------------ 私有：初始化
 
