@@ -9,11 +9,11 @@ import (
 )
 
 var (
-	behaviorBuildRefPattern = regexp.MustCompile(`^(?:[0-9a-f]{40}|[0-9a-f]{64}|sha256:[0-9a-f]{64})$`)
+	behaviorBuildRefPattern    = regexp.MustCompile(`^(?:[0-9a-f]{40}|[0-9a-f]{64}|sha256:[0-9a-f]{64})$`)
 	behaviorEnvironmentPattern = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$`)
 )
 
-// BehaviorSpecBuildIdentity 暴露最小、只读的部署身份，不读取业务依赖或认证状态。
+// BehaviorSpecBuildIdentity exposes a minimal read-only deployment identity.
 func BehaviorSpecBuildIdentity() gin.HandlerFunc {
 	return func(c *gin.Context) {
 		c.Header("Cache-Control", "no-store")
