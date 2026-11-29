@@ -54,6 +54,7 @@ public class GeometryController extends BaseController {
      * 跑到一半hengda接口批量超时，重启项目重新请求继续跑
      * G4521一条数据都查不到，沿用老数据
      */
+    @PreAuthorize("@ss.hasPermi('base:geometry:edit')")
     @GetMapping("/syncAllGeometry")
     public AjaxResult syncAllGeometry() {
         List<Geometry> list = geometryService.syncAllGeometry();
@@ -67,6 +68,7 @@ public class GeometryController extends BaseController {
      * 同一个路线编号、方向、起点桩号不要重复请求，否则会插入一模一样的数据
      * 根据传入的路线编号、方向、起点桩号向上补齐经纬度
      */
+    @PreAuthorize("@ss.hasPermi('base:geometry:add')")
     @GetMapping("/syncAllGeometry1")
     public AjaxResult syncAllGeometry1(Geometry geometry) {
         List<Geometry> list = new ArrayList<>();
@@ -146,6 +148,7 @@ public class GeometryController extends BaseController {
     /**
      * 获取车辆信息详细信息
      */
+    @PreAuthorize("@ss.hasPermi('base:geometry:list')")
     @GetMapping(value = "/{ID}")
     public AjaxResult getInfo(@PathVariable("ID") Integer ID) {
         return AjaxResult.success(geometryService.selectGeometryById(ID));
