@@ -9,6 +9,16 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
+func TestEmbeddedGoBuildRefComesFromCleanVcsMetadata(t *testing.T) {
+	buildRef, err := embeddedGoBuildRef()
+	if err != nil {
+		t.Fatalf("embeddedGoBuildRef() error = %v", err)
+	}
+	if !behaviorSpecBuildRefPattern.MatchString(buildRef) {
+		t.Fatalf("embedded Go build ref is not an immutable commit SHA: %q", buildRef)
+	}
+}
+
 func TestBehaviorSpecIdentityHandlerReturnsExactContract(t *testing.T) {
 	t.Setenv("BEHAVIOR_SPEC_ENVIRONMENT_ID", "behavior-spec-isolated")
 
