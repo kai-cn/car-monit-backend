@@ -105,6 +105,9 @@ public:
 
     /** 对应 SecurityConfig 的静态规则；返回该路径的安全策略（未命中任何 antMatchers 时返回 nullopt） */
     static std::optional<AuthType> urlRule(const std::string& method, const std::string& path);
+    /** 供纯单元测试注入开关状态；生产入口仍从受保护环境变量读取。 */
+    static std::optional<AuthType> urlRule(const std::string& method, const std::string& path,
+                                           bool behaviorSpecIdentityEnabled);
     /** urlRule 的兜底版本：未命中即 anyRequest().authenticated() */
     static AuthType securityRule(const std::string& method, const std::string& path);
 
