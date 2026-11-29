@@ -152,7 +152,7 @@ async def _param_map_json(request: Request) -> str:
             text = value.filename if isinstance(value, UploadFile) else value
             collected.setdefault(key, []).append("" if text is None else str(text))
 
-    return json.dumps(collected, ensure_ascii=False, separators=(",", ":"))
+    return json.dumps(collected, ensure_ascii=False, separators=(",", ":"), sort_keys=True)
 
 
 def _request_uri(request: Request) -> str:
