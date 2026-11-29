@@ -74,6 +74,18 @@ public sealed class RuoYiAuthenticationTests
         Assert.That(RuoYiLoginSessionReader.TryRead(disabled, SessionUuid, DateTimeOffset.UtcNow, out _), Is.False);
     }
 
+    /// <summary>保持 Java UserDetailsServiceImpl 只拒绝 delFlag 为 2 的账户判定。</summary>
+    [Test]
+    public void SessionReader_OnlyTreatsDeletedFlagTwoAsDeleted()
+    {
+        var active = CreateSessionJson(DateTimeOffset.UtcNow.AddMinutes(60).ToUnixTimeMilliseconds())
+            .Replace("\"delFlag\":\"0\"", "\"delFlag\":\"1\"", StringComparison.Ordinal);
+        var deleted = active.Replace("\"delFlag\":\"1\"", "\"delFlag\":\"2\"", StringComparison.Ordinal);
+
+        Assert.That(RuoYiLoginSessionReader.TryRead(active, SessionUuid, DateTimeOffset.UtcNow, out _), Is.True);
+        Assert.That(RuoYiLoginSessionReader.TryRead(deleted, SessionUuid, DateTimeOffset.UtcNow, out _), Is.False);
+    }
+
     /// <summary>验证滑动续期只改时间字段并保留 Fastjson @type 和未知属性。</summary>
     [Test]
     public void SessionReader_RefreshPreservesFastJsonMetadataAndUnknownFields()

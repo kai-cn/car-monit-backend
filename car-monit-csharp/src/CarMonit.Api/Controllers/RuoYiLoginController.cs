@@ -5,6 +5,7 @@
  */
 using System.Security.Claims;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using CarMonit.Application.Abstractions;
 using CarMonit.Domain.Contracts;
 using CarMonit.Infrastructure.Security;
@@ -92,7 +93,10 @@ public sealed class RuoYiLoginController(
                 .Select(value => value.GetString()!)
                 .ToArray();
             var result = AjaxResult.Success();
-            result["user"] = user.Clone();
+            // Java SysUser.getPassword() 带有 JsonIgnore；不允许把 Redis LoginUser 中的 BCrypt hash 回传前端。
+            var safeUser = JsonNode.Parse(user.GetRawText()) as JsonObject;
+            safeUser?.Remove("password");
+            result["user"] = safeUser;
             result["roles"] = roleKeys;
             result["permissions"] = permissionValues;
             result["pjFlag"] = 0;
