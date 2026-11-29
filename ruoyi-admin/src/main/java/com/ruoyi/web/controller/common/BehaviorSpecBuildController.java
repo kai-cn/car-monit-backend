@@ -37,7 +37,9 @@ public class BehaviorSpecBuildController
         if (buildRef == null || !BUILD_REF_PATTERN.matcher(buildRef).matches()
                 || environmentId == null || !ENVIRONMENT_ID_PATTERN.matcher(environmentId).matches())
         {
-            return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).build();
+            return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
+                    .cacheControl(CacheControl.noStore())
+                    .build();
         }
 
         Map<String, String> identity = new LinkedHashMap<>();
