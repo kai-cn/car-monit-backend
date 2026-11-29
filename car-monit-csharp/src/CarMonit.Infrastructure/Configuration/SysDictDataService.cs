@@ -47,7 +47,7 @@ public sealed class SysDictDataService(
         string dictTypes, CancellationToken cancellationToken = default)
     {
         // Java 的 typemore 缓存复合输入串；保留同一缓存键，但规范化尾随分隔符后再查询 DB。
-        var cacheKey = string.IsNullOrWhiteSpace(dictTypes) ? "-dadadadas" : dictTypes;
+        if (string.IsNullOrWhiteSpace(dictTypes)) return [];\n        var cacheKey = dictTypes;
         var cached = await cache.GetAsync(cacheKey, cancellationToken).ConfigureAwait(false);
         if (cached is { Count: > 0 }) return cached;
 
@@ -101,8 +101,14 @@ public sealed class SysDictDataService(
         ArgumentNullException.ThrowIfNull(dictCodes);
         var ids = dictCodes.Distinct().ToArray();
         if (ids.Length == 0) return 0;
+        var previousTypes = await repository.GetAllTypesAsync(cancellationToken).ConfigureAwait(false);
         var count = await repository.DeleteAsync(ids, cancellationToken).ConfigureAwait(false);
-        if (count > 0) await InvalidateAsync(null, cancellationToken).ConfigureAwait(false);
+        if (count > 0)
+        {
+            var currentTypes = await repository.GetAllTypesAsync(cancellationToken).ConfigureAwait(false);
+            await cache.RemoveManyAsync(previousTypes.Concat(currentTypes).Distinct(StringComparer.Ordinal).ToArray(),
+                cancellationToken).ConfigureAwait(false);
+        }
         return count;
     }
 

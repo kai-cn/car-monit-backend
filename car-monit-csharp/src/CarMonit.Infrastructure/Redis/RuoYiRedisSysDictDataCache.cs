@@ -6,6 +6,7 @@
  */
 using System.Text.Encodings.Web;
 using System.Text.Json;
+using System.Globalization;
 using CarMonit.Application.Abstractions;
 using CarMonit.Domain.Entities;
 using Microsoft.Extensions.Options;
@@ -54,7 +55,28 @@ public sealed class RuoYiRedisSysDictDataCache(
         Validate(key);
         ArgumentNullException.ThrowIfNull(values);
         cancellationToken.ThrowIfCancellationRequested();
-        var serialized = JsonSerializer.Serialize(values, JsonOptions);
+        // Java Fastjson 缓存包含 SysDictData @type 和 BaseEntity.params 元数据。
+        var payload = values.Select(item => new Dictionary<string, object?>(StringComparer.Ordinal)
+        {
+            ["@type"] = "com.ruoyi.common.core.domain.entity.SysDictData",
+            ["dictCode"] = item.DictCode,
+            ["dictSort"] = item.DictSort,
+            ["dictLabel"] = item.DictLabel,
+            ["dictValue"] = item.DictValue,
+            ["dictType"] = item.DictType,
+            ["cssClass"] = item.CssClass,
+            ["listClass"] = item.ListClass,
+            ["isDefault"] = item.IsDefault,
+            ["default"] = item.Default,
+            ["status"] = item.Status,
+            ["createBy"] = item.CreateBy,
+            ["createTime"] = ToUnixMilliseconds(item.CreateTime),
+            ["updateBy"] = item.UpdateBy,
+            ["updateTime"] = ToUnixMilliseconds(item.UpdateTime),
+            ["remark"] = item.Remark,
+            ["params"] = new Dictionary<string, object?> { ["@type"] = "java.util.HashMap" }
+        }).ToArray();
+        var serialized = JsonSerializer.Serialize(payload, JsonOptions);
         if (System.Text.Encoding.UTF8.GetByteCount(serialized) > options.Value.MaxSerializedValueBytes)
         {
             // 字典列表是缓存不是事实数据；超过共享缓存单 key 上限时不写入 Redis。
@@ -76,7 +98,7 @@ public sealed class RuoYiRedisSysDictDataCache(
         await _database.KeyDeleteAsync(redisKeys).WaitAsync(cancellationToken).ConfigureAwait(false);
     }
 
-    private static void Validate(string key)
+    private static long? ToUnixMilliseconds(DateTime? value)\n    {\n        if (!value.HasValue) return null;\n        var utc = value.Value.Kind == DateTimeKind.Utc ? value.Value : value.Value.ToUniversalTime();\n        return new DateTimeOffset(utc).ToUnixTimeMilliseconds();\n    }\n\n    private static void Validate(string key)
     {
         if (string.IsNullOrWhiteSpace(key) || key.Length > 200 ||
             key.Contains('*') || key.Contains('\r') || key.Contains('\n'))

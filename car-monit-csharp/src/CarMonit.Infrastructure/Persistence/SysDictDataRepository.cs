@@ -157,7 +157,15 @@ public sealed class SysDictDataRepository(IDbConnectionFactory connectionFactory
                 update_by = @updateBy, update_time = NOW()
             WHERE dict_code = @dictCode
             """;
-        AddItemParameters(command, item);
+        AddParameter(command, "@dictSort", item.DictSort);
+        AddParameter(command, "@dictLabel", item.DictLabel);
+        AddParameter(command, "@dictValue", item.DictValue);
+        AddParameter(command, "@dictType", item.DictType);
+        AddParameter(command, "@cssClass", (object?)item.CssClass ?? DBNull.Value);
+        AddParameter(command, "@listClass", (object?)item.ListClass ?? DBNull.Value);
+        AddParameter(command, "@isDefault", item.IsDefault);
+        AddParameter(command, "@status", item.Status);
+        AddParameter(command, "@remark", (object?)item.Remark ?? DBNull.Value);
         AddParameter(command, "@updateBy", (object?)item.UpdateBy ?? DBNull.Value);
         AddParameter(command, "@dictCode", item.DictCode.Value);
         return await command.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false) > 0;

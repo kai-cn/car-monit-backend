@@ -71,6 +71,8 @@ if (redisOptions.Enabled)
     });
     builder.Services.AddSingleton<ISharedJsonCache, SharedRedisJsonCache>();
     builder.Services.AddSingleton<ISysConfigCache, RuoYiRedisSysConfigCache>();
+    builder.Services.AddSingleton<ISysDictDataCache, RuoYiRedisSysDictDataCache>();
+    builder.Services.AddSingleton<IDictVersionService, RuoYiDictVersionService>();
     builder.Services.AddSingleton<RuoYiRedisSessionStore>();
     builder.Services.AddSingleton<IRuoYiSessionStore>(services => services.GetRequiredService<RuoYiRedisSessionStore>());
     builder.Services.AddSingleton<IRuoYiLoginStateStore>(services => services.GetRequiredService<RuoYiRedisSessionStore>());
@@ -80,6 +82,8 @@ else
 {
     builder.Services.AddSingleton<ISharedJsonCache, DisabledSharedJsonCache>();
     builder.Services.AddSingleton<ISysConfigCache, UnavailableSysConfigCache>();
+    builder.Services.AddSingleton<ISysDictDataCache, UnavailableSysDictDataCache>();
+    builder.Services.AddSingleton<IDictVersionService, UnavailableDictVersionService>();
     builder.Services.AddSingleton<UnavailableRuoYiSessionStore>();
     builder.Services.AddSingleton<IRuoYiSessionStore>(services => services.GetRequiredService<UnavailableRuoYiSessionStore>());
     builder.Services.AddSingleton<IRuoYiLoginStateStore>(services => services.GetRequiredService<UnavailableRuoYiSessionStore>());
@@ -205,6 +209,8 @@ builder.Services.AddHttpClient<ITrafficDataApiClient, TrafficApiClient>((service
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddScoped<ISysConfigRepository, SysConfigRepository>();
 builder.Services.AddScoped<ISysConfigService, SysConfigService>();
+builder.Services.AddScoped<ISysDictDataRepository, SysDictDataRepository>();
+builder.Services.AddScoped<ISysDictDataService, SysDictDataService>();
 builder.Services.AddScoped<IRuoYiLoginUserRepository, RuoYiLoginUserRepository>();
 builder.Services.AddScoped<IRuoYiLoginService, RuoYiLoginService>();
 builder.Services.AddSingleton<RuoYiLoginAuditQueue>();
