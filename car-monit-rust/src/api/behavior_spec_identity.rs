@@ -33,7 +33,7 @@ fn build_identity(environment_id: &str, build_ref: &str) -> Result<DeploymentIde
     }
     if !build_pattern.is_match(build_ref) {
         return Err(
-            "BEHAVIOR_SPEC_RUST_BUILD_REF must be an immutable commit SHA or SHA-256 digest"
+            "embedded Rust build ref must be an immutable commit SHA or SHA-256 digest"
                 .to_string(),
         );
     }
