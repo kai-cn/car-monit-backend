@@ -1,0 +1,114 @@
+{
+  "contractVersion": "1.0.0",
+  "contractId": "security.quartz-invoke",
+  "domain": "scheduler.task-invocation",
+  "description": "Task target routing, allowlist enforcement, method visibility, and argument conversion.",
+  "cases": [
+    {
+      "id": "registered-bean-target",
+      "purpose": "A registered task bean target resolves the named bean and invokes its public instance method.",
+      "priority": "P1",
+      "input": {
+        "targetKind": "bean",
+        "beanId": "vehicleMonitoringTask",
+        "method": "syncOrgInfo",
+        "registered": true,
+        "methodVisibility": "public",
+        "methodKind": "instance"
+      },
+      "expected": { "decision": "invoke", "invocationCount": 1 }
+    },
+    {
+      "id": "unknown-bean-rejected",
+      "purpose": "An unknown bean target fails before invoking any method.",
+      "priority": "P1",
+      "input": {
+        "targetKind": "bean",
+        "beanId": "unknownTask",
+        "method": "execute",
+        "registered": false
+      },
+      "expected": { "decision": "reject", "sideEffects": 0 }
+    },
+    {
+      "id": "trusted-task-class-allowed",
+      "purpose": "A class target inside the configured trusted task namespace remains supported.",
+      "priority": "P1",
+      "input": {
+        "targetKind": "class",
+        "classId": "trusted-task.RyTask",
+        "method": "ryNoParams",
+        "namespace": "trusted-task",
+        "methodVisibility": "public",
+        "methodKind": "instance"
+      },
+      "expected": { "decision": "invoke", "invocationCount": 1 }
+    },
+    {
+      "id": "untrusted-class-rejected-before-load",
+      "purpose": "A class target outside the trusted task namespace is rejected before class/module loading.",
+      "priority": "P0",
+      "input": {
+        "targetKind": "class",
+        "classId": "system.Runtime",
+        "method": "execute",
+        "namespace": "system",
+        "methodVisibility": "public",
+        "methodKind": "instance"
+      },
+      "expected": { "decision": "reject", "classLoadAttempted": false, "sideEffects": 0 }
+    },
+    {
+      "id": "private-method-rejected",
+      "purpose": "A non-public method is not an invocation entry point.",
+      "priority": "P0",
+      "input": {
+        "targetKind": "class",
+        "classId": "trusted-task.RyTask",
+        "method": "internal",
+        "namespace": "trusted-task",
+        "methodVisibility": "private",
+        "methodKind": "instance"
+      },
+      "expected": { "decision": "reject", "sideEffects": 0 }
+    },
+    {
+      "id": "static-method-rejected",
+      "purpose": "A static method cannot be invoked as a scheduled task.",
+      "priority": "P0",
+      "input": {
+        "targetKind": "class",
+        "classId": "trusted-task.RyTask",
+        "method": "staticExecute",
+        "namespace": "trusted-task",
+        "methodVisibility": "public",
+        "methodKind": "static"
+      },
+      "expected": { "decision": "reject", "sideEffects": 0 }
+    },
+    {
+      "id": "typed-argument-conversion",
+      "purpose": "Legacy task argument syntax preserves string, boolean, long, double, and integer conversion order.",
+      "priority": "P1",
+      "input": {
+        "argumentText": "'ry', true, 2000L, 316.50D, 100"
+      },
+      "expected": {
+        "arguments": [
+          { "type": "string", "value": "ry" },
+          { "type": "boolean", "value": true },
+          { "type": "long", "value": 2000 },
+          { "type": "double", "value": 316.5 },
+          { "type": "integer", "value": 100 }
+        ]
+      }
+    },
+    {
+      "id": "false-is-boolean-before-long",
+      "purpose": "The literal false is parsed as boolean, not as a long containing the letter l.",
+      "priority": "P1",
+      "input": { "argumentText": "false" },
+      "expected": { "arguments": [{ "type": "boolean", "value": false }] }
+    }
+  ]
+}
