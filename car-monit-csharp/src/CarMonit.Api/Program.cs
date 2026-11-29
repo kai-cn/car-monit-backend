@@ -70,6 +70,7 @@ if (redisOptions.Enabled)
         return ConnectionMultiplexer.Connect(redisConfiguration);
     });
     builder.Services.AddSingleton<ISharedJsonCache, SharedRedisJsonCache>();
+    builder.Services.AddScoped<ICarInfoRedisSnapshotRefresher, RuoYiRedisCarInfoSnapshotRefresher>();
     builder.Services.AddSingleton<ISysConfigCache, RuoYiRedisSysConfigCache>();
     builder.Services.AddSingleton<ISysDictDataCache, RuoYiRedisSysDictDataCache>();
     builder.Services.AddSingleton<ICarWarningRuleCache, RuoYiRedisCarWarningRuleCache>();
@@ -84,6 +85,7 @@ if (redisOptions.Enabled)
 else
 {
     builder.Services.AddSingleton<ISharedJsonCache, DisabledSharedJsonCache>();
+    builder.Services.AddScoped<ICarInfoRedisSnapshotRefresher, DisabledCarInfoRedisSnapshotRefresher>();
     builder.Services.AddSingleton<ISysConfigCache, UnavailableSysConfigCache>();
     builder.Services.AddSingleton<ISysDictDataCache, UnavailableSysDictDataCache>();
     builder.Services.AddSingleton<ICarWarningRuleCache, DisabledCarWarningRuleCache>();
@@ -219,6 +221,9 @@ builder.Services.AddScoped<ISysDictDataRepository, SysDictDataRepository>();
 builder.Services.AddScoped<ICarTrackInfoRepository, CarTrackInfoRepository>();
 builder.Services.AddScoped<ICarTrackInfoService, CarTrackInfoService>();
 builder.Services.AddScoped<ICarTrackInfoExcelService, CarTrackInfoExcelService>();
+builder.Services.AddScoped<ICarSuspiciousReviewRepository, CarSuspiciousReviewRepository>();
+builder.Services.AddScoped<ICarSuspiciousReviewService, CarSuspiciousReviewService>();
+builder.Services.AddScoped<ICarInfoRedisSnapshotRefresher, DisabledCarInfoRedisSnapshotRefresher>();
 builder.Services.AddScoped<ICarSuspiciousRepository, CarSuspiciousRepository>();
 builder.Services.AddScoped<ICarSuspiciousCheckRepository, CarSuspiciousCheckRepository>();
 builder.Services.AddScoped<ICarSuspiciousService, CarSuspiciousService>();

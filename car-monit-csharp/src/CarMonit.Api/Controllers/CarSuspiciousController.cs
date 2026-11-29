@@ -18,7 +18,7 @@ namespace CarMonit.Api.Controllers;
 /// <param name="service">可疑车辆主档应用服务。</param>
 [ApiController]
 [Route("/manager/suspicious")]
-public sealed class CarSuspiciousController(ICarSuspiciousService service) : ControllerBase
+public sealed class CarSuspiciousController(ICarSuspiciousService service, ICarSuspiciousReviewService reviewService) : ControllerBase
 {
     /// <summary>分页查询当前可疑车辆。</summary>
     [Authorize(Policy = "perm:manager:suspicious:list")]
@@ -153,6 +153,26 @@ public sealed class CarSuspiciousController(ICarSuspiciousService service) : Con
 
         var count = await service.DeleteAsync(parsed, cancellationToken).ConfigureAwait(false);
         return Ok(AjaxResult.Success(count));
+    }
+
+    /// <summary>人工核实可疑车辆；主表、核实子表和异常追缴流水在一个事务中提交。</summary>
+    [Authorize(Policy = "perm:manager:suspicious:check")]
+    [HttpPut("check")]
+    public async Task<ActionResult<AjaxResult>> Check(
+        [FromBody] CarSuspicious request,
+        CancellationToken cancellationToken = default)
+    {
+        var outcome = await reviewService.ReviewAsync(
+            request, GetUserId(), GetEpsId(), GetTenantId(), cancellationToken).ConfigureAwait(false);
+        if (!outcome.Success)
+        {
+            return Ok(AjaxResult.Error(outcome.Message));
+        }
+
+        var message = outcome.CacheRefreshed
+            ? outcome.Message
+            : outcome.Message + "车辆档案缓存刷新失败，请检查 Redis；数据库核实已提交，无需重复提交。";
+        return Ok(AjaxResult.Success(message, outcome.SuspiciousId));
     }
 
     private long GetUserId()
