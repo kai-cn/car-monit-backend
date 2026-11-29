@@ -45,7 +45,6 @@ public class BehaviorSpecIdentityController
      * 创建部署身份端点，并在应用启动时校验隔离环境声明。
      *
      * @param environmentId 由受保护部署环境注入的非敏感环境标识
-     * @param buildRef 当前 Java 部署对应的完整 Git 提交 SHA 或 SHA-256 内容摘要
      */
     public BehaviorSpecIdentityController(
             @Value("${BEHAVIOR_SPEC_ENVIRONMENT_ID:}") String environmentId)
@@ -61,7 +60,7 @@ public class BehaviorSpecIdentityController
         }
         if (buildRef == null || !BUILD_REF_PATTERN.matcher(buildRef).matches())
         {
-            throw new IllegalStateException("BEHAVIOR_SPEC_JAVA_BUILD_REF must be an immutable commit SHA or SHA-256 digest");
+            throw new IllegalStateException("embedded Java build ref must be an immutable commit SHA or SHA-256 digest from a clean source tree");
         }
         this.environmentId = environmentId;
         this.buildRef = buildRef;
