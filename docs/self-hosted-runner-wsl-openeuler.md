@@ -200,7 +200,13 @@ Windows 26H2 启用 WSL `networkingMode=mirrored` 后，网络行为与 NAT 模�
 - **Java 进程监听 `0.0.0.0` 的端口直接镜像到 Windows localhost**（9989/9902/6379 可直接访问）。
 - **Docker bridge 容器的 docker-proxy 绑定在 `172.18.0.1`（非 localhost），不会镜像到 Windows**，
   因此 MySQL/GaussDB/Kafka/ES 的 `3307/5432/9092/9200` 在 Windows 侧连不上。
-  用 `runtime-logs/wsl-expose-ports-to-windows.sh` 通过 socat 在 WSL 网络命名空间监听新端口并转发：
+
+  **推荐方案：数据库容器改用 `--network host`**（`runtime-logs/wsl-recreate-db-hostnet.sh`）。
+  容器共享 WSL 网络命名空间，直接监听 `0.0.0.0:3307/5432`，镜像网络下 Windows
+  `127.0.0.1:3307`（MySQL）与 `127.0.0.1:5432`（GaussDB）立即可达，客户端无需改端口。
+  数据目录是 bind mount（`/srv/mysql_wsl/data`、`/data/opengauss`），重建容器不丢数据。
+
+  备选方案：`runtime-logs/wsl-expose-ports-to-windows.sh` 用 socat 转发到新端口：
 
   | Windows 端口 | 目标 |
   |---|---|
@@ -208,6 +214,8 @@ Windows 26H2 启用 WSL `networkingMode=mirrored` 后，网络行为与 NAT 模�
   | 15433 | GaussDB |
   | 19092 | Kafka |
   | 19200 | Elasticsearch |
+
+  socat 转发在 WSL 重启后失效，host 网络容器随 Docker 自启更稳定。
 
 - **stream++/VPN 代理做 TLS 中间人**：WSL 缺其 CA 会让 `git`/`curl` 报
   `SSL certificate problem`。`.wslconfig` 设 `autoProxy=false`，并在仓库 `.git/config`
