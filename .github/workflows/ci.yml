@@ -390,6 +390,22 @@ jobs:
           echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
           "$HOME/.cargo/bin/rustc" --version
 
+      - name: Restore exact Git metadata for Rust build identity
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          # actions/checkout falls back to a source archive because Git is absent in the OpenEuler job container.
+          # Restore the repository root at the exact PR merge ref so build-time VCS identity is trustworthy.
+          git init "$GITHUB_WORKSPACE"
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          git -C "$GITHUB_WORKSPACE" remote add origin "${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}.git"
+          auth="$(printf 'x-access-token:%s' "${GITHUB_TOKEN}" | base64 | tr -d '\n')"
+          git -C "$GITHUB_WORKSPACE" -c "http.${GITHUB_SERVER_URL}/.extraheader=AUTHORIZATION: basic ${auth}" fetch --depth=1 origin "${GITHUB_REF}"
+          git -C "$GITHUB_WORKSPACE" checkout --force --detach FETCH_HEAD
+          test "$(git -C "$GITHUB_WORKSPACE" rev-parse HEAD)" = "${GITHUB_SHA}"
+
+
       - name: fmt
         # 迁移期先只做提示：全量 `cargo fmt --all` 会重排整个 crate，等单独提交。
         continue-on-error: true
@@ -398,10 +414,16 @@ jobs:
       - name: clippy
         # 同上：现存告警（module inception、needless ?、format! 等）尚未清零。
         continue-on-error: true
-        run: cargo clippy --all-targets -- -D warnings
+        run: cargo clippy --all-targets --locked -- -D warnings
+
+      - name: Verify source tree remains clean before embedding build identity
+        run: |
+          git status --short
+          git diff --exit-code HEAD --
+          git diff --cached --exit-code
 
       - name: test
-        run: cargo test --lib
+        run: cargo test --lib --locked
 
       - name: release-only 用例（cfg(not(debug_assertions))）
         # 已知坑：debug 门禁看不到只在该 cfg 下编译的用例。迁移分支必须存在
