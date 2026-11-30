@@ -25,26 +25,40 @@ public sealed class RedisExportRateLimiter(
         end
         return count
         """;
+
     private readonly IDatabase _database = multiplexer.GetDatabase(options.Value.Database);
     private readonly RedisSharingOptions _redis = options.Value;
 
     /// <inheritdoc/>
     public async Task<bool> TryAcquireAsync(
-        string key, int limit, TimeSpan window, CancellationToken cancellationToken = default)
+        string key,
+        int limit,
+        TimeSpan window,
+        CancellationToken cancellationToken = default)
     {
         if (string.IsNullOrWhiteSpace(key) || key.Length > 128)
+        {
             throw new ArgumentException("限流键无效。", nameof(key));
+        }
+
         if (limit <= 0 || window <= TimeSpan.Zero || window > TimeSpan.FromDays(1))
+        {
             throw new ArgumentOutOfRangeException(nameof(limit), "限流次数和窗口必须为正数，窗口最大 1 天。");
+        }
+
         cancellationToken.ThrowIfCancellationRequested();
 
-        var bucket = DateTimeOffset.UtcNow.ToUnixTimeSeconds() / Math.Max(1L, (long)window.TotalSeconds);
+        var windowSeconds = Math.Max(1L, (long)Math.Ceiling(window.TotalSeconds));
+        var bucket = DateTimeOffset.UtcNow.ToUnixTimeSeconds() / windowSeconds;
         var redisKey = $"{_redis.KeyPrefix}:{_redis.Environment}:export:rate:{key}:{bucket}";
-        var count = (long)await _database.ScriptEvaluateAsync(
-            Script,
-            [new RedisKey(redisKey)],
-            [new RedisValue(Math.Max(1L, (long)window.TotalSeconds)])
-        ).WaitAsync(cancellationToken).ConfigureAwait(false);
+        var result = await _database.ScriptEvaluateAsync(
+                Script,
+                new RedisKey[] { redisKey },
+                new RedisValue[] { windowSeconds })
+            .WaitAsync(cancellationToken)
+            .ConfigureAwait(false);
+
+        var count = (long)result;
         return count <= limit;
     }
 }
