@@ -163,7 +163,7 @@ public sealed class BigScreenExportController(IBigScreenExportService exports) :
                 .ConfigureAwait(false);
             Response.Headers.CacheControl = "no-store, no-cache, must-revalidate";
             Response.Headers.Pragma = "no-cache";
-            Response.Headers.ReferrerPolicy = "no-referrer";
+            Response.Headers["Referrer-Policy"] = "no-referrer";
             Response.RegisterForDispose(download);
             return File(download.Content, download.ContentType, download.FileName, enableRangeProcessing: false);
         }
