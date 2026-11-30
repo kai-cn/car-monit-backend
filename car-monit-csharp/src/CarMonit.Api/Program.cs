@@ -165,6 +165,26 @@ builder.Services.AddOptions<TrafficApiOptions>()
         "TrafficApi 的超时、重试或分页配置超出允许范围。")
     .ValidateOnStart();
 
+builder.Services.AddOptions<BigScreenDictionaryOptions>()
+    .Bind(builder.Configuration.GetSection(BigScreenDictionaryOptions.SectionName))
+    .Validate(options => options.ReadTimeoutMs > 0, "BigScreenDictionaryApi.ReadTimeoutMs 必须为正数。")
+    .ValidateOnStart();
+
+builder.Services.AddHttpClient<IBigScreenDictionaryApiClient, BigScreenDictionaryApiClient>((services, client) =>
+{
+    var options = services.GetRequiredService<Microsoft.Extensions.Options.IOptions<TrafficApiOptions>>().Value;
+    client.BaseAddress = new Uri(options.BaseUrl, UriKind.Absolute);
+    client.Timeout = Timeout.InfiniteTimeSpan;
+}).ConfigurePrimaryHttpMessageHandler(services =>
+{
+    var options = services.GetRequiredService<Microsoft.Extensions.Options.IOptions<TrafficApiOptions>>().Value;
+    return new SocketsHttpHandler
+    {
+        ConnectTimeout = TimeSpan.FromMilliseconds(options.ConnectTimeoutMs),
+        PooledConnectionLifetime = TimeSpan.FromMinutes(5)
+    };
+});
+
 builder.Services.AddHttpClient<IBigScreenV3ApiClient, BigScreenV3ApiClient>((services, client) =>
 {
     var options = services.GetRequiredService<Microsoft.Extensions.Options.IOptions<TrafficApiOptions>>().Value;
@@ -349,6 +369,7 @@ builder.Services.AddScoped<IBigScreenExportService, BigScreenExportService>();
 builder.Services.AddScoped<TrafficDataQueryService>();
 builder.Services.AddScoped<BigScreenDataService>();
 builder.Services.AddScoped<BigScreenCarLocationService>();
+builder.Services.AddScoped<IBigScreenDictionaryService, BigScreenDictionaryService>();
 
 builder.Services.AddHealthChecks().AddCheck<DatabaseConnectivityHealthCheck>(
     "database-connectivity", failureStatus: HealthStatus.Unhealthy, tags: ["ready"]);
