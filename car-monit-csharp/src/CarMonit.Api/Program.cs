@@ -224,6 +224,8 @@ builder.Services.AddScoped<ISysUserProfileRepository, SysUserProfileRepository>(
 builder.Services.AddScoped<ISysUserProfileService, SysUserProfileService>();
 builder.Services.AddScoped<ISysIndexMenuRepository, SysIndexMenuRepository>();
 builder.Services.AddScoped<ISysIndexMenuService, SysIndexMenuService>();
+builder.Services.AddScoped<ISysMonitorLogRepository, SysMonitorLogRepository>();
+builder.Services.AddScoped<ISysMonitorLogService, SysMonitorLogService>();
 builder.Services.AddScoped<ISysUpgradeInfoRepository, SysUpgradeInfoRepository>();
 builder.Services.AddScoped<ISysUpgradeInfoService, SysUpgradeInfoService>();
 builder.Services.AddScoped<ISysPostService, SysPostService>();
