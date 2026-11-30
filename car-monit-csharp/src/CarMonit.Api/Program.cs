@@ -80,6 +80,7 @@ if (redisOptions.Enabled)
     builder.Services.AddSingleton<ICarWarningInfoCache, RuoYiRedisCarWarningInfoCache>();
     builder.Services.AddSingleton<IDictVersionService, RuoYiDictVersionService>();
     builder.Services.AddSingleton<RuoYiRedisSessionStore>();
+    builder.Services.AddSingleton<IRuoYiOnlineSessionService, RuoYiOnlineSessionService>();
     builder.Services.AddSingleton<IRuoYiSessionStore>(services => services.GetRequiredService<RuoYiRedisSessionStore>());
     builder.Services.AddSingleton<IRuoYiLoginStateStore>(services => services.GetRequiredService<RuoYiRedisSessionStore>());
     builder.Services.AddSingleton<Microsoft.Extensions.Diagnostics.HealthChecks.IHealthCheck, RedisConnectivityHealthCheck>();
@@ -97,6 +98,7 @@ else
     builder.Services.AddSingleton<IDictVersionService, UnavailableDictVersionService>();
     builder.Services.AddSingleton<UnavailableRuoYiSessionStore>();
     builder.Services.AddSingleton<IRuoYiSessionStore>(services => services.GetRequiredService<UnavailableRuoYiSessionStore>());
+    builder.Services.AddSingleton<IRuoYiOnlineSessionService, UnavailableRuoYiOnlineSessionService>();
     builder.Services.AddSingleton<IRuoYiLoginStateStore>(services => services.GetRequiredService<UnavailableRuoYiSessionStore>());
     builder.Logging.AddConsole();
 }
