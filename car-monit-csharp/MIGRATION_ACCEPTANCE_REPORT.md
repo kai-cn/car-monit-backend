@@ -35,3 +35,21 @@
 4. 30 天归档历史表结构对齐、主键冲突回滚、并发调度。
 5. car-monit-api、GaussDB、ES、Redis 故障降级和恢复测试。
 6. 800m 行历史窗口模糊查询、导出、统计压力测试。
+
+
+## 2026-11-30 增量自动化验收记录
+
+已完成且对应提交曾在 GitHub Actions 实际通过的 CI 门禁：
+- .NET solution restore/build。
+- C# contract tests：基础 RuoYi、车辆、HTTP API 契约、Redis JSON、认证解析、监控 SQL、Redis commandstats、服务器采样算法、在线 session、操作审计脱敏。
+- NuGet 漏洞审计。
+
+本增量增加：
+- /monitor/server、/monitor/cache。
+- /monitor/logininfor、/monitor/operlog 的列表/导出/删除/清空。
+- /monitor/online 列表与强制注销。
+- /monitor/bigscreen Metrics/灰度开关。
+- /manager/bigScreen 的统计、Top-N、地图快照和实时预警路由。
+- /manager/bigScreen/export 的 display 任务提交、归属元数据、状态、重试/恢复、签名下载和流式代理。
+
+**验收仍不通过**：这些是仓库级编译/契约测试通过，不代表真实 MySQL/Redis/car-monit-api 联调通过；full export 审批被安全拒绝；字典接口缺口、生产 scope claim、GaussDB/ES 8 亿行性能、真实 Java/C# 差分与故障恢复仍未完成。

@@ -24,3 +24,16 @@
 | 30 天归档调度表达式未核实 | 中 | 只迁移 archive service，不注册猜测的 cron | 查出 Java Quartz job 与 cron 后再注册 |
 | 可疑车辆同步签名算法及 IP allowlist 未完成 | 高 | 未暴露公开触发 API | 对照 Java 源码/部署配置核实签名拼接顺序、时间窗、常量时间比较、代理头信任链 |
 | 轨迹地图几何、抓拍附件及异常证据导出未迁移 | 高 | 保留未迁移清单，不提供假数据 | 对照真实样本和文档模板验收 |
+
+
+## 新增风险（2026-11-30）
+
+| 风险 | 等级 | 当前控制 | 上线前验证 |
+|---|---|---|---|
+| 非管理员导出当前会话未含 ruoyi:org_code | 严重 | Display export 对非管理员 fail-closed；不能信任请求传入的任意 orgCode | 从真实 Java data scope/DeptSubCode 服务签发/计算后，在 retry 时再次校验 |
+| full export 审批工作流未迁移 | 严重 | full endpoint/策略默认拒绝；审批 REST 明确 503 | 完成申请/审批/冻结权限范围/二次校验与审计测试 |
+| 真实 car-monit-api 导出任务失败/部分元数据丢失 | 高 | Redis 任务元数据按 user/tenant/dept 绑定；保存失败不返回可下载任务 | 故障注入：API 提交成功后 Redis 写失败、任务重提幂等性与孤儿任务清理 |
+| 下载 HMAC 密钥缺失或轮换 | 高 | EXPORT_DOWNLOAD_SECRET 至少 32 字节；缺失时不签发 token | Secret 管理/双密钥轮换、15 分钟 TTL 与浏览器 header 端到端 |
+| Redis 固定窗口限流跨集群路由 | 高 | Lua INCR/EXPIRE，所有 API 实例共享逻辑库 | Redis Cluster/Sentinel ACL/主从故障切换下验证脚本可用 |
+| 任务重试/恢复只能重新提交，非字节级续传 | 中 | resumeMode=resubmit，不宣称字节级断点续传 | API 若新增 continuation cursor，再单独迁移真正断点续传 |
+| 审计日志队列停机/满队列仍可能丢失 | 中 | 4096 bounded queue、有限重试、关机尽力 drain 并 Critical 日志 | 需 transactional outbox 或可靠消息队列，验证断电恢复 |
