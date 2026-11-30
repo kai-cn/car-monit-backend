@@ -32,7 +32,7 @@ public static class OperLogPayloadSanitizer
     /// <param name="extraExcludedNames">业务声明的额外排除项。</param>
     /// <returns>最多 2000 字符的 JSON 字符串；没有可记录参数时为空。</returns>
     public static string SanitizeArguments(
-        IReadOnlyDictionary<string, object?> arguments,
+        IDictionary<string, object?> arguments,
         IReadOnlyCollection<string>? extraExcludedNames = null)
     {
         ArgumentNullException.ThrowIfNull(arguments);
