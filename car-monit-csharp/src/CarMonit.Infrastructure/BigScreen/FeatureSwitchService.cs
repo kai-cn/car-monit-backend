@@ -27,13 +27,21 @@ public sealed class FeatureSwitchService(
     IOptions<BigScreenSwitchOptions> defaults,
     ILogger<FeatureSwitchService> logger) : IFeatureSwitchService
 {
+    /// <summary>大屏统计优先访问 car-monit-api 的开关名。</summary>
     public const string StatsApiFirst = "stats-api-first";
+    /// <summary>实时预警优先调用 API ES 查询的开关名。</summary>
     public const string WarningApi = "warning-api";
+    /// <summary>启用 Redis/GaussDB 位置索引的开关名。</summary>
     public const string LocationIndex = "location-index";
+    /// <summary>使用 API V3 异步导出的开关名。</summary>
     public const string ExportV3 = "export-v3";
+    /// <summary>启用跨服务字典版本协同的开关名。</summary>
     public const string DictVersion = "dict-version";
+    /// <summary>优先通过 API 查询车辆轨迹的开关名。</summary>
     public const string TrailApi = "trail-api";
+    /// <summary>允许全字段导出审批流程生效的安全开关名。</summary>
     public const string ExportApproval = "export-approval";
+    /// <summary>将 API 轨迹点物化到 backend 本地表的开关名。</summary>
     public const string TrailMaterialize = "trail-materialize";
 
     private static readonly string[] Names =
