@@ -73,6 +73,7 @@ if (redisOptions.Enabled)
         return ConnectionMultiplexer.Connect(redisConfiguration);
     });
     builder.Services.AddSingleton<ISharedJsonCache, SharedRedisJsonCache>();
+    builder.Services.AddSingleton<IExportRateLimiter, RedisExportRateLimiter>();
     builder.Services.AddSingleton<ICarInfoSnapshotReader, RuoYiRedisCarInfoSnapshotReader>();
     builder.Services.AddSingleton<IRedisCacheMonitorService, RedisCacheMonitorService>();
     builder.Services.AddScoped<ICarInfoRedisSnapshotRefresher, RuoYiRedisCarInfoSnapshotRefresher>();
@@ -91,6 +92,7 @@ if (redisOptions.Enabled)
 else
 {
     builder.Services.AddSingleton<ISharedJsonCache, DisabledSharedJsonCache>();
+    builder.Services.AddSingleton<IExportRateLimiter, UnavailableExportRateLimiter>();
     builder.Services.AddSingleton<ICarInfoSnapshotReader, UnavailableCarInfoSnapshotReader>();
     builder.Services.AddSingleton<IRedisCacheMonitorService, DisabledRedisCacheMonitorService>();
     builder.Services.AddScoped<ICarInfoRedisSnapshotRefresher, DisabledCarInfoRedisSnapshotRefresher>();
@@ -326,6 +328,24 @@ builder.Services.AddSingleton<IFeatureSwitchService>(services =>
         services.GetRequiredService<Microsoft.Extensions.Options.IOptions<BigScreenSwitchOptions>>(),
         services.GetRequiredService<Microsoft.Extensions.Logging.ILogger<FeatureSwitchService>>()));
 builder.Services.AddSingleton<IServerMonitorService, ServerMonitorService>();
+builder.Services.AddOptions<ExportOrchestrationOptions>()
+    .Bind(builder.Configuration.GetSection(ExportOrchestrationOptions.SectionName))
+    .Validate(options =>
+        options.RetentionDays is > 0 and <= 30 &&
+        options.SubmitLimitPerHour is > 0 and <= 100 &&
+        options.RetryLimitPerHour is > 0 and <= 100 &&
+        options.DownloadLimitPerMinute is > 0 and <= 60 &&
+        options.DownloadTokenTtlSeconds is > 0 and <= 900,
+        "ExportOrchestration 留存、限流或下载令牌参数无效。")
+    .PostConfigure(options =>
+    {
+        if (string.IsNullOrWhiteSpace(options.SigningSecret))
+            options.SigningSecret = builder.Configuration["EXPORT_DOWNLOAD_SECRET"] ?? "";
+    })
+    .ValidateOnStart();
+
+builder.Services.AddSingleton<ExportDownloadTokenService>();
+builder.Services.AddScoped<IBigScreenExportService, BigScreenExportService>();
 builder.Services.AddScoped<TrafficDataQueryService>();
 builder.Services.AddScoped<BigScreenDataService>();
 builder.Services.AddScoped<BigScreenCarLocationService>();
