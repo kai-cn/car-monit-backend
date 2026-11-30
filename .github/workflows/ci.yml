@@ -204,6 +204,7 @@ jobs:
           # actions/checkout falls back to a source archive because Git is absent in the OpenEuler job container.
           # Restore the repository root at the exact PR merge ref so build-time VCS identity is trustworthy.
           git init "$GITHUB_WORKSPACE"
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
           git -C "$GITHUB_WORKSPACE" remote add origin "${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}.git"
           auth="$(printf 'x-access-token:%s' "${GITHUB_TOKEN}" | base64 | tr -d '\n')"
           git -C "$GITHUB_WORKSPACE" -c "http.${GITHUB_SERVER_URL}/.extraheader=AUTHORIZATION: basic ${auth}" fetch --depth=1 origin "${GITHUB_REF}"
