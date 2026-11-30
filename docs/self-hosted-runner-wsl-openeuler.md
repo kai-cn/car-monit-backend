@@ -192,3 +192,26 @@ runs-on: [self-hosted, linux, x64, wsl, openeuler]
 ```
 
 同时删掉"安装 JDK/Go/Rust/Python"的步骤（预装清单已覆盖），否则会重复安装。
+
+## 9. Windows 26H2 + WSL 镜像网络（2026-11-30）
+
+Windows 26H2 启用 WSL `networkingMode=mirrored` 后，网络行为与 NAT 模式不同：
+
+- **Java 进程监听 `0.0.0.0` 的端口直接镜像到 Windows localhost**（9989/9902/6379 可直接访问）。
+- **Docker bridge 容器的 docker-proxy 绑定在 `172.18.0.1`（非 localhost），不会镜像到 Windows**，
+  因此 MySQL/GaussDB/Kafka/ES 的 `3307/5432/9092/9200` 在 Windows 侧连不上。
+  用 `runtime-logs/wsl-expose-ports-to-windows.sh` 通过 socat 在 WSL 网络命名空间监听新端口并转发：
+
+  | Windows 端口 | 目标 |
+  |---|---|
+  | 13307 | MySQL 8.0 |
+  | 15433 | GaussDB |
+  | 19092 | Kafka |
+  | 19200 | Elasticsearch |
+
+- **stream++/VPN 代理做 TLS 中间人**：WSL 缺其 CA 会让 `git`/`curl` 报
+  `SSL certificate problem`。`.wslconfig` 设 `autoProxy=false`，并在仓库 `.git/config`
+  设 `http.proxy=''` / `https.proxy=''` 覆盖环境变量代理，git 走直连即可。
+- **长命令会触发 WSL 会话终止**（非 OOM）：用 `runtime-logs/wsl-start-all-services.sh`
+  后台启动所有服务，配合 `wsl-quick-check.sh` / `wsl-smoke-services.sh` 做短检查。
+- `autoMemoryReclaim` 在镜像网络下可能导致 Docker 容器被回收，已从 `.wslconfig` 移除。
