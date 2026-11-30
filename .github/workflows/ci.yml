@@ -127,6 +127,23 @@ jobs:
     steps:
       # 拉取仓库源码
       - uses: actions/checkout@v4
+      - name: Install Git in the OpenEuler job container
+        run: dnf install -y git
+      - name: Restore read-only Git metadata for the exact build revision
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          # The OpenEuler job container has no Git at checkout time, so checkout falls back to a source archive.
+          # Recreate the exact event commit with the read-only GitHub token before Maven embeds its revision.
+          git init .
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          git remote add origin "${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}.git"
+          auth="$(printf 'x-access-token:%s' "${GITHUB_TOKEN}" | base64 | tr -d '\n')"
+          git -c "http.${GITHUB_SERVER_URL}/.extraheader=AUTHORIZATION: basic ${auth}" fetch --depth=1 origin "${GITHUB_REF}"
+          git checkout --force --detach FETCH_HEAD
+          test "$(git rev-parse HEAD)" = "${GITHUB_SHA}"
+
 
       - name: 安装 OpenJDK 8 + Maven（欧拉仓库无 Temurin）
         # 欧拉 24.03 官方仓库提供 java-1.8.0-openjdk-devel（8u412）；Temurin 不在欧拉仓库。
@@ -134,7 +151,7 @@ jobs:
         # 的 Temurin 发行版逐字节一致（只影响排障时的 JVM 构建号，不影响字节码目标 1.8）。
         run: |
           set -euo pipefail
-          dnf install -y java-1.8.0-openjdk-devel tar gzip curl
+          dnf install -y java-1.8.0-openjdk-devel tar gzip curl git
           java -version
           curl -fsSL https://archive.apache.org/dist/maven/maven-3/3.9.9/binaries/apache-maven-3.9.9-bin.tar.gz -o /tmp/maven.tgz
           tar -xzf /tmp/maven.tgz -C /opt
