@@ -15,6 +15,7 @@ using CarMonit.Infrastructure.Configuration;
 using CarMonit.Infrastructure.Traffic;
 using CarMonit.Infrastructure.Redis;
 using CarMonit.Infrastructure.Monitoring;
+using CarMonit.Infrastructure.BigScreen;
 using StackExchange.Redis;
 using CarMonit.Application.Traffic;
 using System.Net;
@@ -306,6 +307,16 @@ builder.Services.AddScoped<RuoYiCaptchaService>();
 
 builder.Services.AddScoped<IFullExportApprovalPolicy, DenyUnapprovedFullExportPolicy>();
 builder.Services.AddMemoryCache();
+builder.Services.AddOptions<BigScreenSwitchOptions>()
+    .Bind(builder.Configuration.GetSection(BigScreenSwitchOptions.SectionName))
+    .ValidateOnStart();
+builder.Services.AddSingleton<MetricsRegistry>();
+builder.Services.AddSingleton<IFeatureSwitchService>(services =>
+    new FeatureSwitchService(
+        services.GetService<IConnectionMultiplexer>(),
+        services.GetRequiredService<Microsoft.Extensions.Options.IOptions<RedisSharingOptions>>(),
+        services.GetRequiredService<Microsoft.Extensions.Options.IOptions<BigScreenSwitchOptions>>(),
+        services.GetRequiredService<Microsoft.Extensions.Logging.ILogger<FeatureSwitchService>>()));
 builder.Services.AddSingleton<IServerMonitorService, ServerMonitorService>();
 builder.Services.AddScoped<TrafficDataQueryService>();
 builder.Services.AddScoped<BigScreenDataService>();
