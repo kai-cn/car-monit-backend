@@ -70,6 +70,7 @@ if (redisOptions.Enabled)
         return ConnectionMultiplexer.Connect(redisConfiguration);
     });
     builder.Services.AddSingleton<ISharedJsonCache, SharedRedisJsonCache>();
+    builder.Services.AddSingleton<IRedisCacheMonitorService, RedisCacheMonitorService>();
     builder.Services.AddScoped<ICarInfoRedisSnapshotRefresher, RuoYiRedisCarInfoSnapshotRefresher>();
     builder.Services.AddSingleton<ISysConfigCache, RuoYiRedisSysConfigCache>();
     builder.Services.AddSingleton<ISysDictDataCache, RuoYiRedisSysDictDataCache>();
@@ -85,6 +86,7 @@ if (redisOptions.Enabled)
 else
 {
     builder.Services.AddSingleton<ISharedJsonCache, DisabledSharedJsonCache>();
+    builder.Services.AddSingleton<IRedisCacheMonitorService, DisabledRedisCacheMonitorService>();
     builder.Services.AddScoped<ICarInfoRedisSnapshotRefresher, DisabledCarInfoRedisSnapshotRefresher>();
     builder.Services.AddSingleton<ISysConfigCache, UnavailableSysConfigCache>();
     builder.Services.AddSingleton<ISysDictDataCache, UnavailableSysDictDataCache>();
@@ -299,6 +301,7 @@ builder.Services.AddScoped<RuoYiCaptchaService>();
 
 builder.Services.AddScoped<IFullExportApprovalPolicy, DenyUnapprovedFullExportPolicy>();
 builder.Services.AddMemoryCache();
+builder.Services.AddSingleton<IServerMonitorService, ServerMonitorService>();
 builder.Services.AddScoped<TrafficDataQueryService>();
 builder.Services.AddScoped<BigScreenDataService>();
 
