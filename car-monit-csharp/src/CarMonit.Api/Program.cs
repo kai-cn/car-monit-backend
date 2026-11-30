@@ -14,6 +14,7 @@ using CarMonit.Infrastructure.Persistence;
 using CarMonit.Infrastructure.Configuration;
 using CarMonit.Infrastructure.Traffic;
 using CarMonit.Infrastructure.Redis;
+using CarMonit.Infrastructure.Monitoring;
 using StackExchange.Redis;
 using CarMonit.Application.Traffic;
 using System.Net;
