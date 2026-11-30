@@ -137,6 +137,7 @@ jobs:
           # The OpenEuler job container has no Git at checkout time, so checkout falls back to a source archive.
           # Recreate the exact event commit with the read-only GitHub token before Maven embeds its revision.
           git init .
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
           git remote add origin "${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}.git"
           auth="$(printf 'x-access-token:%s' "${GITHUB_TOKEN}" | base64 | tr -d '\n')"
           git -c "http.${GITHUB_SERVER_URL}/.extraheader=AUTHORIZATION: basic ${auth}" fetch --depth=1 origin "${GITHUB_REF}"
