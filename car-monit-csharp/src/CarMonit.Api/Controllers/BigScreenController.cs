@@ -24,7 +24,9 @@ namespace CarMonit.Api.Controllers;
 public sealed class BigScreenController(
     BigScreenDataService data,
     BigScreenCarLocationService locations,
-    ICarSuspiciousService suspicious) : ControllerBase
+    ICarSuspiciousService suspicious,
+    IBigScreenDictionaryService dictionaries,
+    ICarInfoSnapshotReader carInfoSnapshot) : ControllerBase
 {
     /// <summary>获取大屏逃费类型和金额统计。</summary>
     /// <param name="query">日期、机构和逃费类型参数。</param>
@@ -187,6 +189,104 @@ public sealed class BigScreenController(
     {
         var rows = await suspicious.QueryTop10Async(cancellationToken).ConfigureAwait(false);
         return Ok(AjaxResult.Success(rows));
+    }
+
+    /// <summary>获取路线/路段选择项，首项固定为全部。</summary>
+    /// <param name="cancellationToken">维表 API 查询取消信号。</param>
+    /// <returns>SectionVO 风格字段：roadCode、roadName、sectionCode、sectionName。</returns>
+    [HttpGet("sectionList")]
+    public async Task<ActionResult<AjaxResult>> SectionList(CancellationToken cancellationToken)
+    {
+        try
+        {
+            return Ok(AjaxResult.Success(await dictionaries.GetSectionListAsync(cancellationToken).ConfigureAwait(false)));
+        }
+        catch (InvalidOperationException exception)
+        {
+            return StatusCode(StatusCodes.Status503ServiceUnavailable,
+                AjaxResult.Error(StatusCodes.Status503ServiceUnavailable, exception.Message));
+        }
+    }
+
+    /// <summary>根据收费站/门架/服务区类型和已选路段编码读取设备维表。</summary>
+    /// <param name="type">1 收费站、2 门架、3 服务区。</param>
+    /// <param name="sectionCodeList">可选逗号分隔路段编码；section_all 表示全部路段。</param>
+    /// <param name="cancellationToken">维表 API 查询取消信号。</param>
+    /// <returns>TollGantryFwqVO 风格设备列表。</returns>
+    [HttpGet("tollGantryFwqList")]
+    public async Task<ActionResult<AjaxResult>> TollGantryFwqList(
+        [FromQuery] int type,
+        [FromQuery] string? sectionCodeList,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            var rows = await dictionaries.GetDeviceListAsync(type, sectionCodeList, cancellationToken)
+                .ConfigureAwait(false);
+            return Ok(AjaxResult.Success(rows));
+        }
+        catch (ArgumentOutOfRangeException exception)
+        {
+            return BadRequest(AjaxResult.Error(exception.Message));
+        }
+        catch (InvalidOperationException exception)
+        {
+            return StatusCode(StatusCodes.Status503ServiceUnavailable,
+                AjaxResult.Error(StatusCodes.Status503ServiceUnavailable, exception.Message));
+        }
+    }
+
+    /// <summary>获取当前用户可见的管理中心/组织维表。</summary>
+    /// <param name="cancellationToken">维表 API 查询取消信号。</param>
+    /// <returns>OrgVO 风格组织列表。</returns>
+    /// <remarks>非全局管理员必须有服务端签发的 ruoyi:org_code claim；不接受请求体自行扩展组织范围。</remarks>
+    [HttpGet("orgList")]
+    public async Task<ActionResult<AjaxResult>> OrgList(CancellationToken cancellationToken)
+    {
+        var globalAdmin = User.FindAll("ruoyi:permission")
+            .Any(claim => claim.Value == "*:*:*");
+        var orgCode = User.FindFirst("ruoyi:org_code")?.Value;
+        if (!globalAdmin && string.IsNullOrWhiteSpace(orgCode))
+        {
+            return StatusCode(StatusCodes.Status403Forbidden,
+                AjaxResult.Error(403, "当前登录会话没有经过服务端验证的组织范围，拒绝查询组织列表。"));
+        }
+
+        try
+        {
+            var rows = await dictionaries.GetOrganizationListAsync(
+                globalAdmin ? null : orgCode, cancellationToken).ConfigureAwait(false);
+            return Ok(AjaxResult.Success(rows));
+        }
+        catch (InvalidOperationException exception)
+        {
+            return StatusCode(StatusCodes.Status503ServiceUnavailable,
+                AjaxResult.Error(StatusCodes.Status503ServiceUnavailable, exception.Message));
+        }
+    }
+
+    /// <summary>获取当前 Redis car_list 中的重点车辆卡片数据。</summary>
+    /// <param name="cancellationToken">Redis 快照读取取消信号。</param>
+    /// <returns>当前有效重点车辆档案；Redis 不可用时不伪造空列表。</returns>
+    [HttpGet("carVoList")]
+    public async Task<ActionResult<AjaxResult>> CarVoList(CancellationToken cancellationToken)
+    {
+        try
+        {
+            var rows = await carInfoSnapshot.GetCarListAsync(cancellationToken).ConfigureAwait(false);
+            if (rows is null)
+            {
+                return StatusCode(StatusCodes.Status503ServiceUnavailable,
+                    AjaxResult.Error(503, "Redis car_list 快照不存在；请检查重点车辆快照刷新任务。"));
+            }
+
+            return Ok(AjaxResult.Success(rows.Where(row => row.Status == "1").ToArray()));
+        }
+        catch (InvalidOperationException exception)
+        {
+            return StatusCode(StatusCodes.Status503ServiceUnavailable,
+                AjaxResult.Error(StatusCodes.Status503ServiceUnavailable, exception.Message));
+        }
     }
 
     private string BuildCacheScope()
