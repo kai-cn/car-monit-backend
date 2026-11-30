@@ -18,10 +18,10 @@ namespace CarMonit.Infrastructure.BigScreen;
 public sealed class BigScreenDictionaryApiClient(
     HttpClient httpClient,
     IOptions<BigScreenDictionaryOptions> paths,
-    IOptions<Infrastructure.Traffic.TrafficApiOptions> trafficOptions) : IBigScreenDictionaryApiClient
+    IOptions<CarMonit.Infrastructure.Traffic.TrafficApiOptions> trafficOptions) : IBigScreenDictionaryApiClient
 {
     private readonly BigScreenDictionaryOptions _paths = paths.Value;
-    private readonly Infrastructure.Traffic.TrafficApiOptions _traffic = trafficOptions.Value;
+    private readonly CarMonit.Infrastructure.Traffic.TrafficApiOptions _traffic = trafficOptions.Value;
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web)
     {
         PropertyNameCaseInsensitive = true

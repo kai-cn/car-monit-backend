@@ -14,7 +14,7 @@
 - ServiceAreaListPath
 - OrganizationListPath
 
-配置必须逐项对照 car-monit-api 实际 Controller 的 @RequestMapping/@GetMapping 和 DTO 参数名后注入。任何路径空缺时，该维表请求返回 503，不返回伪造的空数组。服务间使用 X-Internal-Token / X-Trace-Id。
+配置必须逐项对照 car-monit-api 实际 Controller 的 @RequestMapping/@GetMapping 和 DTO 参数名后注入。当前 appsettings 默认保持空路径；契约测试使用隔离 fake URL，不代表生产路由已经确认。任何路径空缺时，该维表请求返回 503，不返回伪造的空数组。服务间使用 X-Internal-Token / X-Trace-Id。
 
 ## Java 兼容规则
 - Section List 先追加 roadCode=all、sectionCode=all、名称“全部”。
