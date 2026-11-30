@@ -4,6 +4,7 @@
  * @date 2026-11-29
  */
 using System.Globalization;
+using CarMonit.Api.Filters;
 using System.Text;
 using CarMonit.Application.Abstractions;
 using CarMonit.Application.Configuration;
@@ -118,6 +119,7 @@ public sealed class SysConfigController(ISysConfigService service) : ControllerB
     /// <param name="cancellationToken">MySQL 操作取消信号。</param>
     /// <returns>AjaxResult，成功 data 为新主键。</returns>
     [Authorize(Policy = "perm:system:config:add")]
+    [OperLog("参数管理", CarMonit.Domain.Monitoring.OperLogBusinessType.Insert, ExcludeParamNames = ["configValue"])]
     [HttpPost]
     public async Task<ActionResult<AjaxResult>> Add(
         [FromBody] SysConfig config, CancellationToken cancellationToken)
@@ -139,6 +141,7 @@ public sealed class SysConfigController(ISysConfigService service) : ControllerB
     /// <param name="cancellationToken">MySQL 操作取消信号。</param>
     /// <returns>AjaxResult 业务结果。</returns>
     [Authorize(Policy = "perm:system:config:edit")]
+    [OperLog("参数管理", CarMonit.Domain.Monitoring.OperLogBusinessType.Update, ExcludeParamNames = ["configValue"])]
     [HttpPut]
     public async Task<ActionResult<AjaxResult>> Edit(
         [FromBody] SysConfig config, CancellationToken cancellationToken)
@@ -164,6 +167,7 @@ public sealed class SysConfigController(ISysConfigService service) : ControllerB
     /// <param name="cancellationToken">MySQL 操作取消信号。</param>
     /// <returns>AjaxResult 删除结果。</returns>
     [Authorize(Policy = "perm:system:config:remove")]
+    [OperLog("参数管理", CarMonit.Domain.Monitoring.OperLogBusinessType.Delete)]
     [HttpDelete("{configIds}")]
     public async Task<ActionResult<AjaxResult>> Remove(string configIds, CancellationToken cancellationToken)
     {
@@ -184,6 +188,7 @@ public sealed class SysConfigController(ISysConfigService service) : ControllerB
     /// <param name="cancellationToken">缓存操作取消信号。</param>
     /// <returns>AjaxResult 成功响应。</returns>
     [Authorize(Policy = "perm:system:config:remove")]
+    [OperLog("参数管理", CarMonit.Domain.Monitoring.OperLogBusinessType.Clean, SaveRequestData = false)]
     [HttpDelete("clearCache")]
     public async Task<ActionResult<AjaxResult>> ClearCache(CancellationToken cancellationToken)
     {

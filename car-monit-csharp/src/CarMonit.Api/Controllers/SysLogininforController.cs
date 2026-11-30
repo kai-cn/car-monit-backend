@@ -4,6 +4,7 @@
  * @date 2026-11-30
  */
 using ClosedXML.Excel;
+using CarMonit.Api.Filters;
 using CarMonit.Application.Abstractions;
 using CarMonit.Application.Configuration;
 using CarMonit.Domain.Contracts;
@@ -47,6 +48,7 @@ public sealed class SysLogininforController(ISysMonitorLogService service) : Con
     /// <param name="cancellationToken">查询取消信号。</param>
     /// <returns>登录日志 XLSX 文件。</returns>
     [Authorize(Policy = "perm:monitor:logininfor:export")]
+    [OperLog("登录日志", CarMonit.Domain.Monitoring.OperLogBusinessType.Export, SaveRequestData = false)]
     [HttpGet("export")]
     public async Task<IActionResult> Export(
         [FromQuery] SysLogininforQuery query,
@@ -88,6 +90,7 @@ public sealed class SysLogininforController(ISysMonitorLogService service) : Con
     /// <param name="cancellationToken">删除取消信号。</param>
     /// <returns>AjaxResult 删除数量。</returns>
     [Authorize(Policy = "perm:monitor:logininfor:remove")]
+    [OperLog("登录日志", CarMonit.Domain.Monitoring.OperLogBusinessType.Delete)]
     [HttpDelete("{infoIds}")]
     public async Task<ActionResult<AjaxResult>> Remove(string infoIds, CancellationToken cancellationToken)
     {
@@ -101,6 +104,7 @@ public sealed class SysLogininforController(ISysMonitorLogService service) : Con
     /// <param name="cancellationToken">清理取消信号。</param>
     /// <returns>AjaxResult 成功。</returns>
     [Authorize(Policy = "perm:monitor:logininfor:remove")]
+    [OperLog("登录日志", CarMonit.Domain.Monitoring.OperLogBusinessType.Clean, SaveRequestData = false)]
     [HttpDelete("clean")]
     public async Task<ActionResult<AjaxResult>> Clean(CancellationToken cancellationToken)
     {

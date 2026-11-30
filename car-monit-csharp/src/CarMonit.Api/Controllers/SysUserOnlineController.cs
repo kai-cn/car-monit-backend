@@ -3,6 +3,7 @@
  * @author GPT-6
  * @date 2026-11-30
  */
+using CarMonit.Api.Filters;
 using CarMonit.Application.Abstractions;
 using CarMonit.Domain.Contracts;
 using Microsoft.AspNetCore.Authorization;
@@ -41,6 +42,7 @@ public sealed class SysUserOnlineController(IRuoYiOnlineSessionService service) 
     /// <param name="cancellationToken">Redis 删除取消信号。</param>
     /// <returns>AjaxResult 成功或目标会话不存在错误。</returns>
     [Authorize(Policy = "perm:monitor:online:forceLogout")]
+    [OperLog("在线用户", CarMonit.Domain.Monitoring.OperLogBusinessType.Force)]
     [HttpDelete("{tokenId}")]
     public async Task<ActionResult<AjaxResult>> ForceLogout(
         string tokenId,
