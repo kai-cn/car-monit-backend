@@ -63,6 +63,7 @@ public sealed class RuoYiAuthenticationTests
         Assert.That(session.DepartmentId, Is.EqualTo("101"));
         Assert.That(session!.Roles, Does.Contain("admin"));
         Assert.That(session.TenantId, Is.EqualTo("1"));
+        Assert.That(session.OrgCode, Is.EqualTo("030000011"));
     }
 
     /// <summary>验证会话 UUID 不匹配、过期和禁用账户会被拒绝。</summary>
@@ -172,6 +173,7 @@ public sealed class RuoYiAuthenticationTests
             ],
             "deptId": 101,
             "tenantId": 1,
+            "orgCode": "030000011",
             "status": "0",
             "delFlag": "0"
           }
