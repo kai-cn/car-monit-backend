@@ -53,3 +53,7 @@
 - /manager/bigScreen/export 的 display 任务提交、归属元数据、状态、重试/恢复、签名下载和流式代理。
 
 **验收仍不通过**：这些是仓库级编译/契约测试通过，不代表真实 MySQL/Redis/car-monit-api 联调通过；full export 审批被安全拒绝；字典接口缺口、生产 scope claim、GaussDB/ES 8 亿行性能、真实 Java/C# 差分与故障恢复仍未完成。
+
+
+## 2026-11-30 字典与登录范围补充
+已添加维表 adapter/controller 及基于可配置 endpoint 的契约测试；当前空路径明确 fail-closed。认证会话解析器可传递可选组织编码 claim，组织范围仍需以实际 Java 会话样本和 DataScope 服务做集成验证。

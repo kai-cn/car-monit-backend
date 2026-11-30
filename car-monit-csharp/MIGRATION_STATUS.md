@@ -91,3 +91,10 @@
 - 全量模块、真实 API parity、1 年/8 亿行查询导出统计压力、HA/回滚演练未完成。
 
 **状态仍为进行中，不得切换生产流量。**
+
+
+## 2026-11-30 大屏字典/认证范围增量
+- BigScreenDictionaryApiClient/Service 已建立：Section/Toll/Gantry/FWQ/Org 查询必须配置 car-monit-api 实际路径；默认空路径，调用 fail-closed。
+- BigScreenController 已增加 sectionList、tollGantryFwqList、orgList、carVoList 路由。
+- LoginUser parser 若真实 JSON 含 user.orgCode/deptCode 或 dept.orgCode/deptCode，会传递为 ruoyi:org_code；缺失时不推导，组织列表及非管理员 export 拒绝。
+- 新增维表 HTTP adapter 测试和 Section “全部”映射测试。真实 API path、实际 Fastjson 样本与 Redis/Java 数据范围仍需集成联调。

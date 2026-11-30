@@ -25,3 +25,7 @@
 
 ## 生产验收
 当前代码编译与契约测试覆盖 VO 字段、全量选项、设备类别与路段过滤归一；尚未与实际 API 路由联调，因为 API endpoint 路径须以目标分支 Controller 注解核对后填入配置。
+
+
+## 当前身份范围限制
+orgList 使用登录会话中的 ruoyi:org_code 作为服务端已验证的查询范围；非全局管理员缺少该 claim 时返回 403。carVoList 读取 Redis 重点车辆快照并仅返回 status=1。API 路由配置没有填入未经核实的 URL，生产部署必须先从对应 car-monit-api Controller 注解核对准确 path 和 query parameter 名。

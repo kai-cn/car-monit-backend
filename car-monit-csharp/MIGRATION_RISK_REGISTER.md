@@ -37,3 +37,7 @@
 | Redis 固定窗口限流跨集群路由 | 高 | Lua INCR/EXPIRE，所有 API 实例共享逻辑库 | Redis Cluster/Sentinel ACL/主从故障切换下验证脚本可用 |
 | 任务重试/恢复只能重新提交，非字节级续传 | 中 | resumeMode=resubmit，不宣称字节级断点续传 | API 若新增 continuation cursor，再单独迁移真正断点续传 |
 | 审计日志队列停机/满队列仍可能丢失 | 中 | 4096 bounded queue、有限重试、关机尽力 drain 并 Critical 日志 | 需 transactional outbox 或可靠消息队列，验证断电恢复 |
+
+
+| 维表 API 实际路由尚未对照生产分支 | 中 | C# BigScreenDictionaryApi 路径默认空，避免猜测 URL；空配置返回 503 | 从 car-monit-api 实际 Controller 注解确认 Section/Toll/Gantry/FWQ/Org 路径和 query param 后注入配置 |
+| Java LoginUser 实际是否含 orgCode/deptCode 未经脱敏线上样本确认 | 高 | C# 只读取已有字段，不计算或扩大范围；无 claim 时组织/非管理员导出 fail-closed | 用真实 Fastjson LoginUser/dept 结构做差分测试，接入 Java DataScope/DeptSubCode 规则 |
