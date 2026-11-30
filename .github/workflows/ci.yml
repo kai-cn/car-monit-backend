@@ -196,6 +196,22 @@ jobs:
           echo "/usr/local/go/bin" >> "$GITHUB_PATH"
           /usr/local/go/bin/go version
 
+      - name: Restore exact Git metadata for Go VCS build information
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          # actions/checkout falls back to a source archive because Git is absent in the OpenEuler job container.
+          # Restore the repository root at the exact PR merge ref so build-time VCS identity is trustworthy.
+          git init "$GITHUB_WORKSPACE"
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          git -C "$GITHUB_WORKSPACE" remote add origin "${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}.git"
+          auth="$(printf 'x-access-token:%s' "${GITHUB_TOKEN}" | base64 | tr -d '\n')"
+          git -C "$GITHUB_WORKSPACE" -c "http.${GITHUB_SERVER_URL}/.extraheader=AUTHORIZATION: basic ${auth}" fetch --depth=1 origin "${GITHUB_REF}"
+          git -C "$GITHUB_WORKSPACE" checkout --force --detach FETCH_HEAD
+          test "$(git -C "$GITHUB_WORKSPACE" rev-parse HEAD)" = "${GITHUB_SHA}"
+
+
       - name: gofmt
         run: |
           out=$(gofmt -l cmd internal)
@@ -211,13 +227,18 @@ jobs:
         run: go mod tidy -diff
 
       - name: build
-        run: go build -buildvcs=false ./...
+        run: go build -buildvcs=true ./...
 
       - name: vet
         run: go vet ./...
 
       - name: test
-        run: go test -buildvcs=false -count=1 -coverprofile=coverage.out ./...
+        run: |
+          # Keep coverage output outside the checkout: Go embeds vcs.modified when it
+          # compiles test binaries, so generated test artifacts must not pollute the VCS snapshot.
+          git status --short
+          git diff --exit-code HEAD --
+          go test -buildvcs=true -count=1 -coverprofile=/tmp/car-monit-go-coverage.out ./...
 
       - name: golangci-lint
         # v7 才支持 golangci-lint v2.x；v6 + v2.1.6 会因参数/安装不兼容直接失败。

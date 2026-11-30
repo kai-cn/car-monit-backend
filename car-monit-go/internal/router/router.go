@@ -8,6 +8,9 @@
 package router
 
 import (
+	"os"
+	"strings"
+
 	"github.com/gin-gonic/gin"
 
 	"car-monit-go/internal/app"
@@ -55,6 +58,15 @@ func Setup(a *app.App) *gin.Engine {
 	engine.GET("/healthz", handler.Health(a))
 	engine.GET("/captchaImage", authH.CaptchaImage)
 	engine.POST("/login", authH.Login)
+
+	// 身份端点只在隔离测试部署显式启用时注册，且挂在 JWT 认证分组之外。
+	if strings.EqualFold(os.Getenv("BEHAVIOR_SPEC_IDENTITY_ENABLED"), "true") {
+		identityHandler, err := handler.NewBehaviorSpecIdentityHandler()
+		if err != nil {
+			panic(err)
+		}
+		engine.GET("/.well-known/behavior-spec/identity", identityHandler)
+	}
 	// JAVA 对照: Spring Security LogoutFilter（logoutUrl "/logout"）
 	engine.POST("/logout", authH.Logout)
 
