@@ -73,6 +73,7 @@ if (redisOptions.Enabled)
         return ConnectionMultiplexer.Connect(redisConfiguration);
     });
     builder.Services.AddSingleton<ISharedJsonCache, SharedRedisJsonCache>();
+    builder.Services.AddSingleton<ICarInfoSnapshotReader, RuoYiRedisCarInfoSnapshotReader>();
     builder.Services.AddSingleton<IRedisCacheMonitorService, RedisCacheMonitorService>();
     builder.Services.AddScoped<ICarInfoRedisSnapshotRefresher, RuoYiRedisCarInfoSnapshotRefresher>();
     builder.Services.AddSingleton<ISysConfigCache, RuoYiRedisSysConfigCache>();
@@ -90,6 +91,7 @@ if (redisOptions.Enabled)
 else
 {
     builder.Services.AddSingleton<ISharedJsonCache, DisabledSharedJsonCache>();
+    builder.Services.AddSingleton<ICarInfoSnapshotReader, UnavailableCarInfoSnapshotReader>();
     builder.Services.AddSingleton<IRedisCacheMonitorService, DisabledRedisCacheMonitorService>();
     builder.Services.AddScoped<ICarInfoRedisSnapshotRefresher, DisabledCarInfoRedisSnapshotRefresher>();
     builder.Services.AddSingleton<ISysConfigCache, UnavailableSysConfigCache>();
@@ -326,6 +328,7 @@ builder.Services.AddSingleton<IFeatureSwitchService>(services =>
 builder.Services.AddSingleton<IServerMonitorService, ServerMonitorService>();
 builder.Services.AddScoped<TrafficDataQueryService>();
 builder.Services.AddScoped<BigScreenDataService>();
+builder.Services.AddScoped<BigScreenCarLocationService>();
 
 builder.Services.AddHealthChecks().AddCheck<DatabaseConnectivityHealthCheck>(
     "database-connectivity", failureStatus: HealthStatus.Unhealthy, tags: ["ready"]);
