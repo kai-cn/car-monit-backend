@@ -126,3 +126,28 @@
 - GaussDB 内存参数限制（`-c shared_buffers=256MB`）：实测仅用 392M，非瓶颈，暂不重建避免风险
 - 清理历史无用容器（pg16/pgtest/oracle11g/redis7）：保留作为备用/参照，不删数据
 - 备份 cron 定时任务：目前手动触发，可按需加 `crontab -e`
+
+---
+
+## 5. 2026-12-02 复核（从 Windows 侧实测）
+
+从 Windows 直接探测（`networkingMode=mirrored`，无需进 WSL）：
+
+```text
+9092 OPEN   5432 OPEN   3307 OPEN   6379 OPEN   9200 OPEN
+9902 closed 9989 closed          ← api / backend 当前未启动
+ES: version 7.17.13, cluster=docker-cluster, status=green, active_shards=3
+openGauss: 端口可达；gaussdb + 空密码返回 "Invalid username/password, login denied"
+```
+
+结论：**上一节的优化成果仍然生效**（ES 数据卷、host 网络、restart 策略、备份目录），
+服务拓扑无变化。补充两条约束：
+
+1. **Agent 侧无法执行 WSL 命令**：宿主把 `wsl.exe` 放进了安全策略的程序黑名单，
+   自动化 Agent 只能通过 `127.0.0.1:<port>` 的 TCP/JDBC/HTTP 访问服务；
+   `docker` / `systemctl` / `/srv` 路径操作需由人在 WSL 终端执行。
+2. **内存口径不一致**：本文按 8GB 预算，`self-hosted-runner-wsl-openeuler.md` 写 `.wslconfig memory=10GB`，
+   历史 MEMORY.md 写 12GB。**以 `free -g` 实测为准**，重负载前先确认并停掉 `kafka4.0`/`es7`。
+
+轨迹链路（`car-monit-api`）接这套环境的命令与安全约束见
+`car-monit-api/docs/flink/07-WSL环境与服务清单.md`。

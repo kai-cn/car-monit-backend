@@ -71,3 +71,25 @@
 - 云产物 native（368MB）vs 同版 JVM jar：7/7 端点字节级一致；native 启动 2.65s/305MB vs JVM 16.9s/598MB。
 - 凭据：本轮 Secrets 用测试值；**公开前必须外部轮换真实凭据**（见 09 号文档），轮换后用
   `D:/work/runtime-logs/update_gh_secrets.py` 更新。HTTPS git push 被网络重置，用 SSH:443 + deploy key。
+
+## WSL 环境事实（2026-12-02 复核，勿再写"本机没有环境"）
+
+**本机全部中间件都跑在 WSL2（`openEuler-24.03-LTS-SP4`，`networkingMode=mirrored`）**，
+Windows 侧 `127.0.0.1` 直达，不需要在 Windows 再装一套：
+
+| 服务 | 容器/单元 | 端口 | 库/用途 |
+|---|---|---|---|
+| openGauss 3.0 | `gauss3.0`（host 网络） | 5432 | api 主库 `RuoYi`（含 `jl_data01`） |
+| MySQL 8.0.30 | `mysql8.0`（host 网络） | 3307 | backend 主库 `carmonitdb` |
+| Redis 8.10.3 | `redis-single.service`（原生） | 6379 | 共享缓存/JWT |
+| Kafka 4.0 | `kafka4.0`（host 网络） | 9092 | `device-raw-data` |
+| Elasticsearch 7.17.13 | `es7`（host 网络） | 9200 | 流水/轨迹检索 |
+
+- 2026-12-02 19:00 实测：5 个端口全 OPEN；ES `cluster=green`、3 分片；
+  api(9902)/backend(9989) 未启动；openGauss 可达但需密码（空密码被拒）。
+- **Agent 沙箱把 `wsl.exe` 列入程序黑名单** → Agent 不能执行 `wsl -d ...`、`docker`、`systemctl`；
+  这类命令要用户代跑。TCP/JDBC/HTTP 访问 `127.0.0.1` 不受影响。
+- 内存口径三个文档不一致（8GB / 10GB / 12GB），**以 `free -g` 实测为准**；跑 native-image 或
+  大批量导入前先 `docker stop kafka4.0 es7`。
+- 完整清单与操作方式：`car-monit-api/docs/flink/07-WSL环境与服务清单.md`；
+  服务盘点与优化方案：本仓库 `docs/wsl-stateful-services-optimization.md`。
