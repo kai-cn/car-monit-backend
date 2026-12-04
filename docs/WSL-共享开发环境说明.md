@@ -20,7 +20,8 @@
 | WSL 内存 | `.wslconfig`: `memory=4GB`，`swap=4GB`，`processors=6` |
 | 网络模式 | `networkingMode=mirrored` + `dnsTunneling=true` + `firewall=true` + `autoProxy=false` |
 | 主机内存 | 14.8 GB，开机占用约 4 GB；WSL 内存不能设太大 |
-| 磁盘 | 1 TB，约 920 GB 可用 |
+| 物理磁盘（Windows） | **C: 200 GB，剩 5.9 GB**；**D: 275.7 GB，剩 36.8 GB**（`Get-CimInstance Win32_LogicalDisk` 实测，2026-12-04） |
+| WSL 虚拟磁盘 | `/dev/sdd` 显示 1007 GB / 可用 921 GB，但这是 WSL 的虚拟块设备，**不等于物理剩余**；C 盘仅剩 5.9 GB，大型构建/镜像注意控制 |
 
 **镜像网络关键规则**：
 
@@ -60,6 +61,21 @@
 |---|---|---|---|
 | `redis-single.service` | 6379 | `/srv/redis/etc/redis-single.conf`，`maxmemory 256mb`、`volatile-lru`、AOF everysec | `/srv/redis/data/single` (69M) |
 
+**Redis Cluster（备用，当前未运行）**：
+
+- 6 节点，端口 **7000–7005**，systemd 单元模板 `redis-cluster@.service`
+  （配置 `/srv/redis/etc/redis-cluster-%i.conf`，数据 `/srv/redis/data/cluster/`）
+- 当前状态：7000–7005 全部 closed；`redis-cluster@multi-user.service` 处于 failed
+  （历史误用 unit 名，正常应按端口启动 `redis-cluster@7000` … `@7005`）
+- 与单节点互斥（都用 6379 之外的端口，但脚本 `switch-redis-mode.sh` 会停/启对应模式）：
+
+  ```bash
+  bash runtime-logs/start-redis-cluster.sh       # 启动 6 节点
+  bash runtime-logs/stop-redis-cluster-default.sh # 停止
+  bash runtime-logs/switch-redis-mode.sh cluster  # 切到 cluster（会停 single/6379）
+  bash runtime-logs/switch-redis-mode.sh single   # 切回 single（当前模式）
+  ```
+
 ### 3.3 停止的容器（保留数据，按需启动）
 
 | 容器 | 用途 | 状态 |
@@ -68,7 +84,25 @@
 | `redis7` | Redis 容器版（与原生 6379 端口冲突，未用） | Created |
 | `k3d-v3-*`（4 个） | K3s 测试集群 | Exited；数据在 `k3d-v3` 网络与 volumes 中，**镜像模式不影响集群内部通信，但 Windows 访问 6443 受影响** |
 
-### 3.4 Windows 侧访问方式
+### 3.4 本地 Docker 镜像清单（2026-12-04 实测）
+
+| 镜像 | 大小 | 拉取时间 | 说明 |
+|---|---|---|---|
+| `docker.1ms.run/library/mysql:9.7.4.1` | 923 MB | 10 天前 | **新拉取**，MySQL 9.7（未创建容器） |
+| `docker.1ms.run/apecloud/opengauss:7.0.0` | 1.24 GB | 2 周前 | **新拉取**，计划迁移目标的 openGauss 7.0（未创建容器） |
+| `docker.1ms.run/library/mongo:9.0.8` | 1.13 GB | 3 周前 | **新拉取**，MongoDB 9.0（未创建容器） |
+| `postgres:16-alpine` | 295 MB | 3 周前 | pg16/pgtest 容器使用 |
+| `redis:7-alpine` | 39.6 MB | 3 周前 | redis7 容器（未运行） |
+| `apache/kafka:4.0.0` | 425 MB | 20 个月前 | kafka4.0 容器 |
+| `elasticsearch:7.17.13` | 623 MB | 3 年前 | es7 容器 |
+| `mysql:8.0.30` | 449 MB | 4 年前 | mysql8.0 容器 |
+| `enmotech/opengauss:3.0.0` | 480 MB | 4 年前 | gauss3.0 容器 |
+| `helowin/oracle_11g` | 6.85 GB | 10 年前 | oracle11g 容器 |
+| `k3d-io/k3d-tools/proxy:5.9.0`、`rancher/k3s:v1.35.5-k3s1` | 合计 ~350 MB | 6 个月前 | k3d 集群 |
+
+**重要**：新拉的 `mysql:9.7.4.1`、`opengauss:7.0.0`、`mongo:9.0.8` 只是镜像，未运行容器，不占用端口。
+
+### 3.5 Windows 侧访问方式
 
 | 服务 | Windows 地址 |
 |---|---|
@@ -147,5 +181,19 @@ bash runtime-logs/wsl-expose-ports-to-windows.sh
 bash runtime-logs/wsl-quick-check.sh
 bash runtime-logs/wsl-smoke-services.sh
 ```
+
+## 9. Windows 侧 runtime-logs（历史运维资料）
+
+WSL 内的 `runtime-logs/` 是仓库内的脚本/日志目录；**Windows 侧另有一套独立的历史运维资料**：
+
+| 项 | 值 |
+|---|---|
+| 路径 | `/mnt/d/work/runtime-logs/`（Windows: `D:\work\runtime-logs\`） |
+| 规模 | 474 个文件，约 222 MB |
+| 用途 | 早期 CI/CD、native/CICD 验证、parity 对比、Windows 侧推送脚本、token/凭据缓存、备份等 |
+| 典型内容 | `*-parity-compare.py`、`wsl-git-askpass.sh`、`wsl-commit-push-clean.sh`、`backend-ddl/`、`cicd-artifacts/`、`backup/`、`v3-*-token.txt` 等 |
+| 凭据 | 早期脚本引用 `D:\work\runtime-logs\gh_cred.py` / `.gh_token_cache`，但当前这些文件已不存在；**WSL 侧的凭据以 `runtime-logs/gh_cred.py` 与 `~/.config/gh/hosts.yml` 为准** |
+
+**使用原则**：Windows 侧 runtime-logs 是历史归档，只读参考即可；新脚本统一放 WSL 仓库的 `runtime-logs/`，避免两套路径漂移。如需复用 Windows 侧脚本，先确认其引用的路径与凭据是否仍有效。
 
 更详细的历史排障记录见 `.workbuddy/memory/2026-11-30.md` 与各专题文档（`wsl-stateful-services-optimization.md`、`wsl-oracle-k3d.md` 等）。
