@@ -207,28 +207,6 @@
                 <version>${shardingsphere.version}</version>
             </dependency>
 
-
-            <!-- Kafka -->
-
-            <!-- Elasticsearch -->
-            <dependency>
-                <groupId>org.elasticsearch</groupId>
-                <artifactId>elasticsearch</artifactId>
-                <version>${elasticsearch.version}</version>
-            </dependency>
-            <dependency>
-                <groupId>org.elasticsearch.client</groupId>
-                <artifactId>elasticsearch-rest-high-level-client</artifactId>
-                <version>${elasticsearch.version}</version>
-            </dependency>
-
-            <!-- ShardingSphere 分表中间件 -->
-            <dependency>
-                <groupId>org.apache.shardingsphere</groupId>
-                <artifactId>shardingsphere-jdbc-core-spring-boot-starter</artifactId>
-                <version>${shardingsphere.version}</version>
-            </dependency>
-
             <!-- 单元测试：JUnit 5（Java 8 兼容） -->
             <dependency>
                 <groupId>org.junit.jupiter</groupId>
