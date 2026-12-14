@@ -1,0 +1,1 @@
+{"job":"car-warning","ok":true,"startedAt":1797264319336,"finishedAt":1797264319366,"durationMs":30,"detail":{"fetched":3,"outboxInserted":3,"watermarkFrom":"2026-12-14 00:05:19#0","watermarkTo":"2026-12-14 18:02:00#103","costMs":28}}

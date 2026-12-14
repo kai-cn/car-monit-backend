@@ -225,6 +225,8 @@
         <module>ruoyi-quartz</module>
         <module>ruoyi-generator</module>
         <module>ruoyi-common</module>
+        <!-- T-11：DWS 预聚合独立部署单元。不依赖任何 ruoyi 模块，可单独构建/部署。 -->
+        <module>dws-worker</module>
     </modules>
     <packaging>pom</packaging>
 

@@ -1,0 +1,1 @@
+{"job":"aggregate","ok":true,"startedAt":1797264311109,"finishedAt":1797264311641,"durationMs":532,"detail":{"escapeRows":5,"incomeRows":2,"warningRows":4,"escapeDates":["2026-12-12","2026-12-13"],"incomeDates":["2026-12-12","2026-12-13"],"warningDates":["2026-12-12","2026-12-13","2026-12-14"],"windowStart":"2026-12-12 00:00:00","windowEnd":"2026-12-14 23:59:59","costMs":529}}

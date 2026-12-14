@@ -1,0 +1,6 @@
+dws_job_runs_total{job="plate-color",outcome="success",} 2.0
+dws_job_runs_total{job="aggregate",outcome="success",} 7.0
+dws_job_runs_total{job="car-warning",outcome="success",} 2.0
+dws_job_last_success_timestamp_seconds{job="car-warning",} 1.797264319388E9
+dws_job_last_success_timestamp_seconds{job="plate-color",} 1.797264319838E9
+dws_job_last_success_timestamp_seconds{job="aggregate",} 1.79726431931E9

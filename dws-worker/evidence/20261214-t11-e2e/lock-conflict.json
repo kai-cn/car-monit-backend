@@ -1,0 +1,1 @@
+{"error":"作业 aggregate 正被实例 ghost-host/1/deadbeef 执行（单写入者锁未释放）","job":"aggregate","owner":"ghost-host/1/deadbeef"}

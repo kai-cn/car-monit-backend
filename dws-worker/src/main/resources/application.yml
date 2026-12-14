@@ -1,0 +1,72 @@
+server:
+  port: ${DWS_WORKER_PORT:8091}
+  shutdown: graceful
+
+spring:
+  application:
+    name: dws-worker
+  main:
+    banner-mode: off
+  jackson:
+    default-property-inclusion: non_null
+
+dws:
+  worker:
+    # 目标 schema。**不能硬编码 jl_data01**：多环境（jl_e2e / jl_data01）共存时，
+    # 写错 schema 不会报错，只会"写成功但没人读得到"——T-11 e2e 就踩过。
+    schema: ${DWS_WORKER_SCHEMA:jl_data01}
+    lock:
+      enabled: true
+      # 锁 TTL 必须大于单次作业最长耗时，否则作业还在跑锁就过期，第二个实例会进来。
+      # 3 张表 × 2 天回填实测 < 30 s，900 s 留足余量。
+      ttl-seconds: 900
+    admin:
+      # 管理端点令牌。配置后必须带 X-Admin-Token；不配置时**默认拒绝**，
+      # 避免"忘了配就等于对外开放一个能触发全量回填的接口"。
+      token: ${DWS_WORKER_ADMIN_TOKEN:}
+      allow-anonymous: ${DWS_WORKER_ADMIN_ANONYMOUS:false}
+    jobs:
+      aggregate:
+        enabled: ${DWS_JOB_AGGREGATE_ENABLED:true}
+        interval-ms: 600000
+        lookback-days: 2
+      car-warning:
+        enabled: ${DWS_JOB_CAR_WARNING_ENABLED:false}
+        interval-ms: 30000
+        # 首次运行（无水位）时回看的窗口。生产默认 7 天；e2e 用 1 天把"窗口内恰好 3 条"做成可断言的事实。
+        lookback-days: ${DWS_JOB_CAR_WARNING_LOOKBACK_DAYS:7}
+        batch-size: 500
+      plate-color:
+        enabled: ${DWS_JOB_PLATE_COLOR_ENABLED:true}
+        interval-ms: 300000
+        dict-type: plate_color
+  # 源库：MySQL carmonitdb（业务事实源）。**只有本进程连它**，API 进程不再连。
+  source:
+    url: ${CARMONIT_MYSQL_URL:jdbc:mysql://127.0.0.1:3307/carmonitdb?useUnicode=true&characterEncoding=utf8&useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=Asia/Shanghai&connectTimeout=3000&socketTimeout=30000}
+    username: ${CARMONIT_MYSQL_USERNAME:}
+    password: ${CARMONIT_MYSQL_PASSWORD:}
+    maximum-pool-size: 4
+  # 目标库：GaussDB / PostgreSQL（查询侧 DWS）
+  target:
+    url: ${DWS_TARGET_URL:jdbc:postgresql://127.0.0.1:5432/postgres}
+    username: ${DWS_TARGET_USERNAME:postgres}
+    password: ${DWS_TARGET_PASSWORD:}
+    maximum-pool-size: 4
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,metrics,info,prometheus
+  endpoint:
+    health:
+      show-details: always
+      probes:
+        enabled: true
+  health:
+    defaults:
+      enabled: true
+
+logging:
+  level:
+    com.ruoyi.dws: INFO

@@ -1,0 +1,117 @@
+# dws-worker 部署清单（Kubernetes）
+#
+# 为什么是 2 副本：单写入者靠**数据库锁**保证，不靠副本数=1。
+# 副本数=1 的话，滚动发布期间必然有一个空窗；2 副本可以做到"新的起来了、旧的才退"。
+# 代价是被挡下的那个副本会每轮打一条 "本轮跳过" 日志——这是预期行为，不是故障。
+#
+# 必须与 API 分账号：
+#   dws_worker 账号：jl_data01.dws_* / search_sync_outbox / dim_plate_color 的 INSERT/DELETE，
+#                    以及 carmonitdb 的 SELECT；
+#   API 账号：jl_data01 只读（dws_* 与 outbox），**没有任何 MySQL 权限**。
+# 账号不分，"API 无 MySQL 连接"就只是代码层面的约定，运维一条 GRANT 就能破。
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: dws-worker
+  labels:
+    app: dws-worker
+spec:
+  replicas: 2
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxUnavailable: 0
+      maxSurge: 1
+  selector:
+    matchLabels:
+      app: dws-worker
+  template:
+    metadata:
+      labels:
+        app: dws-worker
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "8091"
+        prometheus.io/path: "/actuator/prometheus"
+    spec:
+      terminationGracePeriodSeconds: 30
+      containers:
+        - name: dws-worker
+          image: car-monit/dws-worker:1.0.0
+          ports:
+            - name: http
+              containerPort: 8091
+          env:
+            - name: DWS_WORKER_SCHEMA
+              value: jl_data01
+            - name: CARMONIT_MYSQL_URL
+              valueFrom:
+                secretKeyRef:
+                  name: dws-worker-secret
+                  key: mysql-url
+            - name: CARMONIT_MYSQL_USERNAME
+              valueFrom:
+                secretKeyRef:
+                  name: dws-worker-secret
+                  key: mysql-username
+            - name: CARMONIT_MYSQL_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: dws-worker-secret
+                  key: mysql-password
+            - name: DWS_TARGET_URL
+              valueFrom:
+                secretKeyRef:
+                  name: dws-worker-secret
+                  key: target-url
+            - name: DWS_TARGET_USERNAME
+              valueFrom:
+                secretKeyRef:
+                  name: dws-worker-secret
+                  key: target-username
+            - name: DWS_TARGET_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: dws-worker-secret
+                  key: target-password
+            - name: DWS_WORKER_ADMIN_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: dws-worker-secret
+                  key: admin-token
+          resources:
+            requests:
+              cpu: 200m
+              memory: 512Mi
+            limits:
+              cpu: "2"
+              memory: 1Gi
+          # 存活探针只看进程；就绪探针看目标库。目标库短暂不可达时 Pod 不该被重启，
+          # 但也不该接流量（管理端点会 500）——readiness 正好表达这个语义。
+          livenessProbe:
+            httpGet:
+              path: /actuator/health/liveness
+              port: http
+            initialDelaySeconds: 30
+            periodSeconds: 20
+            failureThreshold: 3
+          readinessProbe:
+            httpGet:
+              path: /actuator/health/readiness
+              port: http
+            initialDelaySeconds: 10
+            periodSeconds: 10
+            failureThreshold: 3
+---
+# 只需要被 API/运维访问管理端点，不对外暴露
+apiVersion: v1
+kind: Service
+metadata:
+  name: dws-worker
+spec:
+  selector:
+    app: dws-worker
+  ports:
+    - name: http
+      port: 8091
+      targetPort: http
