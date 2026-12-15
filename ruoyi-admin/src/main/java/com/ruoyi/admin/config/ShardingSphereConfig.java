@@ -49,6 +49,15 @@ public class ShardingSphereConfig {
     private String driverClassName;
 
     /**
+     * 雪花 ID 的 worker_id（0..1023）。
+     * <p>
+     * 多实例部署必须每个实例不同（用配置 {@code sharding.worker-id} 或环境变量
+     * {@code SHARDING_WORKER_ID} 注入）；硬编码同一个值会在同一毫秒产生重复 ID。
+     */
+    @Value("${sharding.worker-id:${SHARDING_WORKER_ID:1}}")
+    private int shardingWorkerId;
+
+    /**
      * 创建ShardingSphere数据源
      * <p>
      * 只对配置了分表规则的表应用分片逻辑，其他表直接路由到默认数据源
@@ -132,8 +141,13 @@ public class ShardingSphereConfig {
 
         // ========== 2. 配置主键生成策略 ==========
         Map<String, AlgorithmConfiguration> keyGenerators = new HashMap<>();
+        if (shardingWorkerId < 0 || shardingWorkerId > 1023) {
+            throw new IllegalStateException(
+                    "sharding.worker-id 必须在 0..1023 之间，当前=" + shardingWorkerId);
+        }
         Properties snowflakeProps = new Properties();
-        snowflakeProps.put("worker-id", "1");
+        // 不能写死 "1"：多副本共用同一个 worker_id 会在同一毫秒产出相同 ID
+        snowflakeProps.put("worker-id", String.valueOf(shardingWorkerId));
         AlgorithmConfiguration snowflakeKeyGeneratorConfig = new AlgorithmConfiguration("SNOWFLAKE", snowflakeProps);
         keyGenerators.put("snowflake", snowflakeKeyGeneratorConfig);
         shardingRuleConfig.setKeyGenerators(keyGenerators);

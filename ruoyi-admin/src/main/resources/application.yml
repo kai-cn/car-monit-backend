@@ -359,3 +359,8 @@ snapshot:
       table-prefix: ods_rt_szdn_snapshot_flow_
       sharding-field: snapshottime
       sharding-type: month
+
+# 分表 + 雪花 ID 配置。worker-id 多实例必须唯一（0..1023），
+# 可用环境变量 SHARDING_WORKER_ID 覆盖；不要所有实例都用同一个值。
+sharding:
+  worker-id: ${SHARDING_WORKER_ID:1}
