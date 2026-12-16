@@ -1,6 +1,6 @@
 # @description 排除 runtime-logs 下的运行产物与大文件，只保留脚本、证据、yml、md 等可审计文本。
 # @author Tencent Hunyuan Hy
-# @date 2026-11-22
+# @date 2026-12-16 16:28:00
 # @usage Git 自动读取；无需手动执行。
 # @dependencies Git。
 *.jar
@@ -35,3 +35,6 @@ wsl-jars/
 *.pid
 *.out
 *.err
+# NOTE: MySQL 迁移产物：dump 体积 46M 且含业务数据，不纳入 git；脚本与证据文本保留。
+carmonitdb-mysql8.sql
+.rowcount-gen.sql

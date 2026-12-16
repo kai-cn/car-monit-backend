@@ -1,0 +1,24 @@
+MODE=原始 URL=jdbc:p6spy:mysql://127.0.0.1:3308/carmonitdb?useUnicode=true&characterEncoding=utf8&zeroDateTimeBehavior=convertToNull&useSSL=true&serverTimezone=GMT%2B8&allowMultiQueries=true TIME=2026-12-16 16:22:03
+BACKEND_PID=182806
+STARTED_AFTER=23s
+READY=1
+=== /captchaImage (HTTP) ===
+HTTP_CODE=200
+BODY_HEAD={"msg":"操作成功","img":"/9j/4AAQSkZJRgABAgAAAQABAAD/2wBDAAgGBgcGBQgHBwcJCQgKDBQNDAsLDBkSEw8UHRofHh0aHBwgJC4nICIsIxw
+=== /getInfo (未认证预期 401) ===
+HTTP_CODE=200
+BODY_HEAD={"msg":"请求访问：/getInfo，认证失败，无法访问系统资源","code":401}
+=== 直连 MySQL9 校验业务表读取 ===
+1
+=== MySQL9 processlist 中 carmonitdb 连接数 ===
+5
+=== 启动日志关键行 ===
+21:16:22:06,274 |-INFO in ch.qos.logback.core.joran.action.AppenderAction - Naming appender as [file_error]
+23:16:22:06,275 |-INFO in c.q.l.core.rolling.TimeBasedRollingPolicy@237061348 - Will use the pattern /home/ruoyi/logs/sys-error.%d{yyyy-MM-dd}.%i.log for the active file
+24:16:22:06,275 |-INFO in ch.qos.logback.core.rolling.SizeAndTimeBasedFNATP@6477463f - The date pattern is 'yyyy-MM-dd' from file name pattern '/home/ruoyi/logs/sys-error.%d{yyyy-MM-dd}.%i.log'.
+30:16:22:06,278 |-INFO in ch.qos.logback.core.rolling.RollingFileAppender[file_error] - Active log file name: /home/ruoyi/logs/sys-error.log
+31:16:22:06,278 |-INFO in ch.qos.logback.core.rolling.RollingFileAppender[file_error] - File property is set to [/home/ruoyi/logs/sys-error.log]
+56:16:22:06,284 |-INFO in ch.qos.logback.core.joran.action.AppenderRefAction - Attaching appender named [file_error] to Logger[com.ruoyi]
+70:16:22:06,284 |-INFO in ch.qos.logback.core.joran.action.AppenderRefAction - Attaching appender named [file_error] to Logger[ROOT]
+1066:16:22:27.085 [main] INFO  [] c.r.RuoYiApplication - Started RuoYiApplication in 20.71 seconds (JVM running for 21.329)
+CLEANUP_DONE
