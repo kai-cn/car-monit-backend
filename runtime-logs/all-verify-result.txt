@@ -1,0 +1,36 @@
+=== DB LIST DIFF ===
+DB_LIST_IDENTICAL count=33
+=== PER-DB TABLE ROWCOUNTS ===
+OK   acme_prod tables=430 rows=0
+OK   admin.net tables=56 rows=1318
+OK   aiotqrd_admin tables=185 rows=230006
+OK   aiotqrd_nacos tables=12 rows=19
+OK   aymssaas tables=34 rows=273
+OK   bootstrapadmin tables=20 rows=239
+OK   carmonitdb tables=89 rows=63086
+OK   diyueframe tables=40 rows=501
+OK   dzcg_pro tables=110 rows=17330
+OK   fx_framedbnew tables=188 rows=177731
+OK   goadmin tables=22 rows=266
+OK   jszydbnew tables=68 rows=48051
+OK   lamp_none tables=37 rows=1036
+OK   nacos_config tables=12 rows=484
+OK   netcoredev tables=33 rows=1286
+OK   openauthdb tables=28 rows=686
+OK   pmpx tables=19 rows=491
+OK   pmpx_ac tables=26 rows=37
+OK   pmpx_app tables=6 rows=24
+OK   pmpx_bi tables=16 rows=1187
+OK   pmpx_codegen tables=3 rows=4
+OK   pmpx_config tables=12 rows=17
+OK   pmpx_job tables=21 rows=1
+OK   pmpx_mp tables=6 rows=0
+OK   pmpx_pay tables=6 rows=1
+OK   pmpx_report tables=17 rows=143
+OK   ruoyi-vue-pro tables=128 rows=1922
+OK   rvsystem tables=67 rows=770
+OK   smart_work tables=83 rows=0
+OK   tylc tables=45 rows=2743
+OK   vote tables=13 rows=75
+OK   wzgl tables=83 rows=23709
+=== DONE ===

@@ -1,6 +1,6 @@
-MODE=原始 URL=jdbc:p6spy:mysql://127.0.0.1:3308/carmonitdb?useUnicode=true&characterEncoding=utf8&zeroDateTimeBehavior=convertToNull&useSSL=true&serverTimezone=GMT%2B8&allowMultiQueries=true TIME=2026-12-16 16:22:03
-BACKEND_PID=182806
-STARTED_AFTER=23s
+MODE=原始 URL=jdbc:p6spy:mysql://127.0.0.1:3308/carmonitdb?useUnicode=true&characterEncoding=utf8&zeroDateTimeBehavior=convertToNull&useSSL=true&serverTimezone=GMT%2B8&allowMultiQueries=true TIME=2026-12-16 16:41:01
+BACKEND_PID=209794
+STARTED_AFTER=22s
 READY=1
 === /captchaImage (HTTP) ===
 HTTP_CODE=200
@@ -13,12 +13,12 @@ BODY_HEAD={"msg":"请求访问：/getInfo，认证失败，无法访问系统资
 === MySQL9 processlist 中 carmonitdb 连接数 ===
 5
 === 启动日志关键行 ===
-21:16:22:06,274 |-INFO in ch.qos.logback.core.joran.action.AppenderAction - Naming appender as [file_error]
-23:16:22:06,275 |-INFO in c.q.l.core.rolling.TimeBasedRollingPolicy@237061348 - Will use the pattern /home/ruoyi/logs/sys-error.%d{yyyy-MM-dd}.%i.log for the active file
-24:16:22:06,275 |-INFO in ch.qos.logback.core.rolling.SizeAndTimeBasedFNATP@6477463f - The date pattern is 'yyyy-MM-dd' from file name pattern '/home/ruoyi/logs/sys-error.%d{yyyy-MM-dd}.%i.log'.
-30:16:22:06,278 |-INFO in ch.qos.logback.core.rolling.RollingFileAppender[file_error] - Active log file name: /home/ruoyi/logs/sys-error.log
-31:16:22:06,278 |-INFO in ch.qos.logback.core.rolling.RollingFileAppender[file_error] - File property is set to [/home/ruoyi/logs/sys-error.log]
-56:16:22:06,284 |-INFO in ch.qos.logback.core.joran.action.AppenderRefAction - Attaching appender named [file_error] to Logger[com.ruoyi]
-70:16:22:06,284 |-INFO in ch.qos.logback.core.joran.action.AppenderRefAction - Attaching appender named [file_error] to Logger[ROOT]
-1066:16:22:27.085 [main] INFO  [] c.r.RuoYiApplication - Started RuoYiApplication in 20.71 seconds (JVM running for 21.329)
+21:16:41:04,363 |-INFO in ch.qos.logback.core.joran.action.AppenderAction - Naming appender as [file_error]
+23:16:41:04,364 |-INFO in c.q.l.core.rolling.TimeBasedRollingPolicy@237061348 - Will use the pattern /home/ruoyi/logs/sys-error.%d{yyyy-MM-dd}.%i.log for the active file
+24:16:41:04,365 |-INFO in ch.qos.logback.core.rolling.SizeAndTimeBasedFNATP@6477463f - The date pattern is 'yyyy-MM-dd' from file name pattern '/home/ruoyi/logs/sys-error.%d{yyyy-MM-dd}.%i.log'.
+30:16:41:04,367 |-INFO in ch.qos.logback.core.rolling.RollingFileAppender[file_error] - Active log file name: /home/ruoyi/logs/sys-error.log
+31:16:41:04,367 |-INFO in ch.qos.logback.core.rolling.RollingFileAppender[file_error] - File property is set to [/home/ruoyi/logs/sys-error.log]
+56:16:41:04,377 |-INFO in ch.qos.logback.core.joran.action.AppenderRefAction - Attaching appender named [file_error] to Logger[com.ruoyi]
+70:16:41:04,378 |-INFO in ch.qos.logback.core.joran.action.AppenderRefAction - Attaching appender named [file_error] to Logger[ROOT]
+1066:16:41:24.584 [main] INFO  [] c.r.RuoYiApplication - Started RuoYiApplication in 20.076 seconds (JVM running for 20.843)
 CLEANUP_DONE
