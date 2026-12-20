@@ -1,0 +1,5 @@
+# /root/.local/share/mise/installs/java/temurin-8.0.504+1/bin/java -Duser.timezone=Asia/Shanghai -cp ... Main throughput
+# 2026-12-20T17:42:24+08:00
+MODE=throughput JVM_TZ=Asia/Shanghai nowShanghai=2026-12-20 17:42:24
+[H] 1200 pending rows, run1={fetched=500, outboxInserted=500, watermarkFrom=2026-12-13 17:42:30#0, watermarkTo=2026-12-20 12:50:45#500, costMs=376}
+[H] run2={fetched=500, outboxInserted=500, watermarkFrom=2026-12-20 12:50:45#500, watermarkTo=2026-12-20 12:59:05#1000, costMs=197}

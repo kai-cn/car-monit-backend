@@ -1,0 +1,6 @@
+# /root/.local/share/mise/installs/java/temurin-8.0.504+1/bin/java -Duser.timezone=UTC -cp ... Main warning
+# 2026-12-20T17:41:42+08:00
+MODE=warning JVM_TZ=UTC nowShanghai=2026-12-20 17:41:43
+[C] run1={fetched=1, outboxInserted=1, watermarkFrom=2026-12-14 01:41:44#0, watermarkTo=2026-12-21 07:41:44#101, costMs=104}
+[C] run2={fetched=0, outboxInserted=0, watermarkFrom=2026-12-21 07:41:44#101, watermarkTo=2026-12-21 07:41:44#101, costMs=18}  (row 102 update_time=2026-12-20 16:41:44, 1h after watermark)
+[C] checkpoint=[{table_name=carmonitdb.car_warning_info, last_event_id=101, last_event_time=2026-12-20 23:41:44.0, updated_at=2026-12-20 09:41:44.381562}]

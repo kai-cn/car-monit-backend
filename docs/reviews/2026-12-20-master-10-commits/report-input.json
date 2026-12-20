@@ -1,0 +1,648 @@
+{
+  "overview": {
+    "shortTitle": "dws-worker 迁写落地（实测修订）",
+    "title": "T-11 迁写：dws-worker 独立写入进程（含实机验证）",
+    "summary": "原先在 API 进程内完成的三类 MySQL 读取与 DWS 写入，改由新增的 dws-worker 独立进程执行；同一作业的并发写入由目标库行锁裁决。本次同时把分表雪花 worker-id 改为可配置，并删除已迁移到 Python 的死代码。报告结论已用真实构建、17 个单测、MariaDB 10.11 与 PostgreSQL 16 实测复核。",
+    "intent": "推断目的：满足 M5-B 验收——API 进程不再连接 MySQL、写入由独立部署单元承担、同一作业同一时刻只有一个写入者；并消除多实例共用硬编码雪花 worker-id 的重复 ID 风险。",
+    "impacts": [
+      {
+        "title": "写入拓扑",
+        "description": "dws_* 日聚合、car_warning 变更投递、车牌颜色字典三类写入从 API 进程迁到独立进程，API 只保留读路径。",
+        "changeIndexes": [
+          0
+        ]
+      },
+      {
+        "title": "部署与运维",
+        "description": "新增独立镜像、K8s 清单、管理端点与 Prometheus 指标，副本数 2 由数据库锁协调。",
+        "changeIndexes": [
+          1
+        ]
+      },
+      {
+        "title": "分表主键",
+        "description": "雪花算法 worker-id 从硬编码 1 改为配置/环境变量注入，并增加 0..1023 范围校验。",
+        "changeIndexes": [
+          3
+        ]
+      },
+      {
+        "title": "代码清理",
+        "description": "删除无引用的 SnapshotFlowEnhancedService，并去掉根 pom 中重复的 ES/ShardingSphere 依赖声明。",
+        "changeIndexes": [
+          4
+        ]
+      }
+    ]
+  },
+  "changes": [
+    {
+      "title": "dws-worker 独立进程与三个作业",
+      "description": "新增模块把 API 进程里的三处 MySQL 读写搬到独立进程：aggregate 把 car_except_record / car_confim_free / car_aduit_free / car_warning_info 按日聚合写三张 dws_*_daily；car-warning 用复合游标 (update_time, id) 把 car_warning_info 变更投递到 search_sync_outbox；plate-color 把 sys_dict_* 同步到 dim_plate_color。JobExecutor 统一执行 锁→作业→记录状态→指标→释放，SingleWriterLock 用目标库 dws_worker_lock 行锁决定唯一执行者。",
+      "paths": [
+        "dws-worker/src/main/java/com/ruoyi/dws/worker/job/DwsAggregateJob.java",
+        "dws-worker/src/main/java/com/ruoyi/dws/worker/job/CarWarningSyncJob.java",
+        "dws-worker/src/main/java/com/ruoyi/dws/worker/job/PlateColorDictJob.java",
+        "dws-worker/src/main/java/com/ruoyi/dws/worker/core/SingleWriterLock.java",
+        "dws-worker/src/main/java/com/ruoyi/dws/worker/job/JobExecutor.java",
+        "dws-worker/src/main/java/com/ruoyi/dws/worker/job/JobScheduler.java",
+        "dws-worker/src/main/java/com/ruoyi/dws/worker/web/AdminController.java",
+        "dws-worker/src/main/java/com/ruoyi/dws/worker/support/TimeUtils.java"
+      ],
+      "isCore": true,
+      "attention": "must-read",
+      "attentionReason": "三个作业的时间窗口、锁 TTL 与水印推进直接决定数据是否完整，需要按读取步骤逐段核对。",
+      "readingSteps": [
+        {
+          "title": "先看聚合作业的时间窗口与幂等删除",
+          "description": "defaultWindow 生成滚动窗口；deleteByDates 按整个 stat_date 删除后，再插入本次窗口算出的聚合。",
+          "focus": "窗口起点是否对齐自然日，删除范围与插入范围是否一致。",
+          "locations": [
+            {
+              "path": "dws-worker/src/main/java/com/ruoyi/dws/worker/job/DwsAggregateJob.java",
+              "side": "right",
+              "startLine": 181,
+              "endLine": 185
+            },
+            {
+              "path": "dws-worker/src/main/java/com/ruoyi/dws/worker/job/DwsAggregateJob.java",
+              "side": "right",
+              "startLine": 129,
+              "endLine": 132
+            }
+          ]
+        },
+        {
+          "title": "再看执行外壳与锁",
+          "description": "JobExecutor 取锁后执行、finally 释放；SingleWriterLock 用数据库 now() 计算过期时间。",
+          "focus": "锁的 TTL 与作业实际时长上限，失败路径是否释放。",
+          "locations": [
+            {
+              "path": "dws-worker/src/main/java/com/ruoyi/dws/worker/core/SingleWriterLock.java",
+              "side": "right",
+              "startLine": 70,
+              "endLine": 100
+            },
+            {
+              "path": "dws-worker/src/main/java/com/ruoyi/dws/worker/job/JobExecutor.java",
+              "side": "right",
+              "startLine": 33,
+              "endLine": 53
+            }
+          ]
+        },
+        {
+          "title": "核对变更采集的水位与 outbox 写入",
+          "description": "读取复合游标、批量插入 outbox、再推进 checkpoint，三步的顺序决定重复与丢失的边界。",
+          "focus": "两步写入是否原子，时间参数在容器时区下的取值。",
+          "locations": [
+            {
+              "path": "dws-worker/src/main/java/com/ruoyi/dws/worker/job/CarWarningSyncJob.java",
+              "side": "right",
+              "startLine": 71,
+              "endLine": 96
+            },
+            {
+              "path": "dws-worker/src/main/java/com/ruoyi/dws/worker/job/CarWarningSyncJob.java",
+              "side": "right",
+              "startLine": 129,
+              "endLine": 134
+            }
+          ]
+        },
+        {
+          "title": "看字典与调度入口",
+          "description": "plate-color 在源库为空时保留旧版本；三个 @Scheduled 使用 fixedDelay，被锁挡下的轮次只记日志。",
+          "focus": "作业开关默认值与调度周期是否匹配生产预期。",
+          "locations": [
+            {
+              "path": "dws-worker/src/main/java/com/ruoyi/dws/worker/job/PlateColorDictJob.java",
+              "side": "right",
+              "startLine": 57,
+              "endLine": 107
+            },
+            {
+              "path": "dws-worker/src/main/java/com/ruoyi/dws/worker/job/JobScheduler.java",
+              "side": "right",
+              "startLine": 38,
+              "endLine": 83
+            }
+          ]
+        },
+        {
+          "title": "看时间口径",
+          "description": "TimeUtils 以 Asia/Shanghai 构造 JDBC Timestamp/Date，供源库查询与目标库写入共用。",
+          "focus": "与 JVM 默认时区、JDBC 连接时区的关系。",
+          "locations": [
+            {
+              "path": "dws-worker/src/main/java/com/ruoyi/dws/worker/support/TimeUtils.java",
+              "side": "right",
+              "startLine": 38,
+              "endLine": 45
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "title": "构建、配置与部署物",
+      "description": "dws-worker 使用独立 pom（Spring Boot 2.7.18 / Java 8）打可执行 fat jar，新增多阶段 Dockerfile 与 K8s 清单；application.yml 把 schema、锁 TTL、作业开关、两套数据源和 actuator 暴露统一为环境变量。根 pom 注册新模块。",
+      "paths": [
+        "dws-worker/pom.xml",
+        "dws-worker/src/main/java/com/ruoyi/dws/worker/config/DwsWorkerProperties.java",
+        "dws-worker/src/main/resources/application.yml",
+        "docker/dws-worker.Dockerfile",
+        "deploy/dws-worker.yaml",
+        "pom.xml"
+      ],
+      "isCore": false,
+      "attention": "must-read",
+      "attentionReason": "镜像构建上下文与部署清单的开关/账号决定这套迁写能否真正跑起来。",
+      "readingSteps": [
+        {
+          "title": "核对镜像构建上下文",
+          "description": "构建阶段先复制根 pom 与模块 pom，再复制源码并执行 package。",
+          "focus": "根 pom 声明的其他模块在构建阶段是否可见。",
+          "locations": [
+            {
+              "path": "docker/dws-worker.Dockerfile",
+              "side": "right",
+              "startLine": 13,
+              "endLine": 21
+            }
+          ]
+        },
+        {
+          "title": "核对部署清单的 env 与权限说明",
+          "description": "清单声明 2 副本、探针与 7 个 secret 环境变量；文件头注释给出 dws_worker 账号的授权范围。",
+          "focus": "作业开关是否与代码默认值一致，账号权限是否覆盖运行期 SQL。",
+          "locations": [
+            {
+              "path": "deploy/dws-worker.yaml",
+              "side": "right",
+              "startLine": 44,
+              "endLine": 81
+            }
+          ]
+        },
+        {
+          "title": "核对配置默认值",
+          "description": "schema 默认 jl_data01、锁 TTL 900 秒、car-warning 默认关闭、批大小 500。",
+          "focus": "哪些默认值会直接影响生产行为。",
+          "locations": [
+            {
+              "path": "dws-worker/src/main/resources/application.yml",
+              "side": "right",
+              "startLine": 13,
+              "endLine": 54
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "title": "e2e 证据与单元测试",
+      "description": "run-e2e.sh 起 MySQL 8 与 PostgreSQL 16 两个容器，重置库、灌种子、启动两个 worker 实例，用 18 条断言覆盖聚合正确性/幂等、静态与并发锁冲突、复合游标、字典、健康与指标；单测覆盖执行外壳、管理端点、schema 校验与时间工具。本次实机执行单测 17/17 通过。",
+      "paths": [
+        "dws-worker/scripts/run-e2e.sh",
+        "dws-worker/src/test/java/com/ruoyi/dws/worker/job/JobExecutorTest.java",
+        "dws-worker/src/test/java/com/ruoyi/dws/worker/web/AdminControllerTest.java",
+        "dws-worker/src/test/java/com/ruoyi/dws/worker/support/TimeUtilsTest.java"
+      ],
+      "isCore": false,
+      "attention": "normal",
+      "readingSteps": [
+        {
+          "title": "看 e2e 的触发方式与断言",
+          "description": "e2e 关闭三个定时作业，全部通过管理端点手工触发，聚合使用显式日对齐窗口。",
+          "focus": "哪些生产路径没有被覆盖。",
+          "locations": [
+            {
+              "path": "dws-worker/scripts/run-e2e.sh",
+              "side": "right",
+              "startLine": 118,
+              "endLine": 121
+            },
+            {
+              "path": "dws-worker/scripts/run-e2e.sh",
+              "side": "right",
+              "startLine": 157,
+              "endLine": 161
+            }
+          ]
+        },
+        {
+          "title": "看单测覆盖的边界",
+          "description": "JobExecutorTest 用 mock 锁验证三条不变量；TimeUtilsTest 断言 Timestamp 与自身构造一致。",
+          "focus": "测试能否发现时区相关的绑定差异。",
+          "locations": [
+            {
+              "path": "dws-worker/src/test/java/com/ruoyi/dws/worker/job/JobExecutorTest.java",
+              "side": "right",
+              "startLine": 42,
+              "endLine": 85
+            },
+            {
+              "path": "dws-worker/src/test/java/com/ruoyi/dws/worker/support/TimeUtilsTest.java",
+              "side": "right",
+              "startLine": 21,
+              "endLine": 25
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "title": "分表雪花 worker-id 可配置",
+      "description": "ShardingSphereConfig 的 SNOWFLAKE 主键生成器不再写死 worker-id=1，改为读取 sharding.worker-id / SHARDING_WORKER_ID，并在 0..1023 之外启动失败；application.yml 增加同名配置项。",
+      "paths": [
+        "ruoyi-admin/src/main/java/com/ruoyi/admin/config/ShardingSphereConfig.java",
+        "ruoyi-admin/src/main/resources/application.yml"
+      ],
+      "isCore": false,
+      "attention": "normal",
+      "readingSteps": [
+        {
+          "title": "核对占位符与范围校验",
+          "description": "嵌套占位符先取 sharding.worker-id，再退回环境变量与 1。",
+          "focus": "默认值在多副本下仍相同，配置是否会被强制。",
+          "locations": [
+            {
+              "path": "ruoyi-admin/src/main/java/com/ruoyi/admin/config/ShardingSphereConfig.java",
+              "side": "right",
+              "startLine": 51,
+              "endLine": 58
+            },
+            {
+              "path": "ruoyi-admin/src/main/java/com/ruoyi/admin/config/ShardingSphereConfig.java",
+              "side": "right",
+              "startLine": 142,
+              "endLine": 152
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "title": "删除死代码并修复 pom 重复声明",
+      "description": "删除 Java 侧已无引用的 SnapshotFlowEnhancedService（Python/Go/Rust 已有对应实现），并移除根 pom dependencyManagement 中重复的 ES / ES-HLRC / ShardingSphere 声明。",
+      "paths": [
+        "ruoyi-system/src/main/java/com/ruoyi/base/service/enhanced/SnapshotFlowEnhancedService.java",
+        "pom.xml"
+      ],
+      "isCore": false,
+      "attention": "normal",
+      "readingSteps": [
+        {
+          "title": "确认删除对象无剩余引用",
+          "description": "被删类原本是 @Service，仅被说明文档与多语言 parity 文档提及。",
+          "focus": "是否还有 Java/XML 引用或按 bean 名注入。",
+          "locations": [
+            {
+              "path": "ruoyi-system/src/main/java/com/ruoyi/base/service/enhanced/SnapshotFlowEnhancedService.java",
+              "side": "left",
+              "startLine": 35,
+              "endLine": 42
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "title": "运维脚本与 MySQL 版本迁移证据",
+      "description": "runtime-logs 新增 MySQL 8 到 9.7.4.1 的全库迁移/校验脚本与行数证据，以及 WSL 环境脚本；属于环境操作记录，不改变应用代码。",
+      "paths": [
+        "runtime-logs/mysql-all-verify.sh",
+        "runtime-logs/mysql9-e2e.sh"
+      ],
+      "isCore": false,
+      "attention": "normal",
+      "readingSteps": [
+        {
+          "title": "浏览脚本用途",
+          "description": "逐库 dump/import、行数比对、后端启动验证。",
+          "focus": "硬编码本机路径与本地口令仅用于环境复现。",
+          "locations": [
+            {
+              "path": "runtime-logs/mysql-all-verify.sh",
+              "side": "right",
+              "startLine": 1,
+              "endLine": 49
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "findings": [
+    {
+      "title": "按滚动窗口回填却按整日删除，历史日聚合被逐步截断",
+      "severity": "critical",
+      "confidence": "2/2",
+      "changeIndex": 0,
+      "path": "dws-worker/src/main/java/com/ruoyi/dws/worker/job/DwsAggregateJob.java",
+      "startLine": 181,
+      "endLine": 185,
+      "summary": "定时聚合每次用 [now-2天, now] 的滚动窗口重算，并按 stat_date 整日删除后插入本次结果。窗口最老那天只覆盖当天的一部分，删掉的却是全天数据；该日期滑出窗口后不再重算，前半段数据永久缺失。",
+      "reason": "defaultWindow 的 start = end - lookbackDays×24h，没有对齐自然日；三条 SQL 以 DATE(create_time)/DATE(gantry_time) 分组，deleteByDates 对结果中的每个 stat_date 执行整日 DELETE。实机复现（MariaDB 10.11 + PostgreSQL 16）：D=2026-12-18，源表 D 日 16:32 与 18:02 各 1 行，目标预置 cnt=2；以 defaultWindow(2)=[D 17:32, 次日 17:32] 运行后 cnt=1，16:32 那行被永久删除；改用日对齐窗口 [D 00:00, now] 后 cnt=2。e2e 全部使用日对齐窗口并关闭定时作业，因此没有覆盖这条路径。",
+      "description": "生产上 aggregate 每 10 分钟执行一次，窗口是滚动的 48 小时。某一天的聚合最终只会保留最后一次覆盖它的那一轮算出的部分（约当天最后 10 分钟），此前写入的全天数据已被同一事务里的整日 DELETE 删除且不会再生成。大屏与日报按 stat_date 读取时表现为历史每日汇总系统性偏少。",
+      "trigger": "默认定时路径（JobScheduler 调用 defaultWindow），或管理端点只给 end / 不给参数的默认窗口；手工给出日对齐 start/end 时不触发。",
+      "impact": "dws_escape_daily / dws_income_daily / dws_warning_section_daily 的历史日汇总静默缺失，直接影响大屏与基于其上的统计。",
+      "suggestion": "把默认窗口起点对齐到 Asia/Shanghai 的自然日（如今天零点减 lookbackDays），或只删除被窗口完整覆盖的日期；为 defaultWindow 增加自然日边界的断言。",
+      "evidence": [
+        {
+          "path": "dws-worker/src/main/java/com/ruoyi/dws/worker/job/DwsAggregateJob.java",
+          "side": "right",
+          "startLine": 181,
+          "endLine": 185,
+          "title": "滚动窗口计算",
+          "description": "start 直接由 end 减 N×24h 得到，未做日历日对齐。"
+        },
+        {
+          "path": "dws-worker/src/main/java/com/ruoyi/dws/worker/job/DwsAggregateJob.java",
+          "side": "right",
+          "startLine": 166,
+          "endLine": 170,
+          "title": "整日删除",
+          "description": "deleteByDates 按 stat_date 删除整天数据。"
+        },
+        {
+          "path": "dws-worker/src/main/java/com/ruoyi/dws/worker/job/DwsAggregateJob.java",
+          "side": "right",
+          "startLine": 129,
+          "endLine": 132,
+          "title": "先删后插",
+          "description": "同一事务内先按日期删除，再插入本次窗口算出的聚合。"
+        },
+        {
+          "path": "dws-worker/src/main/java/com/ruoyi/dws/worker/job/JobScheduler.java",
+          "side": "right",
+          "startLine": 45,
+          "endLine": 47,
+          "title": "定时路径",
+          "description": "调度入口确实使用 defaultWindow 的返回值。"
+        },
+        {
+          "type": "test",
+          "description": "同一 D 日源数据 2 行、目标预置 cnt=2；defaultWindow(2) 运行后 cnt=1，日对齐窗口运行后 cnt=2。",
+          "source": "MariaDB 10.11 + PostgreSQL 16，直接调用 DwsAggregateJob"
+        }
+      ]
+    },
+    {
+      "title": "镜像构建缺少其他模块的 pom，Docker 构建会失败",
+      "severity": "major",
+      "confidence": "2/2",
+      "changeIndex": 1,
+      "path": "docker/dws-worker.Dockerfile",
+      "startLine": 16,
+      "endLine": 21,
+      "summary": "构建阶段只把根 pom 与 dws-worker/pom.xml 复制进镜像，但根 pom 还声明了 6 个模块；Maven 读取 reactor 时因模块目录不存在直接报错，package 步骤失败，镜像无法产出。",
+      "reason": "根 pom 的 modules 列出 ruoyi-admin、ruoyi-framework、ruoyi-system、ruoyi-quartz、ruoyi-generator、ruoyi-common；Maven 构建 reactor 必须先读取全部子模块 POM，-pl 只筛选参与构建的工程，不会跳过模块读取。按 Dockerfile 的 COPY 集合构造等价目录执行 mvn -pl dws-worker -am package，得到 BUILD FAILURE 与 6 条 Child module ... does not exist；补齐这 6 个模块的 pom 后同一命令 BUILD SUCCESS，产出 dws-worker-3.8.7.jar（24M）。",
+      "description": "按 README 的 docker build -f docker/dws-worker.Dockerfile . 构建时，容器内的 /build 只有根 pom 与 dws-worker，Maven 立即判定根 pom 的子模块缺失并终止，得不到含可执行 jar 的镜像。仓库内没有 CI 构建该镜像，e2e 用宿主机 Maven，所以该问题不会被现有门禁发现。",
+      "trigger": "执行 docker build 构建 dws-worker 镜像时必现。",
+      "impact": "独立部署单元无法通过随仓 Dockerfile 交付，handover 中“镜像已给”的结论不成立。",
+      "suggestion": "在构建阶段复制全部模块的 pom.xml 并保持目录结构，或为 dws-worker 提供不聚合其他模块的独立父 pom；去掉 go-offline 的 || true 让失败显性化。",
+      "evidence": [
+        {
+          "path": "docker/dws-worker.Dockerfile",
+          "side": "right",
+          "startLine": 16,
+          "endLine": 21,
+          "title": "构建上下文",
+          "description": "只复制根 pom 与 dws-worker/pom.xml 后执行 package。"
+        },
+        {
+          "path": "pom.xml",
+          "side": "right",
+          "startLine": 221,
+          "endLine": 230,
+          "title": "根 pom 模块声明",
+          "description": "聚合器声明了 6 个未复制进构建阶段的模块。"
+        },
+        {
+          "type": "test",
+          "description": "仅两个 pom 的上下文 BUILD FAILURE（6 条 Child module 不存在）；补齐模块 pom 后 BUILD SUCCESS 并产出 24M fat jar。",
+          "source": "Maven 3.9.10 / JDK 8，命令与 Dockerfile 第 20 行一致"
+        }
+      ]
+    },
+    {
+      "title": "容器 UTC 时区下，绑定到 MySQL 的时间参数整体偏移 8 小时",
+      "severity": "major",
+      "confidence": "2/2",
+      "changeIndex": 0,
+      "path": "dws-worker/src/main/java/com/ruoyi/dws/worker/support/TimeUtils.java",
+      "startLine": 38,
+      "endLine": 41,
+      "summary": "应用按 Asia/Shanghai 构造 JDBC Timestamp，但镜像没有设置 TZ（JVM 默认 UTC），源库 URL 又声明 serverTimezone=Asia/Shanghai；Connector/J 8 默认在绑定参数时按连接时区换算，导致传给 MySQL 的时间比预期晚 8 小时，变更采集的水位比较会跳过一段 8 小时的数据。",
+      "reason": "实测（JDK 8 + mysql-connector-j 8.0.33 + MariaDB 10.11）：UTC JVM 下对 2026-12-14 18:02 的 Timestamp 执行 SELECT DATE_FORMAT(?)，服务端收到 2026-12-15 02:02；改用 connectionTimeZone=LOCAL&preserveInstants=false 后收到 18:02；+08 JVM 下也正确。CarWarningSyncJob 实测：UTC 下第一轮处理后，1 小时前更新的下一行在第二轮 fetched=0（被跳过），+08 下 fetched=1。e2e 在 +08 宿主机上启动 jar，TimeUtilsTest 只是 Timestamp.valueOf 与自身比较，均发现不了。影响前提是 car-warning 作业被开启。",
+      "description": "同一个作业在开发机（+08）与生产容器（UTC）会得到不同的查询边界：容器里 aggregate 的窗口整体平移 8 小时，car-warning 每推进一次水位就漏掉随后 8 小时内只更新过一次的行。前者改变窗口覆盖范围，后者表现为预警变更延迟或成批突增，最坏丢失一段时间内的变更。",
+      "trigger": "以默认 Dockerfile 部署（JVM 为 UTC），源库连接串保留 serverTimezone=Asia/Shanghai，且 car-warning 作业启用。",
+      "impact": "car_warning 变更可能漏投，预警搜索出现空洞；聚合窗口与预期不一致。",
+      "suggestion": "在镜像中设置 TZ=Asia/Shanghai（或 -Duser.timezone），并/或改用 LocalDateTime 传参、关闭 preserveInstants 换算；补一条在 UTC 容器里跑的 e2e。",
+      "evidence": [
+        {
+          "path": "dws-worker/src/main/java/com/ruoyi/dws/worker/support/TimeUtils.java",
+          "side": "right",
+          "startLine": 38,
+          "endLine": 41,
+          "title": "Timestamp 构造",
+          "description": "Timestamp.valueOf 按 JVM 默认时区解释上海墙钟。"
+        },
+        {
+          "path": "docker/dws-worker.Dockerfile",
+          "side": "right",
+          "startLine": 23,
+          "endLine": 33,
+          "title": "镜像未设时区",
+          "description": "运行阶段没有 TZ 或 -Duser.timezone。"
+        },
+        {
+          "path": "dws-worker/src/main/resources/application.yml",
+          "side": "right",
+          "startLine": 43,
+          "endLine": 45,
+          "title": "源库连接时区",
+          "description": "JDBC URL 声明 serverTimezone=Asia/Shanghai。"
+        },
+        {
+          "path": "dws-worker/src/main/java/com/ruoyi/dws/worker/job/CarWarningSyncJob.java",
+          "side": "right",
+          "startLine": 88,
+          "endLine": 96,
+          "title": "水位比较",
+          "description": "update_time > 水位 的参数来自上面的 Timestamp 构造。"
+        },
+        {
+          "type": "test",
+          "description": "UTC 下服务端收到 +8h 的时间；关闭瞬时量换算后恢复正常；CarWarningSyncJob 第二轮在 UTC 下 fetched=0、在 +08 下 fetched=1。",
+          "source": "mysql-connector-j 8.0.33 + MariaDB 10.11 + PostgreSQL 16"
+        }
+      ]
+    },
+    {
+      "title": "运行期建表与文档化的最小权限冲突，按清单授权首个作业即失败",
+      "severity": "major",
+      "confidence": "2/2",
+      "changeIndex": 0,
+      "path": "dws-worker/src/main/java/com/ruoyi/dws/worker/core/SingleWriterLock.java",
+      "startLine": 125,
+      "endLine": 140,
+      "summary": "取锁前会执行 CREATE TABLE IF NOT EXISTS，字典作业也会运行期建表，变更采集还要读写 checkpoint；而部署清单注释给出的账号权限只有 dws_*/outbox/dict 的 INSERT/DELETE 与源库 SELECT。照此授权，首次取锁就会 permission denied。",
+      "reason": "实机验证（PostgreSQL 16）：创建仅具 SELECT/INSERT/DELETE 的角色后调用 tryAcquire，报 permission denied for schema jl_data01；GRANT CREATE 后报 permission denied for table dws_worker_lock；再 GRANT UPDATE 后才成功。说明清单注释不仅缺 schema 的 CREATE，还缺锁表的 UPDATE（以及与 checkpoint 相关的 SELECT/UPDATE/INSERT）。bootstrap SQL 内没有任何 GRANT，无法自愈。若部署方直接使用 schema owner，则不触发。",
+      "description": "按清单的权限模型（写域账号只有 DML、API 账号只读）配置后，worker 启动能通过，但第一次 aggregate / plate-color 取锁时创建锁表失败，作业全部失败；car-warning 在写 checkpoint 时才失败，表现更晚、更难定位。",
+      "trigger": "使用 deploy/dws-worker.yaml 注释描述的 dws_worker 授权集合。",
+      "impact": "三个作业无法写入，迁写不可用；若放宽为 owner 权限，则写域隔离与最小权限设计失效。",
+      "suggestion": "把建表移出运行期（仅由 bootstrap 执行），或把所需 DDL 与 UPDATE/SELECT/序列权限写进部署文档并纳入初始化脚本；保持 API 只读账号不变。",
+      "evidence": [
+        {
+          "path": "dws-worker/src/main/java/com/ruoyi/dws/worker/core/SingleWriterLock.java",
+          "side": "right",
+          "startLine": 125,
+          "endLine": 140,
+          "title": "运行期 DDL",
+          "description": "首次取锁前执行 CREATE TABLE IF NOT EXISTS。"
+        },
+        {
+          "path": "dws-worker/src/main/java/com/ruoyi/dws/worker/job/PlateColorDictJob.java",
+          "side": "right",
+          "startLine": 117,
+          "endLine": 124,
+          "title": "字典运行期建表",
+          "description": "每次同步前执行 CREATE TABLE IF NOT EXISTS。"
+        },
+        {
+          "path": "deploy/dws-worker.yaml",
+          "side": "right",
+          "startLine": 6,
+          "endLine": 11,
+          "title": "清单权限说明",
+          "description": "注释只列出 INSERT/DELETE 与源库 SELECT。"
+        },
+        {
+          "type": "test",
+          "description": "仅 DML → schema 无 CREATE；补 CREATE → 锁表无 UPDATE；补 UPDATE → 取锁成功。",
+          "source": "PostgreSQL 16，直接调用 SingleWriterLock.tryAcquire"
+        }
+      ]
+    },
+    {
+      "title": "outbox 写入与水位推进分两条自动提交语句，崩溃会重复投递",
+      "severity": "minor",
+      "confidence": "2/2",
+      "changeIndex": 0,
+      "path": "dws-worker/src/main/java/com/ruoyi/dws/worker/job/CarWarningSyncJob.java",
+      "startLine": 129,
+      "endLine": 134,
+      "summary": "一批变更先写 search_sync_outbox，再单独更新 search_sync_checkpoint；两步之间崩溃或失败，下一轮会从旧水位重读同一批并用新的 event_id 再投一次。",
+      "reason": "该类没有事务模板，两条 JdbcTemplate 调用各自提交；outbox 表除自增主键外没有 event_id 或业务键唯一约束。实机模拟：第一轮写入 pk=101 后删除 checkpoint（等价于两步之间崩溃），再跑一轮，outbox 出现两条 pk=101、event_id 不同的记录。下游按主键幂等，因此不是丢数据，而是 outbox 膨胀与重复消费。",
+      "description": "作业在 batchInsert 成功后、saveWatermark 之前被 kill 或遇到连接闪断时，下一轮会认为水位没变，把同一批变更以新 event_id 重写一遍；若 loadWatermark 恰逢数据库抖动，重复范围会扩大到整个回看窗口。",
+      "trigger": "两步之间进程退出、连接中断或 checkpoint 更新失败；或读取水位时出现瞬时异常。",
+      "impact": "search_sync_outbox 重复事件增多，下游重复 bulk；不影响最终一致性。",
+      "suggestion": "用与目标库相同的事务模板包住 outbox 插入与 checkpoint 更新；loadWatermark 区分“表不存在/无记录”与瞬时异常，后者应让本轮失败而不是按首次运行重扫。",
+      "evidence": [
+        {
+          "path": "dws-worker/src/main/java/com/ruoyi/dws/worker/job/CarWarningSyncJob.java",
+          "side": "right",
+          "startLine": 129,
+          "endLine": 134,
+          "title": "两步提交",
+          "description": "outbox 批量插入后才调用 saveWatermark，两者无事务包裹。"
+        },
+        {
+          "path": "dws-worker/src/main/resources/sql/dws-worker-bootstrap.sql",
+          "side": "right",
+          "startLine": 83,
+          "endLine": 97,
+          "title": "outbox 无唯一约束",
+          "description": "除自增主键外没有 event_id 或业务键唯一约束。"
+        },
+        {
+          "type": "test",
+          "description": "删除 checkpoint 后重跑，outbox 出现两条 pk=101、event_id 不同的记录。",
+          "source": "MariaDB 10.11 + PostgreSQL 16，直接调用 CarWarningSyncJob"
+        }
+      ]
+    },
+    {
+      "title": "变更采集每轮只取一批且无追赶循环，积压会持续累积",
+      "severity": "minor",
+      "confidence": "2/2",
+      "changeIndex": 0,
+      "path": "dws-worker/src/main/java/com/ruoyi/dws/worker/job/CarWarningSyncJob.java",
+      "startLine": 88,
+      "endLine": 96,
+      "summary": "作业每 30 秒只处理一个最多 500 行的批次，没有连续消费直到追平的循环；当源表更新速率超过约 1000 行/分钟或首次回看窗口很大时，积压不会收敛。",
+      "reason": "run() 只执行一次 LIMIT batchSize 的查询，调度周期固定 30 秒，代码中没有 while 循环或时间预算。实机验证：预置 1200 条待处理数据，第一轮 fetched=500、第二轮 fetched=500，剩余 200 条要等下一轮。水位只随已取到的行推进，不会跳数据，但滞后会持续增长；同时该作业默认关闭，影响进一步受限。",
+      "description": "若生产 car_warning_info 的更新量高于每 30 秒 500 行，作业永远处理不完当轮新增，预警索引的延迟单调上升；没有滞后指标或告警能暴露这一点。",
+      "trigger": "源表更新速率持续超过 batchSize/interval，或首次回看数据量远大于单批。",
+      "impact": "预警搜索同步延迟增大，而不是丢数据。",
+      "suggestion": "在一次调度内循环取批直到不足 batchSize 或达到时间预算，并暴露“水位落后当前时间”的指标用于告警。",
+      "evidence": [
+        {
+          "path": "dws-worker/src/main/java/com/ruoyi/dws/worker/job/CarWarningSyncJob.java",
+          "side": "right",
+          "startLine": 88,
+          "endLine": 96,
+          "title": "单批查询",
+          "description": "每次 run 只取一个 LIMIT 批次。"
+        },
+        {
+          "path": "dws-worker/src/main/java/com/ruoyi/dws/worker/job/JobScheduler.java",
+          "side": "right",
+          "startLine": 55,
+          "endLine": 62,
+          "title": "固定间隔",
+          "description": "car-warning 每 30 秒触发一次。"
+        },
+        {
+          "type": "test",
+          "description": "1200 条待处理，第一轮 500、第二轮 500，剩余 200。",
+          "source": "MariaDB 10.11 + PostgreSQL 16，直接调用 CarWarningSyncJob"
+        }
+      ]
+    }
+  ],
+  "reviewedPaths": [
+    "dws-worker/src/main/java/com/ruoyi/dws/worker/DwsWorkerApplication.java",
+    "dws-worker/src/main/java/com/ruoyi/dws/worker/config/DataSourceConfig.java",
+    "dws-worker/src/main/java/com/ruoyi/dws/worker/config/DwsWorkerProperties.java",
+    "dws-worker/src/main/java/com/ruoyi/dws/worker/config/MetricsConfig.java",
+    "dws-worker/src/main/java/com/ruoyi/dws/worker/core/SingleWriterLock.java",
+    "dws-worker/src/main/java/com/ruoyi/dws/worker/job/CarWarningSyncJob.java",
+    "dws-worker/src/main/java/com/ruoyi/dws/worker/job/DwsAggregateJob.java",
+    "dws-worker/src/main/java/com/ruoyi/dws/worker/job/JobBusyException.java",
+    "dws-worker/src/main/java/com/ruoyi/dws/worker/job/JobExecutor.java",
+    "dws-worker/src/main/java/com/ruoyi/dws/worker/job/JobResult.java",
+    "dws-worker/src/main/java/com/ruoyi/dws/worker/job/JobScheduler.java",
+    "dws-worker/src/main/java/com/ruoyi/dws/worker/job/JobStateRegistry.java",
+    "dws-worker/src/main/java/com/ruoyi/dws/worker/job/PlateColorDictJob.java",
+    "dws-worker/src/main/java/com/ruoyi/dws/worker/support/SchemaGuard.java",
+    "dws-worker/src/main/java/com/ruoyi/dws/worker/support/TimeUtils.java",
+    "dws-worker/src/main/java/com/ruoyi/dws/worker/web/AdminController.java",
+    "dws-worker/src/main/java/com/ruoyi/dws/worker/web/DwsWorkerHealthIndicator.java",
+    "dws-worker/src/main/java/com/ruoyi/dws/worker/web/HealthController.java",
+    "dws-worker/src/main/resources/application.yml",
+    "dws-worker/src/main/resources/sql/dws-worker-bootstrap.sql",
+    "dws-worker/src/test/java/com/ruoyi/dws/worker/job/JobExecutorTest.java",
+    "dws-worker/src/test/java/com/ruoyi/dws/worker/support/SchemaGuardTest.java",
+    "dws-worker/src/test/java/com/ruoyi/dws/worker/support/TimeUtilsTest.java",
+    "dws-worker/src/test/java/com/ruoyi/dws/worker/web/AdminControllerTest.java",
+    "dws-worker/pom.xml",
+    "dws-worker/scripts/run-e2e.sh",
+    "docker/dws-worker.Dockerfile",
+    "deploy/dws-worker.yaml",
+    "pom.xml",
+    "ruoyi-admin/src/main/java/com/ruoyi/admin/config/ShardingSphereConfig.java",
+    "ruoyi-admin/src/main/resources/application.yml"
+  ],
+  "limitations": [
+    "审核对象为 car-monit-backend master 最近 10 个提交（b2979113..71fa67e）；文档类提交未作为问题对象。",
+    "已执行：mvn -pl dws-worker -am test → 17/17 通过、BUILD SUCCESS；MariaDB 10.11 + PostgreSQL 16 上直接调用 DwsAggregateJob / CarWarningSyncJob / SingleWriterLock 复现窗口、时区、权限与重复投递问题。",
+    "环境没有 Docker daemon，未执行 docker build；Dockerfile 缺陷用与 COPY 完全一致的目录内容和同一 Maven 命令复现，并以补齐模块 pom 的对照构建验证结论。",
+    "MySQL 时区测试使用 MariaDB 10.11 + mysql-connector-j 8.0.33；服务端版本与生产 MySQL 8 不同，但参数绑定换算由驱动完成，结论针对驱动行为。",
+    "上一版报告中“锁 TTL 到期会被并发写入”已被实测推翻：TransactionTemplate(timeout=2s) 会在 2017ms 取消 pg_sleep(4)，结合源库 30s、写事务 120s 的上限，单次作业难以活过 900s TTL，该条已从结论中移除。",
+    "上一版报告中“API 侧生产者已删除导致预警链路断流”只适用于 docs/unified-lakehouse-v1 分支拓扑；实拉 car-monit-api master（5353be7）仍有 CarWarningChangeProducer 与原端点，故不作为本仓缺陷保留。"
+  ]
+}

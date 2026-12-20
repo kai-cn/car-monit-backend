@@ -1,0 +1,5 @@
+# 补齐 6 个模块的 pom.xml 后重跑
+# 2026-12-20T17:42:34+08:00
+[INFO] Building jar: /tmp/dws-review-dockerctx/dws-worker/target/dws-worker-3.8.7.jar
+[INFO] BUILD SUCCESS
+-rw-r--r-- 1 root root 24M Dec 20 17:42 /tmp/dws-review-dockerctx/dws-worker/target/dws-worker-3.8.7.jar

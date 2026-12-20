@@ -1,0 +1,6 @@
+# /root/.local/share/mise/installs/java/temurin-8.0.504+1/bin/java -Duser.timezone=Asia/Shanghai -cp ... Main aggregate
+# 2026-12-20T17:41:40+08:00
+MODE=aggregate JVM_TZ=Asia/Shanghai nowShanghai=2026-12-20 17:41:40
+[A] D=2026-12-18 windowStart=2026-12-18 17:41:41 outside=2026-12-18 16:41:41 inside=2026-12-18 18:11:41 sourceRowsOnD=2 preexistingTargetCnt=2
+[A] after defaultWindow(2026-12-18 17:41:41 ~ 2026-12-20 17:41:41): rows=1 cnt=1
+[A] after day-aligned run: rows=1 cnt=2

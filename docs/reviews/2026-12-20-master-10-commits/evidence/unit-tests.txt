@@ -1,0 +1,9 @@
+# mvn -o -B -pl dws-worker -am test
+# 2026-12-20T17:41:23+08:00
+17:41:30.448 [main] ERROR com.ruoyi.dws.worker.job.JobExecutor - [dws-job] aggregate 失败: 源库连接超时
+[INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.918 s - in com.ruoyi.dws.worker.job.JobExecutorTest
+[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.017 s - in com.ruoyi.dws.worker.support.TimeUtilsTest
+[INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.004 s - in com.ruoyi.dws.worker.support.SchemaGuardTest
+[INFO] Tests run: 7, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 1.581 s - in com.ruoyi.dws.worker.web.AdminControllerTest
+[INFO] Tests run: 17, Failures: 0, Errors: 0, Skipped: 0
+[INFO] BUILD SUCCESS

@@ -1,0 +1,6 @@
+# /root/.local/share/mise/installs/java/temurin-8.0.504+1/bin/java -Duser.timezone=Asia/Shanghai -cp ... Main priv
+# 2026-12-20T17:42:53+08:00
+MODE=priv JVM_TZ=Asia/Shanghai nowShanghai=2026-12-20 17:42:53
+[E] limited role tryAcquire threw PSQLException: ERROR: permission denied for schema jl_data01
+[E] after GRANT CREATE still threw PSQLException: ERROR: permission denied for table dws_worker_lock
+[E] after GRANT CREATE + UPDATE, tryAcquire=true

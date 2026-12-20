@@ -1,0 +1,5 @@
+# /root/.local/share/mise/installs/java/temurin-8.0.504+1/bin/java -Duser.timezone=UTC -cp ... Main tz
+# 2026-12-20T17:41:41+08:00
+MODE=tz JVM_TZ=UTC nowShanghai=2026-12-20 17:41:42
+[B] with serverTimezone=Asia/Shanghai -> server sees 2026-12-15 02:02:00 (expected 2026-12-14 18:02:00)
+[B] with connectionTimeZone=LOCAL&preserveInstants=false -> server sees 2026-12-14 18:02:00 (expected 2026-12-14 18:02:00)

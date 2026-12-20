@@ -1,0 +1,7 @@
+# /root/.local/share/mise/installs/java/temurin-8.0.504+1/bin/java -Duser.timezone=Asia/Shanghai -cp ... Main crash
+# 2026-12-20T17:42:22+08:00
+MODE=crash JVM_TZ=Asia/Shanghai nowShanghai=2026-12-20 17:42:22
+[G] run1={fetched=1, outboxInserted=1, watermarkFrom=2026-12-13 17:42:23#0, watermarkTo=2026-12-20 15:42:23#101, costMs=103}
+[G] simulated crash: checkpoint row deleted before watermark commit
+[G] run2={fetched=1, outboxInserted=1, watermarkFrom=2026-12-13 17:42:24#0, watermarkTo=2026-12-20 15:42:23#101, costMs=35}
+[G] outbox rows=[{pk=101, event_id=4b4876f0da2a49b99db16cc6c9216d93}, {pk=101, event_id=b07ebc591f8e41428ed2cbb34cdd924e}]

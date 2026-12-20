@@ -1,0 +1,22 @@
+# 与 docker/dws-worker.Dockerfile:16-21 相同的复制集合，执行同一 package 命令
+# 2026-12-20T17:42:30+08:00
+[ERROR] [ERROR] Some problems were encountered while processing the POMs:
+[ERROR] Child module /tmp/dws-review-dockerctx/ruoyi-admin of /tmp/dws-review-dockerctx/pom.xml does not exist @ 
+[ERROR] Child module /tmp/dws-review-dockerctx/ruoyi-framework of /tmp/dws-review-dockerctx/pom.xml does not exist @ 
+[ERROR] Child module /tmp/dws-review-dockerctx/ruoyi-system of /tmp/dws-review-dockerctx/pom.xml does not exist @ 
+[ERROR] Child module /tmp/dws-review-dockerctx/ruoyi-quartz of /tmp/dws-review-dockerctx/pom.xml does not exist @ 
+[ERROR] Child module /tmp/dws-review-dockerctx/ruoyi-generator of /tmp/dws-review-dockerctx/pom.xml does not exist @ 
+[ERROR] Child module /tmp/dws-review-dockerctx/ruoyi-common of /tmp/dws-review-dockerctx/pom.xml does not exist @ 
+[ERROR] The build could not read 1 project -> [Help 1]
+[ERROR]   
+[ERROR]   The project com.ruoyi:ruoyi:3.8.7 (/tmp/dws-review-dockerctx/pom.xml) has 6 errors
+[ERROR]     Child module /tmp/dws-review-dockerctx/ruoyi-admin of /tmp/dws-review-dockerctx/pom.xml does not exist
+[ERROR]     Child module /tmp/dws-review-dockerctx/ruoyi-framework of /tmp/dws-review-dockerctx/pom.xml does not exist
+[ERROR]     Child module /tmp/dws-review-dockerctx/ruoyi-system of /tmp/dws-review-dockerctx/pom.xml does not exist
+[ERROR]     Child module /tmp/dws-review-dockerctx/ruoyi-quartz of /tmp/dws-review-dockerctx/pom.xml does not exist
+[ERROR]     Child module /tmp/dws-review-dockerctx/ruoyi-generator of /tmp/dws-review-dockerctx/pom.xml does not exist
+[ERROR]     Child module /tmp/dws-review-dockerctx/ruoyi-common of /tmp/dws-review-dockerctx/pom.xml does not exist
+[ERROR] 
+[ERROR] To see the full stack trace of the errors, re-run Maven with the -e switch.
+[ERROR] Re-run Maven using the -X switch to enable full debug logging.
+[ERROR] 
