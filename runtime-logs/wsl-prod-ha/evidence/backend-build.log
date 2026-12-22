@@ -1,0 +1,289 @@
+=== started 2026-12-22 10:05:09 ===
+[INFO] Scanning for projects...
+[INFO] ------------------------------------------------------------------------
+[INFO] Reactor Build Order:
+[INFO] 
+[INFO] ruoyi                                                              [pom]
+[INFO] ruoyi-common                                                       [jar]
+[INFO] ruoyi-system                                                       [jar]
+[INFO] ruoyi-framework                                                    [jar]
+[INFO] ruoyi-quartz                                                       [jar]
+[INFO] ruoyi-generator                                                    [jar]
+[INFO] ruoyi-admin                                                        [jar]
+[INFO] dws-worker                                                         [jar]
+[INFO] 
+[INFO] --------------------------< com.ruoyi:ruoyi >---------------------------
+[INFO] Building ruoyi 3.8.7                                               [1/8]
+[INFO] --------------------------------[ pom ]---------------------------------
+[INFO] 
+[INFO] -----------------------< com.ruoyi:ruoyi-common >-----------------------
+[INFO] Building ruoyi-common 3.8.7                                        [2/8]
+[INFO] --------------------------------[ jar ]---------------------------------
+[INFO] 
+[INFO] --- maven-resources-plugin:2.6:resources (default-resources) @ ruoyi-common ---
+[INFO] Using 'UTF-8' encoding to copy filtered resources.
+[INFO] Copying 1 resource
+[INFO] 
+[INFO] --- maven-compiler-plugin:3.14.0:compile (default-compile) @ ruoyi-common ---
+[INFO] Nothing to compile - all classes are up to date.
+[INFO] 
+[INFO] --- maven-resources-plugin:2.6:testResources (default-testResources) @ ruoyi-common ---
+[INFO] Using 'UTF-8' encoding to copy filtered resources.
+[INFO] skip non existing resourceDirectory /home/dev/IdeaProjects/car-monit-backend/ruoyi-common/src/test/resources
+[INFO] 
+[INFO] --- maven-compiler-plugin:3.14.0:testCompile (default-testCompile) @ ruoyi-common ---
+[INFO] Nothing to compile - all classes are up to date.
+[INFO] 
+[INFO] --- maven-surefire-plugin:2.22.2:test (default-test) @ ruoyi-common ---
+[INFO] Tests are skipped.
+[INFO] 
+[INFO] --- maven-jar-plugin:2.4:jar (default-jar) @ ruoyi-common ---
+[INFO] 
+[INFO] -----------------------< com.ruoyi:ruoyi-system >-----------------------
+[INFO] Building ruoyi-system 3.8.7                                        [3/8]
+[INFO] --------------------------------[ jar ]---------------------------------
+[INFO] 
+[INFO] --- maven-resources-plugin:2.6:resources (default-resources) @ ruoyi-system ---
+[INFO] Using 'UTF-8' encoding to copy filtered resources.
+[INFO] Copying 75 resources
+[INFO] 
+[INFO] --- maven-compiler-plugin:3.14.0:compile (default-compile) @ ruoyi-system ---
+[INFO] Recompiling the module because of changed source code.
+[INFO] Compiling 412 source files with javac [debug target 1.8] to target/classes
+[WARNING] /home/dev/IdeaProjects/car-monit-backend/ruoyi-system/src/main/java/com/ruoyi/system/domain/SysIndexMenu.java:[15,1] Generating equals/hashCode implementation but without a call to superclass, even though this class does not extend java.lang.Object. If this is intentional, add '@EqualsAndHashCode(callSuper=false)' to your type.
+[WARNING] /home/dev/IdeaProjects/car-monit-backend/ruoyi-system/src/main/java/com/ruoyi/flow/domain/FlowTemplate.java:[16,1] Generating equals/hashCode implementation but without a call to superclass, even though this class does not extend java.lang.Object. If this is intentional, add '@EqualsAndHashCode(callSuper=false)' to your type.
+[WARNING] /home/dev/IdeaProjects/car-monit-backend/ruoyi-system/src/main/java/com/ruoyi/flow/domain/FlowMessageDispose.java:[17,1] Generating equals/hashCode implementation but without a call to superclass, even though this class does not extend java.lang.Object. If this is intentional, add '@EqualsAndHashCode(callSuper=false)' to your type.
+[WARNING] /home/dev/IdeaProjects/car-monit-backend/ruoyi-system/src/main/java/com/ruoyi/manager/domain/vo/bigscreen/center/CenterStatisticsVo.java:[6,1] Generating equals/hashCode implementation but without a call to superclass, even though this class does not extend java.lang.Object. If this is intentional, add '@EqualsAndHashCode(callSuper=false)' to your type.
+[WARNING] /home/dev/IdeaProjects/car-monit-backend/ruoyi-system/src/main/java/com/ruoyi/system/domain/SysUpgradeInfo.java:[12,1] Generating equals/hashCode implementation but without a call to superclass, even though this class does not extend java.lang.Object. If this is intentional, add '@EqualsAndHashCode(callSuper=false)' to your type.
+[WARNING] /home/dev/IdeaProjects/car-monit-backend/ruoyi-system/src/main/java/com/ruoyi/flow/domain/FlowName.java:[15,1] Generating equals/hashCode implementation but without a call to superclass, even though this class does not extend java.lang.Object. If this is intentional, add '@EqualsAndHashCode(callSuper=false)' to your type.
+[WARNING] /home/dev/IdeaProjects/car-monit-backend/ruoyi-system/src/main/java/com/ruoyi/system/domain/SysNotice.java:[14,1] Generating equals/hashCode implementation but without a call to superclass, even though this class does not extend java.lang.Object. If this is intentional, add '@EqualsAndHashCode(callSuper=false)' to your type.
+[WARNING] /home/dev/IdeaProjects/car-monit-backend/ruoyi-system/src/main/java/com/ruoyi/flow/domain/FlowMessageInfo.java:[15,1] Generating equals/hashCode implementation but without a call to superclass, even though this class does not extend java.lang.Object. If this is intentional, add '@EqualsAndHashCode(callSuper=false)' to your type.
+[INFO] /home/dev/IdeaProjects/car-monit-backend/ruoyi-system/src/main/java/com/ruoyi/base/service/impl/CarWarningConfigServiceImpl.java: Some input files use unchecked or unsafe operations.
+[INFO] /home/dev/IdeaProjects/car-monit-backend/ruoyi-system/src/main/java/com/ruoyi/base/service/impl/CarWarningConfigServiceImpl.java: Recompile with -Xlint:unchecked for details.
+[INFO] 
+[INFO] --- maven-resources-plugin:2.6:testResources (default-testResources) @ ruoyi-system ---
+[INFO] Using 'UTF-8' encoding to copy filtered resources.
+[INFO] skip non existing resourceDirectory /home/dev/IdeaProjects/car-monit-backend/ruoyi-system/src/test/resources
+[INFO] 
+[INFO] --- maven-compiler-plugin:3.14.0:testCompile (default-testCompile) @ ruoyi-system ---
+[INFO] Recompiling the module because of changed dependency.
+[INFO] Compiling 9 source files with javac [debug target 1.8] to target/test-classes
+[INFO] 
+[INFO] --- maven-surefire-plugin:2.22.2:test (default-test) @ ruoyi-system ---
+[INFO] Tests are skipped.
+[INFO] 
+[INFO] --- maven-jar-plugin:2.4:jar (default-jar) @ ruoyi-system ---
+[INFO] Building jar: /home/dev/IdeaProjects/car-monit-backend/ruoyi-system/target/ruoyi-system-3.8.7.jar
+[INFO] 
+[INFO] ---------------------< com.ruoyi:ruoyi-framework >----------------------
+[INFO] Building ruoyi-framework 3.8.7                                     [4/8]
+[INFO] --------------------------------[ jar ]---------------------------------
+[INFO] 
+[INFO] --- maven-resources-plugin:2.6:resources (default-resources) @ ruoyi-framework ---
+[INFO] Using 'UTF-8' encoding to copy filtered resources.
+[INFO] skip non existing resourceDirectory /home/dev/IdeaProjects/car-monit-backend/ruoyi-framework/src/main/resources
+[INFO] 
+[INFO] --- maven-compiler-plugin:3.14.0:compile (default-compile) @ ruoyi-framework ---
+[INFO] Recompiling the module because of changed dependency.
+[INFO] Compiling 49 source files with javac [debug target 1.8] to target/classes
+[INFO] /home/dev/IdeaProjects/car-monit-backend/ruoyi-framework/src/main/java/com/ruoyi/framework/config/SecurityConfig.java: /home/dev/IdeaProjects/car-monit-backend/ruoyi-framework/src/main/java/com/ruoyi/framework/config/SecurityConfig.java uses or overrides a deprecated API.
+[INFO] /home/dev/IdeaProjects/car-monit-backend/ruoyi-framework/src/main/java/com/ruoyi/framework/config/SecurityConfig.java: Recompile with -Xlint:deprecation for details.
+[INFO] 
+[INFO] --- maven-resources-plugin:2.6:testResources (default-testResources) @ ruoyi-framework ---
+[INFO] Using 'UTF-8' encoding to copy filtered resources.
+[INFO] skip non existing resourceDirectory /home/dev/IdeaProjects/car-monit-backend/ruoyi-framework/src/test/resources
+[INFO] 
+[INFO] --- maven-compiler-plugin:3.14.0:testCompile (default-testCompile) @ ruoyi-framework ---
+[INFO] Recompiling the module because of changed dependency.
+[INFO] Compiling 5 source files with javac [debug target 1.8] to target/test-classes
+[INFO] 
+[INFO] --- maven-surefire-plugin:2.22.2:test (default-test) @ ruoyi-framework ---
+[INFO] Tests are skipped.
+[INFO] 
+[INFO] --- maven-jar-plugin:2.4:jar (default-jar) @ ruoyi-framework ---
+[INFO] Building jar: /home/dev/IdeaProjects/car-monit-backend/ruoyi-framework/target/ruoyi-framework-3.8.7.jar
+[INFO] 
+[INFO] -----------------------< com.ruoyi:ruoyi-quartz >-----------------------
+[INFO] Building ruoyi-quartz 3.8.7                                        [5/8]
+[INFO] --------------------------------[ jar ]---------------------------------
+[INFO] 
+[INFO] --- maven-resources-plugin:2.6:resources (default-resources) @ ruoyi-quartz ---
+[INFO] Using 'UTF-8' encoding to copy filtered resources.
+[INFO] Copying 2 resources
+[INFO] 
+[INFO] --- maven-compiler-plugin:3.14.0:compile (default-compile) @ ruoyi-quartz ---
+[INFO] Recompiling the module because of changed dependency.
+[INFO] Compiling 23 source files with javac [debug target 1.8] to target/classes
+[INFO] 
+[INFO] --- maven-resources-plugin:2.6:testResources (default-testResources) @ ruoyi-quartz ---
+[INFO] Using 'UTF-8' encoding to copy filtered resources.
+[INFO] skip non existing resourceDirectory /home/dev/IdeaProjects/car-monit-backend/ruoyi-quartz/src/test/resources
+[INFO] 
+[INFO] --- maven-compiler-plugin:3.14.0:testCompile (default-testCompile) @ ruoyi-quartz ---
+[INFO] Recompiling the module because of changed dependency.
+[INFO] Compiling 2 source files with javac [debug target 1.8] to target/test-classes
+[INFO] 
+[INFO] --- maven-surefire-plugin:2.22.2:test (default-test) @ ruoyi-quartz ---
+[INFO] Tests are skipped.
+[INFO] 
+[INFO] --- maven-jar-plugin:2.4:jar (default-jar) @ ruoyi-quartz ---
+[INFO] Building jar: /home/dev/IdeaProjects/car-monit-backend/ruoyi-quartz/target/ruoyi-quartz-3.8.7.jar
+[INFO] 
+[INFO] ---------------------< com.ruoyi:ruoyi-generator >----------------------
+[INFO] Building ruoyi-generator 3.8.7                                     [6/8]
+[INFO] --------------------------------[ jar ]---------------------------------
+[INFO] 
+[INFO] --- maven-resources-plugin:2.6:resources (default-resources) @ ruoyi-generator ---
+[INFO] Using 'UTF-8' encoding to copy filtered resources.
+[INFO] Copying 29 resources
+[INFO] 
+[INFO] --- maven-compiler-plugin:3.14.0:compile (default-compile) @ ruoyi-generator ---
+[INFO] Nothing to compile - all classes are up to date.
+[INFO] 
+[INFO] --- maven-resources-plugin:2.6:testResources (default-testResources) @ ruoyi-generator ---
+[INFO] Using 'UTF-8' encoding to copy filtered resources.
+[INFO] skip non existing resourceDirectory /home/dev/IdeaProjects/car-monit-backend/ruoyi-generator/src/test/resources
+[INFO] 
+[INFO] --- maven-compiler-plugin:3.14.0:testCompile (default-testCompile) @ ruoyi-generator ---
+[INFO] Nothing to compile - all classes are up to date.
+[INFO] 
+[INFO] --- maven-surefire-plugin:2.22.2:test (default-test) @ ruoyi-generator ---
+[INFO] Tests are skipped.
+[INFO] 
+[INFO] --- maven-jar-plugin:2.4:jar (default-jar) @ ruoyi-generator ---
+[INFO] 
+[INFO] -----------------------< com.ruoyi:ruoyi-admin >------------------------
+[INFO] Building ruoyi-admin 3.8.7                                         [7/8]
+[INFO] --------------------------------[ jar ]---------------------------------
+[INFO] 
+[INFO] --- maven-resources-plugin:2.6:resources (default-resources) @ ruoyi-admin ---
+[INFO] Using 'UTF-8' encoding to copy filtered resources.
+[INFO] Copying 40 resources
+[INFO] 
+[INFO] --- maven-compiler-plugin:3.14.0:compile (default-compile) @ ruoyi-admin ---
+[INFO] Recompiling the module because of changed dependency.
+[INFO] Compiling 92 source files with javac [debug target 1.8] to target/classes
+[INFO] /home/dev/IdeaProjects/car-monit-backend/ruoyi-admin/src/main/java/com/ruoyi/web/util/ImportSysUtil.java: /home/dev/IdeaProjects/car-monit-backend/ruoyi-admin/src/main/java/com/ruoyi/web/util/ImportSysUtil.java uses or overrides a deprecated API.
+[INFO] /home/dev/IdeaProjects/car-monit-backend/ruoyi-admin/src/main/java/com/ruoyi/web/util/ImportSysUtil.java: Recompile with -Xlint:deprecation for details.
+[INFO] /home/dev/IdeaProjects/car-monit-backend/ruoyi-admin/src/main/java/com/ruoyi/web/controller/base/OdsSzdnGantryController.java: Some input files use unchecked or unsafe operations.
+[INFO] /home/dev/IdeaProjects/car-monit-backend/ruoyi-admin/src/main/java/com/ruoyi/web/controller/base/OdsSzdnGantryController.java: Recompile with -Xlint:unchecked for details.
+[INFO] 
+[INFO] --- maven-resources-plugin:2.6:testResources (default-testResources) @ ruoyi-admin ---
+[INFO] Using 'UTF-8' encoding to copy filtered resources.
+[INFO] skip non existing resourceDirectory /home/dev/IdeaProjects/car-monit-backend/ruoyi-admin/src/test/resources
+[INFO] 
+[INFO] --- maven-compiler-plugin:3.14.0:testCompile (default-testCompile) @ ruoyi-admin ---
+[INFO] Recompiling the module because of changed dependency.
+[INFO] Compiling 10 source files with javac [debug target 1.8] to target/test-classes
+[INFO] /home/dev/IdeaProjects/car-monit-backend/ruoyi-admin/src/test/java/com/ruoyi/web/controller/manager/CarSuspiciousSyncSecurityTest.java: /home/dev/IdeaProjects/car-monit-backend/ruoyi-admin/src/test/java/com/ruoyi/web/controller/manager/CarSuspiciousSyncSecurityTest.java uses or overrides a deprecated API.
+[INFO] /home/dev/IdeaProjects/car-monit-backend/ruoyi-admin/src/test/java/com/ruoyi/web/controller/manager/CarSuspiciousSyncSecurityTest.java: Recompile with -Xlint:deprecation for details.
+[INFO] /home/dev/IdeaProjects/car-monit-backend/ruoyi-admin/src/test/java/com/ruoyi/web/controller/manager/CarSuspiciousSyncSecurityTest.java: /home/dev/IdeaProjects/car-monit-backend/ruoyi-admin/src/test/java/com/ruoyi/web/controller/manager/CarSuspiciousSyncSecurityTest.java uses unchecked or unsafe operations.
+[INFO] /home/dev/IdeaProjects/car-monit-backend/ruoyi-admin/src/test/java/com/ruoyi/web/controller/manager/CarSuspiciousSyncSecurityTest.java: Recompile with -Xlint:unchecked for details.
+[INFO] 
+[INFO] --- maven-surefire-plugin:2.22.2:test (default-test) @ ruoyi-admin ---
+[INFO] Tests are skipped.
+[INFO] 
+[INFO] --- maven-jar-plugin:2.4:jar (default-jar) @ ruoyi-admin ---
+[INFO] Building jar: /home/dev/IdeaProjects/car-monit-backend/ruoyi-admin/target/ruoyi-admin.jar
+[INFO] 
+[INFO] --- spring-boot-maven-plugin:2.5.15:repackage (default) @ ruoyi-admin ---
+[INFO] Replacing main artifact with repackaged archive
+[INFO] 
+[INFO] ------------------------< com.ruoyi:dws-worker >------------------------
+[INFO] Building dws-worker 3.8.7                                          [8/8]
+[INFO] --------------------------------[ jar ]---------------------------------
+[INFO] Downloading from public: https://maven.aliyun.com/repository/public/org/springframework/boot/spring-boot-starter-actuator/2.7.18/spring-boot-starter-actuator-2.7.18.pom
+[INFO] Downloaded from public: https://maven.aliyun.com/repository/public/org/springframework/boot/spring-boot-starter-actuator/2.7.18/spring-boot-starter-actuator-2.7.18.pom (2.6 kB at 2.9 kB/s)
+[INFO] Downloading from public: https://maven.aliyun.com/repository/public/org/springframework/boot/spring-boot-actuator-autoconfigure/2.7.18/spring-boot-actuator-autoconfigure-2.7.18.pom
+[INFO] Downloaded from public: https://maven.aliyun.com/repository/public/org/springframework/boot/spring-boot-actuator-autoconfigure/2.7.18/spring-boot-actuator-autoconfigure-2.7.18.pom (2.9 kB at 17 kB/s)
+[INFO] Downloading from public: https://maven.aliyun.com/repository/public/org/springframework/boot/spring-boot-actuator/2.7.18/spring-boot-actuator-2.7.18.pom
+[INFO] Downloaded from public: https://maven.aliyun.com/repository/public/org/springframework/boot/spring-boot-actuator/2.7.18/spring-boot-actuator-2.7.18.pom (2.0 kB at 5.8 kB/s)
+[INFO] Downloading from public: https://maven.aliyun.com/repository/public/io/micrometer/micrometer-core/1.9.17/micrometer-core-1.9.17.pom
+[INFO] Downloaded from public: https://maven.aliyun.com/repository/public/io/micrometer/micrometer-core/1.9.17/micrometer-core-1.9.17.pom (8.5 kB at 54 kB/s)
+[INFO] Downloading from public: https://maven.aliyun.com/repository/public/org/hdrhistogram/HdrHistogram/2.1.12/HdrHistogram-2.1.12.pom
+[INFO] Downloaded from public: https://maven.aliyun.com/repository/public/org/hdrhistogram/HdrHistogram/2.1.12/HdrHistogram-2.1.12.pom (11 kB at 81 kB/s)
+[INFO] Downloading from public: https://maven.aliyun.com/repository/public/org/latencyutils/LatencyUtils/2.0.3/LatencyUtils-2.0.3.pom
+[INFO] Downloaded from public: https://maven.aliyun.com/repository/public/org/latencyutils/LatencyUtils/2.0.3/LatencyUtils-2.0.3.pom (7.2 kB at 43 kB/s)
+[INFO] Downloading from public: https://maven.aliyun.com/repository/public/io/micrometer/micrometer-registry-prometheus/1.9.17/micrometer-registry-prometheus-1.9.17.pom
+[INFO] Downloaded from public: https://maven.aliyun.com/repository/public/io/micrometer/micrometer-registry-prometheus/1.9.17/micrometer-registry-prometheus-1.9.17.pom (3.4 kB at 20 kB/s)
+[INFO] Downloading from public: https://maven.aliyun.com/repository/public/io/prometheus/simpleclient_common/0.15.0/simpleclient_common-0.15.0.pom
+[INFO] Downloaded from public: https://maven.aliyun.com/repository/public/io/prometheus/simpleclient_common/0.15.0/simpleclient_common-0.15.0.pom (1.6 kB at 12 kB/s)
+[INFO] Downloading from public: https://maven.aliyun.com/repository/public/io/prometheus/simpleclient/0.15.0/simpleclient-0.15.0.pom
+[INFO] Downloaded from public: https://maven.aliyun.com/repository/public/io/prometheus/simpleclient/0.15.0/simpleclient-0.15.0.pom (2.2 kB at 5.7 kB/s)
+[INFO] Downloading from public: https://maven.aliyun.com/repository/public/io/prometheus/simpleclient_tracer_otel/0.15.0/simpleclient_tracer_otel-0.15.0.pom
+[INFO] Downloaded from public: https://maven.aliyun.com/repository/public/io/prometheus/simpleclient_tracer_otel/0.15.0/simpleclient_tracer_otel-0.15.0.pom (1.5 kB at 3.1 kB/s)
+[INFO] Downloading from public: https://maven.aliyun.com/repository/public/io/prometheus/simpleclient_tracer/0.15.0/simpleclient_tracer-0.15.0.pom
+[INFO] Downloaded from public: https://maven.aliyun.com/repository/public/io/prometheus/simpleclient_tracer/0.15.0/simpleclient_tracer-0.15.0.pom (1.2 kB at 2.2 kB/s)
+[INFO] Downloading from public: https://maven.aliyun.com/repository/public/io/prometheus/simpleclient_tracer_common/0.15.0/simpleclient_tracer_common-0.15.0.pom
+[INFO] Downloaded from public: https://maven.aliyun.com/repository/public/io/prometheus/simpleclient_tracer_common/0.15.0/simpleclient_tracer_common-0.15.0.pom (839 B at 5.9 kB/s)
+[INFO] Downloading from public: https://maven.aliyun.com/repository/public/io/prometheus/simpleclient_tracer_otel_agent/0.15.0/simpleclient_tracer_otel_agent-0.15.0.pom
+[INFO] Downloaded from public: https://maven.aliyun.com/repository/public/io/prometheus/simpleclient_tracer_otel_agent/0.15.0/simpleclient_tracer_otel_agent-0.15.0.pom (2.3 kB at 15 kB/s)
+[INFO] Downloading from public: https://maven.aliyun.com/repository/public/org/springframework/boot/spring-boot-starter-actuator/2.7.18/spring-boot-starter-actuator-2.7.18.jar
+[INFO] Downloading from public: https://maven.aliyun.com/repository/public/io/micrometer/micrometer-core/1.9.17/micrometer-core-1.9.17.jar
+[INFO] Downloading from public: https://maven.aliyun.com/repository/public/org/hdrhistogram/HdrHistogram/2.1.12/HdrHistogram-2.1.12.jar
+[INFO] Downloading from public: https://maven.aliyun.com/repository/public/org/springframework/boot/spring-boot-actuator/2.7.18/spring-boot-actuator-2.7.18.jar
+[INFO] Downloading from public: https://maven.aliyun.com/repository/public/org/springframework/boot/spring-boot-actuator-autoconfigure/2.7.18/spring-boot-actuator-autoconfigure-2.7.18.jar
+[INFO] Downloaded from public: https://maven.aliyun.com/repository/public/org/springframework/boot/spring-boot-starter-actuator/2.7.18/spring-boot-starter-actuator-2.7.18.jar (4.8 kB at 15 kB/s)
+[INFO] Downloading from public: https://maven.aliyun.com/repository/public/org/latencyutils/LatencyUtils/2.0.3/LatencyUtils-2.0.3.jar
+[INFO] Downloaded from public: https://maven.aliyun.com/repository/public/io/micrometer/micrometer-core/1.9.17/micrometer-core-1.9.17.jar (664 kB at 1.5 MB/s)
+[INFO] Downloaded from public: https://maven.aliyun.com/repository/public/org/hdrhistogram/HdrHistogram/2.1.12/HdrHistogram-2.1.12.jar (174 kB at 396 kB/s)
+[INFO] Downloading from public: https://maven.aliyun.com/repository/public/io/micrometer/micrometer-registry-prometheus/1.9.17/micrometer-registry-prometheus-1.9.17.jar
+[INFO] Downloaded from public: https://maven.aliyun.com/repository/public/org/springframework/boot/spring-boot-actuator/2.7.18/spring-boot-actuator-2.7.18.jar (688 kB at 1.1 MB/s)
+[INFO] Downloaded from public: https://maven.aliyun.com/repository/public/org/latencyutils/LatencyUtils/2.0.3/LatencyUtils-2.0.3.jar (30 kB at 50 kB/s)
+[INFO] Downloading from public: https://maven.aliyun.com/repository/public/io/prometheus/simpleclient_common/0.15.0/simpleclient_common-0.15.0.jar
+[INFO] Downloading from public: https://maven.aliyun.com/repository/public/io/prometheus/simpleclient_tracer_otel/0.15.0/simpleclient_tracer_otel-0.15.0.jar
+[INFO] Downloaded from public: https://maven.aliyun.com/repository/public/io/micrometer/micrometer-registry-prometheus/1.9.17/micrometer-registry-prometheus-1.9.17.jar (41 kB at 53 kB/s)
+[INFO] Downloading from public: https://maven.aliyun.com/repository/public/io/prometheus/simpleclient/0.15.0/simpleclient-0.15.0.jar
+[INFO] Downloaded from public: https://maven.aliyun.com/repository/public/io/prometheus/simpleclient_tracer_otel/0.15.0/simpleclient_tracer_otel-0.15.0.jar (4.3 kB at 4.5 kB/s)
+[INFO] Downloading from public: https://maven.aliyun.com/repository/public/io/prometheus/simpleclient_tracer_common/0.15.0/simpleclient_tracer_common-0.15.0.jar
+[INFO] Downloaded from public: https://maven.aliyun.com/repository/public/org/springframework/boot/spring-boot-actuator-autoconfigure/2.7.18/spring-boot-actuator-autoconfigure-2.7.18.jar (576 kB at 636 kB/s)
+[INFO] Downloaded from public: https://maven.aliyun.com/repository/public/io/prometheus/simpleclient_common/0.15.0/simpleclient_common-0.15.0.jar (8.0 kB at 8.9 kB/s)
+[INFO] Downloaded from public: https://maven.aliyun.com/repository/public/io/prometheus/simpleclient_tracer_common/0.15.0/simpleclient_tracer_common-0.15.0.jar (3.4 kB at 1.7 kB/s)
+[INFO] Downloaded from public: https://maven.aliyun.com/repository/public/io/prometheus/simpleclient/0.15.0/simpleclient-0.15.0.jar (89 kB at 46 kB/s)
+[INFO] Downloading from public: https://maven.aliyun.com/repository/public/io/prometheus/simpleclient_tracer_otel_agent/0.15.0/simpleclient_tracer_otel_agent-0.15.0.jar
+[INFO] Downloaded from public: https://maven.aliyun.com/repository/public/io/prometheus/simpleclient_tracer_otel_agent/0.15.0/simpleclient_tracer_otel_agent-0.15.0.jar (4.5 kB at 2.0 kB/s)
+[INFO] 
+[INFO] --- maven-resources-plugin:2.6:resources (default-resources) @ dws-worker ---
+[INFO] Using 'UTF-8' encoding to copy filtered resources.
+[INFO] Copying 2 resources
+[INFO] 
+[INFO] --- maven-compiler-plugin:3.14.0:compile (default-compile) @ dws-worker ---
+[INFO] Recompiling the module because of changed dependency.
+[INFO] Compiling 18 source files with javac [debug target 1.8] to target/classes
+[INFO] /home/dev/IdeaProjects/car-monit-backend/dws-worker/src/main/java/com/ruoyi/dws/worker/job/DwsAggregateJob.java: /home/dev/IdeaProjects/car-monit-backend/dws-worker/src/main/java/com/ruoyi/dws/worker/job/DwsAggregateJob.java uses or overrides a deprecated API.
+[INFO] /home/dev/IdeaProjects/car-monit-backend/dws-worker/src/main/java/com/ruoyi/dws/worker/job/DwsAggregateJob.java: Recompile with -Xlint:deprecation for details.
+[INFO] 
+[INFO] --- maven-resources-plugin:2.6:testResources (default-testResources) @ dws-worker ---
+[INFO] Using 'UTF-8' encoding to copy filtered resources.
+[INFO] skip non existing resourceDirectory /home/dev/IdeaProjects/car-monit-backend/dws-worker/src/test/resources
+[INFO] 
+[INFO] --- maven-compiler-plugin:3.14.0:testCompile (default-testCompile) @ dws-worker ---
+[INFO] Recompiling the module because of changed dependency.
+[INFO] Compiling 4 source files with javac [debug target 1.8] to target/test-classes
+[INFO] 
+[INFO] --- maven-surefire-plugin:2.22.2:test (default-test) @ dws-worker ---
+[INFO] Tests are skipped.
+[INFO] 
+[INFO] --- maven-jar-plugin:2.4:jar (default-jar) @ dws-worker ---
+[INFO] Building jar: /home/dev/IdeaProjects/car-monit-backend/dws-worker/target/dws-worker-3.8.7.jar
+[INFO] 
+[INFO] --- spring-boot-maven-plugin:2.7.18:repackage (default) @ dws-worker ---
+[INFO] Replacing main artifact with repackaged archive
+[INFO] ------------------------------------------------------------------------
+[INFO] Reactor Summary for ruoyi 3.8.7:
+[INFO] 
+[INFO] ruoyi .............................................. SUCCESS [  0.090 s]
+[INFO] ruoyi-common ....................................... SUCCESS [  2.338 s]
+[INFO] ruoyi-system ....................................... SUCCESS [ 12.395 s]
+[INFO] ruoyi-framework .................................... SUCCESS [  2.518 s]
+[INFO] ruoyi-quartz ....................................... SUCCESS [  1.682 s]
+[INFO] ruoyi-generator .................................... SUCCESS [  0.507 s]
+[INFO] ruoyi-admin ........................................ SUCCESS [  5.769 s]
+[INFO] dws-worker ......................................... SUCCESS [  9.844 s]
+[INFO] ------------------------------------------------------------------------
+[INFO] BUILD SUCCESS
+[INFO] ------------------------------------------------------------------------
+[INFO] Total time:  37.139 s
+[INFO] Finished at: 2026-12-22T10:05:48+08:00
+[INFO] ------------------------------------------------------------------------
+=== exit=0 2026-12-22 10:05:48 ===

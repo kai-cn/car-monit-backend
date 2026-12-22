@@ -1,0 +1,19 @@
+{
+  "ok": true,
+  "url": "http://localhost:8088/index",
+  "key": "wsl_e2e_1797906784774",
+  "steps": [
+    "login",
+    "create",
+    "read",
+    "update",
+    "delete"
+  ],
+  "errors": {
+    "consoleErrors": [],
+    "pageErrors": [],
+    "requestFailed": [],
+    "httpErrors": [],
+    "apiNon200": []
+  }
+}

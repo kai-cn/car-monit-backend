@@ -1,0 +1,56 @@
+# @description front-new WSL 生产环境 nginx+keepalived 双节点高可用编排
+# @author Tencent Hunyuan Hy
+# @date 2026-12-22 11:00:00
+# @usage 在 deploy/wsl 目录执行 docker compose up -d --build（或运行 scripts/setup-ha.sh）
+#        前置：生产静态资源已部署到 /srv/ha-web/front-new（scripts/deploy-front.sh）
+name: front-new-ha
+
+services:
+  nginx-ha1:
+    image: front-new/nginx-keepalived:1.0
+    build:
+      context: .
+      dockerfile: docker/Dockerfile
+    container_name: front-new-nginx-ha1
+    environment:
+      HA_NODE_ID: "1"
+    # NOTE: keepalived 需要 NET_ADMIN 写入 VIP、NET_RAW 收发 VRRP 报文
+    cap_add:
+      - NET_ADMIN
+      - NET_RAW
+      - NET_BROADCAST
+    restart: unless-stopped
+    networks:
+      front-new-ha-net:
+        ipv4_address: 172.30.50.11
+    volumes:
+      - /srv/ha-web/front-new:/usr/share/nginx/html:ro
+
+  nginx-ha2:
+    image: front-new/nginx-keepalived:1.0
+    build:
+      context: .
+      dockerfile: docker/Dockerfile
+    container_name: front-new-nginx-ha2
+    environment:
+      HA_NODE_ID: "2"
+    cap_add:
+      - NET_ADMIN
+      - NET_RAW
+      - NET_BROADCAST
+    restart: unless-stopped
+    depends_on:
+      - nginx-ha1
+    networks:
+      front-new-ha-net:
+        ipv4_address: 172.30.50.12
+    volumes:
+      - /srv/ha-web/front-new:/usr/share/nginx/html:ro
+
+networks:
+  front-new-ha-net:
+    name: front-new-ha-net
+    ipam:
+      config:
+        - subnet: 172.30.50.0/24
+          gateway: 172.30.50.1

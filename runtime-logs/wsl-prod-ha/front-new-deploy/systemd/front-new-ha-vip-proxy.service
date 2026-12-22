@@ -1,0 +1,19 @@
+# @description WSL 宿主机 8088 入口转发到 HA VIP 172.30.50.100:80。
+#              WSL mirrored 网络只把原生 0.0.0.0 监听镜像到 Windows，docker bridge VIP 无法直接被
+#              Windows 访问，故用 socat 在宿主机提供单一入口，仅做四层转发，不参与业务。
+# @author Tencent Hunyuan Hy
+# @date 2026-12-22 11:00:00
+# @usage sudo cp ... /etc/systemd/system/ && sudo systemctl daemon-reload && sudo systemctl enable --now front-new-ha-vip-proxy
+[Unit]
+Description=front-new HA VIP ingress proxy (8088 -> 172.30.50.100:80)
+After=network-online.target docker.service
+Requires=docker.service
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/socat TCP-LISTEN:8088,bind=0.0.0.0,reuseaddr,fork TCP:172.30.50.100:80
+Restart=always
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target
