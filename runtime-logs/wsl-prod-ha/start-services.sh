@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # @description 在 WSL 内以 systemd 服务方式启动 car-monit-api(9902) 与 car-monit-backend(9989)。
-#              api 主数据源固定指向 cmt-pg18（127.0.0.1:5433/traffic，schema=jl_data01）；
-#              backend 主库复用既有 MySQL 8.0（127.0.0.1:3307/carmonitdb）。
+#              api 使用 docs/unified-lakehouse-v1 分支（Boot 4.1.2 / JDK 21，必须用 JDK 21 运行），
+#              主数据源固定指向 cmt-pg18（127.0.0.1:5433/traffic，schema=jl_data01）；
+#              backend 使用 master 分支（JDK 8），主库复用既有 MySQL 8.0（127.0.0.1:3307/carmonitdb）。
 #              凭据不落仓库：从 /srv/compose/wsl-services/.env 与容器运行时读取，运行期密钥写入
 #              /srv/env/wsl-prod.env（权限 600），首次生成后复用。
 # @author Tencent Hunyuan Hy
@@ -17,6 +18,7 @@ ENV_FILE=/srv/env/wsl-prod.env
 COMPOSE_ENV=/srv/compose/wsl-services/.env
 API_JAR="$ROOT_A/pro-business-api/target/pro-business-api-1.0.jar"
 BACKEND_JAR="$ROOT_B/ruoyi-admin/target/ruoyi-admin.jar"
+API_JAVA="/usr/lib/jvm/java-21/bin/java"
 RESTART=0
 [ "${1:-}" = "--restart" ] && RESTART=1
 
@@ -122,7 +124,7 @@ EnvironmentFile=$ENV_FILE
 #   sync.full-sync-enabled=false      禁止启动时全量扫描 jl_data01 1 亿行灌 Kafka
 #   sync.incremental-sync-interval=86400000 增量同步首次查询后休眠 24 小时（默认 60s 会反复扫 1 亿行）
 #   detection.interval-minutes=1800   fixedRateString 实际按毫秒拼接，默认 30 会被当成 30s，这里设为 30 分钟
-ExecStart=/usr/bin/java -Xms256m -Xmx768m -Dserver.port=9902 -Duser.timezone=Asia/Shanghai -Dsync.full-sync-enabled=false -Dsync.incremental-sync-interval=86400000 -Ddetection.interval-minutes=1800 -jar $API_JAR
+ExecStart=$API_JAVA -Xms256m -Xmx768m -Dserver.port=9902 -Duser.timezone=Asia/Shanghai -Dsync.full-sync-enabled=false -Dsync.incremental-sync-interval=86400000 -Ddetection.interval-minutes=1800 -jar $API_JAR
 SuccessExitStatus=143
 Restart=on-failure
 RestartSec=5

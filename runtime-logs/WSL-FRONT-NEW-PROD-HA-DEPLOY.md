@@ -1,7 +1,7 @@
 <!--
 @description front-new WSL 生产部署与 nginx+keepalived 高可用集群搭建实测记录（含复现步骤、脚本、验证证据与坑点）。
 @author Tencent Hunyuan Hy
-@date 2026-12-22 10:35:00
+@date 2026-12-22 15:40:00
 -->
 # front-new WSL 生产部署 + nginx/keepalived 高可用搭建记录
 
@@ -159,8 +159,9 @@ bash /mnt/d/work/IdeaProjects/car-monit-front-new/deploy/wsl/scripts/failover-te
 
 ```bash
 # 构建
-bash /mnt/d/work/runtime-logs/wsl-prod-ha/build-backend.sh
-bash /mnt/d/work/runtime-logs/wsl-prod-ha/build-api.sh
+bash /mnt/d/work/runtime-logs/wsl-prod-ha/build-backend.sh   # backend master, JDK 8
+bash /mnt/d/work/runtime-logs/wsl-prod-ha/build-api.sh       # api docs/unified-lakehouse-v1, JDK 21 + clean package
+bash /mnt/d/work/runtime-logs/wsl-prod-ha/apply-lakehouse-dict-tables.sh  # 幂等补齐 dim_plate_color / ctl.leader_epoch
 
 # 启停/重启 backend+api（systemd）
 bash /mnt/d/work/runtime-logs/wsl-prod-ha/start-services.sh --restart
@@ -194,3 +195,27 @@ bash /mnt/d/work/runtime-logs/wsl-prod-ha/status.sh
 2. 入口 socat 8088 仅为 WSL mirrored 网络适配的单点转发；如需真正端到端高可用入口，需额外在 Windows/外层网关注入 VIP 或使用非容器网络方案。
 3. backend Kafka 消费异常与 ES 9 `_bulk` 兼容问题（坑点 15）未修复；API 增量同步未加配置开关，当前靠 24h 间隔 + 启动首次查询规避。
 4. admin 头像为占位 JPEG，正式生产应迁移真实上传文件；`/srv/env/wsl-prod.env` 为本地自动生成，密钥需按生产密钥管理流程轮换保存。
+
+## 7. 补充：api 分支修正为 `docs/unified-lakehouse-v1`（2026-12-22 15:20–15:35）
+
+### 7.1 背景
+- 首轮打包时 api 工作树实际在 `master`（`5353be74`，Spring Boot 2.7.18 / JDK 8，jar 226,046,126 字节）；backend 在 `master`（JDK 8）无问题。
+- 用户要求 api 使用 `docs/unified-lakehouse-v1`，已从远端拉取并切换本地分支：`docs/unified-lakehouse-v1 @ 8f9faa82`。
+- 该分支相对 master 有 2800 文件变更，已移植到 Spring Boot 4.1.2 / JDK 21（根 `pom.xml` `java.version=21`、`unified-contract` `release 21`、`maven-compiler-plugin` 配置 `<proc>full</proc>`）。
+
+### 7.2 重新打包与适配过程
+1. **JDK 21**：WSL 原仅装有 JDK 8/11/17，用 JDK 8 构建报 `invalid flag: -proc:full`；执行 `sudo dnf install -y java-21-openjdk-devel`（安装版本 `21.0.13.9-7.oe2403sp4`，路径 `/usr/lib/jvm/java-21`）。
+2. **必须 clean 构建**：首次直接 `mvn package` 后启动报 `ClassNotFoundException: KafkaMessageRecord` / `Failed to parse mapping resource KafkaMessageRecordMapper.xml`——因该分支删除了 `KafkaMessageRecord` 实体/Mapper 及 XML，但未 clean 时 `target/classes` 残留了 master 旧构建的 XML 资源。改为 `mvn -B -DskipTests clean package` 后解决，`BUILD SUCCESS`（17.361s，jar 110,139,323→106M，`pro-business-api-1.0.jar` 含 Boot 4.1.2 repackage）。
+3. **运行时 JDK 21**：`start-services.sh` 的 `API_JAVA` 改为 `/usr/lib/jvm/java-21/bin/java`；`build-api.sh` 固定 `JAVA_HOME=/usr/lib/jvm/java-21`。API 进程实测为 `/usr/lib/jvm/java-21/bin/java ... -jar pro-business-api-1.0.jar`。
+4. **启动时报缺表（新分支要求）**：
+   - `jl_data01.dim_plate_color`（`PlateColorDictionary` 由原 MySQL 读取改为只读该表，由 backend dws-worker 同步）；
+   - `ctl.leader_epoch`（调度选主租约表，来自 api 仓库 `deploy/sql/unified-platform/ctl/V1__baseline.sql`，并需先创建 `ctl` schema）。
+   - 新增 `apply-lakehouse-dict-tables.sh` 幂等建表，并从 MySQL `carmonitdb.sys_dict_data(dict_type='plate_color')` 灌入 9 条初始字典（`dim_plate_color|9`）。
+5. 重启后：API 日志 414 字节且 `ERROR` 数为 0；`GET /api/v3/export/capabilities` 带内部令牌 `HTTP=200`；`pg_stat_activity` 中 PostgreSQL JDBC Driver 在 `traffic` 库 5 个连接；`ctl.leader_epoch|3`（API 选主已写入）。
+
+### 7.3 切换后验证
+- 分支状态：backend `master @ d3e74fdc`（JDK 8，未重新改动源码，仍为原重新打包的 `ruoyi-admin.jar`）；api `docs/unified-lakehouse-v1 @ 8f9faa82`（JDK 21，已重新 clean 打包并重启生效）。
+- 服务：`car-monit-api` / `car-monit-backend` / `front-new-ha-vip-proxy` 全部 active；端口 9989/9902/8088 均 OPEN。
+- 页面复验：再次执行 `node crud-e2e.js`，登录 admin + 参数设置新增/查询/修改/删除全流程 PASS，无 console/page/网络/业务报错。
+- 新增/更新脚本：`build-api.sh`（JDK21 + clean）、`build-api-jdk21.sh`、`apply-lakehouse-dict-tables.sh`、`check-api-lakehouse.sh`、`verify-api-lakehouse.sh`、`start-services.sh`（API_JAVA=JDK21）。
+- 说明：该分支新湖仓的完整 `ctl`/`lake` 迁移未全量执行（仅补当前 API 启动必需的两张表）；涉及其他新湖仓表的接口仍需按分支 `deploy/sql/unified-platform/` 迁移后再验证。
