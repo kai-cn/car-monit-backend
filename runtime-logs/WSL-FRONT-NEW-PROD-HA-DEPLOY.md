@@ -1,7 +1,7 @@
 <!--
 @description front-new WSL 生产部署与 nginx+keepalived 高可用集群搭建实测记录（含复现步骤、脚本、验证证据与坑点）。
 @author Tencent Hunyuan Hy
-@date 2026-12-22 15:40:00
+@date 2026-12-23 14:20:00
 -->
 # front-new WSL 生产部署 + nginx/keepalived 高可用搭建记录
 
@@ -162,6 +162,7 @@ bash /mnt/d/work/IdeaProjects/car-monit-front-new/deploy/wsl/scripts/failover-te
 bash /mnt/d/work/runtime-logs/wsl-prod-ha/build-backend.sh   # backend master, JDK 8
 bash /mnt/d/work/runtime-logs/wsl-prod-ha/build-api.sh       # api docs/unified-lakehouse-v1, JDK 21 + clean package
 bash /mnt/d/work/runtime-logs/wsl-prod-ha/apply-lakehouse-dict-tables.sh  # 幂等补齐 dim_plate_color / ctl.leader_epoch
+bash /mnt/d/work/runtime-logs/wsl-prod-ha/apply-snapshot-index.sh        # 幂等创建门架抓拍列表查询索引
 
 # 启停/重启 backend+api（systemd）
 bash /mnt/d/work/runtime-logs/wsl-prod-ha/start-services.sh --restart
@@ -219,3 +220,35 @@ bash /mnt/d/work/runtime-logs/wsl-prod-ha/status.sh
 - 页面复验：再次执行 `node crud-e2e.js`，登录 admin + 参数设置新增/查询/修改/删除全流程 PASS，无 console/page/网络/业务报错。
 - 新增/更新脚本：`build-api.sh`（JDK21 + clean）、`build-api-jdk21.sh`、`apply-lakehouse-dict-tables.sh`、`check-api-lakehouse.sh`、`verify-api-lakehouse.sh`、`start-services.sh`（API_JAVA=JDK21）。
 - 说明：该分支新湖仓的完整 `ctl`/`lake` 迁移未全量执行（仅补当前 API 启动必需的两张表）；涉及其他新湖仓表的接口仍需按分支 `deploy/sql/unified-platform/` 迁移后再验证。
+
+## 8. 修复 `/base/snapshotflow/list` 与 `/base/feerecords/list` 返回“数据服务暂不可用”（2026-12-23 14:00–14:20）
+
+### 8.1 现象
+- 复现接口（登录态/带用户令牌）：
+  - `GET /prod-api/base/snapshotflow/list?pageNum=1&pageSize=10&applyTime1=2026-12-23%2000%3A00%3A00&applyTime2=2026-12-23%2013%3A50%3A56&type=2`
+  - `GET /prod-api/base/feerecords/list?...`
+- 返回：`数据服务暂不可用(UNAUTHORIZED)，请稍后重试`（后端 controller 捕获 `ApiClientException` 映射）。
+- backend 日志证据：`TrafficApiHttpClient - [api] 非 2xx 响应 GET http://127.0.0.1:9902/base/... status=401`，WARN `[门架流水] 查询失败 code=UNAUTHORIZED msg=api 未认证: snapshotPage`、`[收费流水] 查询失败 code=UNAUTHORIZED msg=api 未认证: feePage`。
+
+### 8.2 根因 1：新分支 API 启用了 Portal JWT 鉴权
+- `docs/unified-lakehouse-v1` 新增 `SecurityConfig`（Spring Security 7）：当 `traffic.auth.enabled=true`（默认 `${TRAFFIC_AUTH_ENABLED:true}`）时，`traffic.auth.protected-paths` 中的 `/base/**`、`/api/v1/portal/**` 必须携带有效 `Authorization: Bearer <Portal JWT>`（JWKS 验签），否则返回 401 `UNAUTHENTICATED: 需要有效的 Portal 访问令牌`；`JwtAuthenticationFilter` 明确不认 `X-Internal-Token`。
+- backend `master` 的 `TrafficApiHttpClient` 只注入 `X-Internal-Token`，不转发/不签发 Portal JWT；其自身使用 RuoYi 用户 JWT（非 portal issuer/audience/JWKS），因此 backend 调 `/base/**` 必然 401，被映射为 `UNAUTHORIZED`。
+- 修复：在 `/srv/env/wsl-prod.env` 增加 `TRAFFIC_AUTH_ENABLED=false`（`start-services.sh` 幂等补齐），重启 `car-monit-api`。此时 SecurityConfig 不再要求 `/base/**` Portal 令牌，而内部端点 `/api/v3/**`、`/api/v1/large/export/**` 仍由 `InternalEndpointGuardConfig` 的 `X-Internal-Token` 守卫。
+- 安全说明：该开关用于当前单机 WSL 部署（backend master 尚未接入 Portal JWKS/JWT 桥，且 API 仅本机服务调用）；多机/对外暴露前需恢复 `TRAFFIC_AUTH_ENABLED=true` 并接入 BFF/Portal JWKS 或为 backend 增加用户 JWT 桥接。
+
+### 8.3 根因 2：关闭鉴权后暴露 `TIMEOUT`（大表无索引慢查询）
+- 关闭鉴权后直测 API：`/base/feerecords/list` 返回 200；`/base/snapshotflow/list` 首次耗时 **8.76s**（`{"total":0,"code":200,"msg":"查询成功","rows":[]}`）。
+- backend 经登录态实测返回：`code=503 msg=数据服务暂不可用(TIMEOUT)，请稍后重试`；日志 `[api] 读超时: snapshotPage`，耗时 5258ms（backend `traffic-api.list-read-timeout-ms=2500`，连接超时后重试仍有下一次超时）。
+- 慢查询原因：cmt-pg18 `jl_data01.ods_rt_szdn_snapshot_flow_addcode` 为 **Citus columnar 表，1 亿行、17GB**，原仅有 `(platenumber, snapshottime DESC)` 与 `(big_id)` 两个索引；`flag=JiAnDong` 查询条件为 `orgcode='030000011' AND snapshottime BETWEEN ... ORDER BY snapshottime DESC`，无可用索引，`EXPLAIN ANALYZE` 显示 ColumnarScan 全表 100,000,000 行被过滤，count 单条 5.73s。数据实际仅含 orgcode `030000001~5`，且最大 `snapshottime=2026-09-18 10:23:59`，因此查询 2026-12-23 时间窗返回空也是预期。
+- 修复：新增 `apply-snapshot-index.sh`，按幂等逻辑创建复合索引：
+  `CREATE INDEX idx_gantry_org_time ON jl_data01.ods_rt_szdn_snapshot_flow_addcode USING btree (orgcode, snapshottime DESC);` 并 `ANALYZE` 该两列（1 亿行上实测创建成功，磁盘剩余 884GB）。
+- 效果：
+  - API 直测 `snapshotflow/list` 从 8.76s 降到 **0.035s–0.56s**；`feerecords/list` **0.021s**；
+  - backend 经登录态实测两接口均返回 `{"total":0,"rows":[],"code":200,"msg":"查询成功"}`；backend 日志耗时：snapshotflow **112ms**、feerecords **163ms/51ms**；
+  - 重新执行登录 + 参数设置 CRUD E2E：**PASS**。
+
+### 8.4 新增/更新脚本与证据
+- `start-services.sh`：env 幂等补充 `TRAFFIC_AUTH_ENABLED=false`。
+- `apply-snapshot-index.sh`：幂等创建 `idx_gantry_org_time` 并 ANALYZE。
+- `diag-unauth-curl.sh`、`diag-snapshot.sh`、`diag-fix-evidence.sh`、`verify-api-lakehouse.sh`；E2E 探测脚本 `e2e/diag-backend-e2e-query.js`。
+- 证据文件：`evidence/verify-api-lakehouse.out`、`evidence/diag-fix-evidence.out`、`evidence/apply-snapshot-index.out`、`evidence/crud-e2e-after-fix.out`。

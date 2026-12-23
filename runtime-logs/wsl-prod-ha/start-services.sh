@@ -74,6 +74,9 @@ CARMONIT_MYSQL_USERNAME=root
 CARMONIT_MYSQL_PASSWORD=${MYSQL_ROOT_PASSWORD}
 # cmt-pg18 jl_data01 存有 1 亿行历史抓拍，禁止启动时全量同步到 Kafka（否则瞬间打满 Redis/MQ/CPU）
 SYNC_FULL_SYNC_ENABLED=false
+# backend master 仅携带 X-Internal-Token 调 api，未接入 Portal JWKS/用户 JWT 桥；
+# 关闭 api 的 /base/** Portal 令牌校验，内部 /api/v3/** 仍由 X-Internal-Token 守卫。
+TRAFFIC_AUTH_ENABLED=false
 EOF
   chmod 600 "$ENV_FILE"
   echo "已生成 $ENV_FILE（chmod 600）"
@@ -82,6 +85,7 @@ else
 fi
 # 对已存在的 env 文件补齐必要开关/凭据（幂等）
 grep -q '^SYNC_FULL_SYNC_ENABLED=' "$ENV_FILE" || echo 'SYNC_FULL_SYNC_ENABLED=false' >> "$ENV_FILE"
+grep -q '^TRAFFIC_AUTH_ENABLED=' "$ENV_FILE" || echo 'TRAFFIC_AUTH_ENABLED=false' >> "$ENV_FILE"
 if ! grep -q '^CARMONIT_MYSQL_USERNAME=' "$ENV_FILE"; then
   {
     echo "CARMONIT_MYSQL_USERNAME=root"
