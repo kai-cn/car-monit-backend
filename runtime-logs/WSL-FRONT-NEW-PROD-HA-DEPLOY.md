@@ -1,7 +1,7 @@
 <!--
 @description front-new WSL 生产部署与 nginx+keepalived 高可用集群搭建实测记录（含复现步骤、脚本、验证证据与坑点）。
 @author Tencent Hunyuan Hy
-@date 2026-12-23 14:20:00
+@date 2026-12-23 15:10:00
 -->
 # front-new WSL 生产部署 + nginx/keepalived 高可用搭建记录
 
@@ -252,3 +252,16 @@ bash /mnt/d/work/runtime-logs/wsl-prod-ha/status.sh
 - `apply-snapshot-index.sh`：幂等创建 `idx_gantry_org_time` 并 ANALYZE。
 - `diag-unauth-curl.sh`、`diag-snapshot.sh`、`diag-fix-evidence.sh`、`verify-api-lakehouse.sh`；E2E 探测脚本 `e2e/diag-backend-e2e-query.js`。
 - 证据文件：`evidence/verify-api-lakehouse.out`、`evidence/diag-fix-evidence.out`、`evidence/apply-snapshot-index.out`、`evidence/crud-e2e-after-fix.out`。
+
+## 9. 将运行期环境变量导入 IntelliJ IDEA bin 目录（2026-12-23 15:05）
+
+- 停止 WSL systemd 的 backend/api 后，为 Windows IDEA 调试准备环境变量导入脚本：
+  - 脚本：`runtime-logs/wsl-prod-ha/sync-wsl-prod-env.ps1` + `sync-wsl-prod-env.cmd`（同时在 IDEA bin 放置副本；Windows PowerShell 5.1 需 UTF-8 BOM 才能正确解析中文注释）。
+  - 执行：`powershell -NoProfile -ExecutionPolicy Bypass -File "D:\work\IntelliJ IDEA 2026.3\bin\sync-wsl-prod-env.ps1"`（或双击 `sync-wsl-prod-env.cmd`）。
+  - 脚本从 WSL `/srv/env/wsl-prod.env` 读取 15 个变量（不打印值），在 `D:\work\IntelliJ IDEA 2026.3\bin` 生成：
+    - `wsl-prod.env`：原样明文快照（ACL 限制为当前用户/SYSTEM/Administrators）；
+    - `wsl-prod-env.cmd`：`set "KEY=VALUE"` 加载脚本（JDBC URL 的 `%2B8` 转义为 `%%2B8`，已验证加载后值一致）；
+    - `idea64-wsl-prod.cmd`：先 `call wsl-prod-env.cmd` 再 `start idea64.exe` 的入口，保证 IDEA 及其调试子进程继承环境变量；
+    - `sync-wsl-prod-env.ps1` / `sync-wsl-prod-env.cmd`：可重复运行的导入脚本副本。
+  - 校验：`verify-idea-env.ps1` 确认 15 个 key 与值全部一致、`PCT_ESCAPED=True`、cmd 加载测试 `PCT_OK` 且 `cmd_exit=0`、ACL 仅三类主体可访问。
+  - 使用方式：关闭现有 IDEA 后通过 `idea64-wsl-prod.cmd` 启动（或快捷方式指向它）；直接点击原快捷方式不会加载这些环境变量。
