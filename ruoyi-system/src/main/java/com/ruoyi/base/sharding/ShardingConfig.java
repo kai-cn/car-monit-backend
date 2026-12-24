@@ -13,9 +13,9 @@ import java.util.Map;
  * 支持配置多个需要分表的表，每个表可以独立配置分表策略
  * </p>
  */
-@Data
-@Configuration
-@ConfigurationProperties(prefix = "sharding")
+//@Data
+//@Configuration
+//@ConfigurationProperties(prefix = "sharding")
 public class ShardingConfig {
 
     /**
@@ -26,17 +26,17 @@ public class ShardingConfig {
          * 按月分表
          */
         MONTHLY,
-        
+
         /**
          * 按日分表
          */
         DAILY,
-        
+
         /**
          * 按季度分表
          */
         QUARTERLY,
-        
+
         /**
          * 按年分表
          */

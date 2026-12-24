@@ -173,7 +173,7 @@
         <if test="entolllanehex != null  and entolllanehex != ''"> and t.entolllanehex = #{entolllanehex}</if>
         <if test="entolllaneid != null  and entolllaneid != ''"> and t.entolllaneid = #{entolllaneid}</if>
         <if test="entollstationid != null  and entollstationid != ''"> and t.entollstationid = #{entollstationid}</if>
-        <if test="entollstationname != null  and entollstationname != ''"> and t.entollstationname like concat('%', #{entollstationname}, '%')</if>
+        <if test="entollstationname != null  and entollstationname != ''"> and t.entollstationname like ('%' || #{entollstationname} || '%')</if>
         <if test="envehicleclass != null "> and t.envehicleclass = #{envehicleclass}</if>
         <if test="envehicleid != null  and envehicleid != ''"> and t.envehicleid = #{envehicleid}</if>
         <if test="envehicleidcolor != null  and envehicleidcolor != ''"> and t.envehicleidcolor = #{envehicleidcolor}</if>
@@ -183,7 +183,7 @@
         <if test="extime != null "> and t.extime = #{extime}</if>
         <if test="extolllaneid != null  and extolllaneid != ''"> and t.extolllaneid = #{extolllaneid}</if>
         <if test="extollstationid != null  and extollstationid != ''"> and t.extollstationid = #{extollstationid}</if>
-        <if test="extollstationname != null  and extollstationname != ''"> and t.extollstationname like concat('%', #{extollstationname}, '%')</if>
+        <if test="extollstationname != null  and extollstationname != ''"> and t.extollstationname like ('%' || #{extollstationname} || '%')</if>
         <if test="exvehicleclass != null "> and t.exvehicleclass = #{exvehicleclass}</if>
         <if test="exvehicleid != null  and exvehicleid != ''"> and t.exvehicleid = #{exvehicleid}</if>
         <if test="exvehicletype != null "> and t.exvehicletype = #{exvehicletype}</if>

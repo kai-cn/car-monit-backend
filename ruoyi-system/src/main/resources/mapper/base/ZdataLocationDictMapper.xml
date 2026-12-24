@@ -47,17 +47,17 @@
         WHERE 1=1
         <if test="id != null  and id != ''"> and t.id = #{id}</if>
         <if test="type != null  and type != ''"> and t.type = #{type}</if>
-        <if test="name != null  and name != ''"> and t.name like concat('%', #{name}, '%')</if>
+        <if test="name != null  and name != ''"> and t.name like ('%' || #{name} || '%')</if>
         <if test="rawCode != null  and rawCode != ''"> and t.raw_code = #{rawCode}</if>
         <if test="standardCode != null  and standardCode != ''"> and t.standard_code = #{standardCode}</if>
         <if test="roadcode != null  and roadcode != ''"> and t.roadcode = #{roadcode}</if>
-        <if test="roadname != null  and roadname != ''"> and t.roadname like concat('%', #{roadname}, '%')</if>
+        <if test="roadname != null  and roadname != ''"> and t.roadname like ('%' || #{roadname} || '%')</if>
         <if test="sectioncode != null  and sectioncode != ''"> and t.sectioncode = #{sectioncode}</if>
-        <if test="sectionname != null  and sectionname != ''"> and t.sectionname like concat('%', #{sectionname}, '%')</if>
+        <if test="sectionname != null  and sectionname != ''"> and t.sectionname like ('%' || #{sectionname} || '%')</if>
         <if test="tollcode != null  and tollcode != ''"> and t.tollcode = #{tollcode}</if>
-        <if test="tollname != null  and tollname != ''"> and t.tollname like concat('%', #{tollname}, '%')</if>
+        <if test="tollname != null  and tollname != ''"> and t.tollname like ('%' || #{tollname} || '%')</if>
         <if test="orgcode != null  and orgcode != ''"> and t.orgcode = #{orgcode}</if>
-        <if test="orgname != null  and orgname != ''"> and t.orgname like concat('%', #{orgname}, '%')</if>
+        <if test="orgname != null  and orgname != ''"> and t.orgname like ('%' || #{orgname} || '%')</if>
         <if test="createdAt != null "> and t.created_at = #{createdAt}</if>
         <if test="updatedAt != null "> and t.updated_at = #{updatedAt}</if>
     </select>

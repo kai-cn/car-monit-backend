@@ -22,10 +22,10 @@ import java.util.concurrent.atomic.AtomicLong;
  * @author ruoyi
  */
 @Slf4j
-@Service
+//@Service
 public class ViewMaintenancePerformanceService {
 
-    @Autowired
+//    @Autowired
     private ViewMaintenanceTask viewMaintenanceTask;
 
     /**

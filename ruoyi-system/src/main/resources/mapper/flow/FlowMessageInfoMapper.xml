@@ -37,7 +37,7 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
         select
         <include refid="selectFlowMessageInfoVo"/>,app.FLOW_STATUS flowStatus,app.BACK_COL1 curEmpNames
         <if test="flag != null and flag == 'myxx' ">
-            ,(select t2.MSG_STATUS from flow_message_dispose t2 where t2.del_flag = '0' and t2.mid = t.id and t2.BUSS_ID = #{userId}) msgStatus
+            ,(select t2.MSG_STATUS from flow_message_dispose t2 where t2.del_flag = '0' and t2.mid = t.id and t2.BUSS_ID = CAST(#{userId} AS text)) msgStatus
         </if>
 
         from flow_message_info t
@@ -48,12 +48,12 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
             <if test="billOid != null  and billOid != ''"> and t.BILL_OID = #{billOid}</if>
             <if test="bussType != null  and bussType != ''"> and t.BUSS_TYPE = #{bussType}</if>
             <if test="flowRuid != null  and flowRuid != ''"> and t.FLOW_RUID = #{flowRuid}</if>
-            <if test="msgTitle != null  and msgTitle != ''"> and t.MSG_TITLE like concat('%', #{msgTitle}, '%')</if>
-            <if test="msgContext != null  and msgContext != ''"> and t.MSG_CONTEXT like concat('%', #{msgContext}, '%')</if>
+            <if test="msgTitle != null  and msgTitle != ''"> and t.MSG_TITLE like ('%' || #{msgTitle} || '%')</if>
+            <if test="msgContext != null  and msgContext != ''"> and t.MSG_CONTEXT like ('%' || #{msgContext} || '%')</if>
             <if test="msgType != null  and msgType != ''"> and t.MSG_TYPE = #{msgType}</if>
             <if test="msgUrl != null  and msgUrl != ''"> and t.MSG_URL = #{msgUrl}</if>
             <if test="pcOid != null  and pcOid != ''"> and t.PC_OID = #{pcOid}</if>
-            <if test="applyName != null  and applyName != ''"> and t.APPLY_NAME like concat('%', #{applyName}, '%')</if>
+            <if test="applyName != null  and applyName != ''"> and t.APPLY_NAME like ('%' || #{applyName} || '%')</if>
             <if test="backCol1 != null  and backCol1 != ''"> and t.BACK_COL1 = #{backCol1}</if>
             <if test="backCol2 != null  and backCol2 != ''"> and t.BACK_COL2 = #{backCol2}</if>
             <if test="backCol3 != null  and backCol3 != ''"> and t.BACK_COL3 = #{backCol3}</if>
@@ -64,26 +64,26 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
            <!--我的待办-->
            <if test="flag != null and flag == 'mydb' ">
                and t.MSG_TYPE = '2'
-               and  exists (select 1 from flow_message_dispose t1 where t1.del_flag = '0' and t1.mid = t.id and t1.BUSS_ID = #{userId} and t1.MSG_STATUS = '2')
+               and  exists (select 1 from flow_message_dispose t1 where t1.del_flag = '0' and t1.mid = t.id and t1.BUSS_ID = CAST(#{userId} AS text) and t1.MSG_STATUS = '2')
            </if>
 
            <!--我的已办-->
            <if test="flag != null and flag == 'myyb' ">
                and t.MSG_TYPE = '2'
-               and  exists (select 1 from flow_message_dispose t1 where t1.del_flag = '0' and t1.mid = t.id and t1.BUSS_ID = #{userId} and t1.MSG_STATUS = '1')
+               and  exists (select 1 from flow_message_dispose t1 where t1.del_flag = '0' and t1.mid = t.id and t1.BUSS_ID = CAST(#{userId} AS text) and t1.MSG_STATUS = '1')
            </if>
 
           <!--我的已结-->
           <if test="flag != null and flag == 'myyj' ">
                and t.MSG_TYPE = '2'
-               and  exists (select 1 from flow_message_dispose t1 where t1.del_flag = '0' and t1.mid = t.id and t1.BUSS_ID = #{userId} and t1.MSG_STATUS = '1')
+               and  exists (select 1 from flow_message_dispose t1 where t1.del_flag = '0' and t1.mid = t.id and t1.BUSS_ID = CAST(#{userId} AS text) and t1.MSG_STATUS = '1')
                and app.FLOW_STATUS = '3'
            </if>
 
           <!--我的消息-->
           <if test="flag != null and flag == 'myxx' ">
               and t.MSG_TYPE = '1'
-              and  exists (select 1 from flow_message_dispose t1 where t1.del_flag = '0' and t1.mid = t.id and t1.BUSS_ID = #{userId})
+              and  exists (select 1 from flow_message_dispose t1 where t1.del_flag = '0' and t1.mid = t.id and t1.BUSS_ID = CAST(#{userId} AS text))
            </if>
 
           order by t.create_time desc,t.id

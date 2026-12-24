@@ -46,7 +46,7 @@
         <include refid="selectNoticeVo"/>
         <where>
             <if test="noticeTitle != null and noticeTitle != ''">
-                AND t.notice_title like concat('%', #{noticeTitle}, '%')
+                AND t.notice_title like ('%' || #{noticeTitle} || '%')
             </if>
             <if test="noticeType != null and noticeType != ''">
                 AND t.notice_type = #{noticeType}
@@ -54,7 +54,7 @@
             <if test="createBy != null ">and t.create_by = #{createBy}</if>
             <if test="status != null  and status != ''">and t.status = #{status}</if>
             <if test="bussId != null  and bussId != ''">and t.buss_id = #{bussId}</if>
-            <if test="bussName != null  and bussName != ''">and t.buss_name like concat('%', #{bussName}, '%')</if>
+            <if test="bussName != null  and bussName != ''">and t.buss_name like ('%' || #{bussName} || '%')</if>
             <if test="tenantId != null ">and (t.TENANT_ID = #{tenantId} or t.TENANT_ID = 100 )</if>
             <if test="noticeContent != null and noticeContent != ''">
                 and (t.notice_content = #{noticeContent} )
@@ -85,7 +85,7 @@
         <if test="bussId != null">#{bussId},</if>
         <if test="bussName != null">#{bussName},</if>
         <if test="tenantId != null">#{tenantId},</if>
-        sysdate()
+        now()
         )
     </insert>
 
@@ -99,7 +99,7 @@
             <if test="updateBy != null and updateBy != ''">update_by = #{updateBy},</if>
             <if test="bussId != null and bussId != ''">buss_id = #{bussId},</if>
             <if test="bussName != null and bussName != ''">buss_name = #{bussName},</if>
-            update_time = sysdate()
+            update_time = now()
         </set>
         where notice_id = #{noticeId}
     </update>

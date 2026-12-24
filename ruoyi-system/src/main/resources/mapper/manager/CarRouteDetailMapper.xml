@@ -88,7 +88,7 @@
         <if test="carId != null  and carId != ''"> and t.car_id = #{carId}</if>
         <if test="carNo != null  and carNo != ''"> and t.car_no = #{carNo}</if>
         <if test="dataSource != null  and dataSource != ''"> and t.data_source = #{dataSource}</if>
-        <if test="dataSourceName != null  and dataSourceName != ''"> and t.data_source_name like concat('%', #{dataSourceName}, '%')</if>
+        <if test="dataSourceName != null  and dataSourceName != ''"> and t.data_source_name like ('%' || #{dataSourceName} || '%')</if>
         <if test="lastPassTime != null "> and t.last_pass_time = #{lastPassTime}</if>
         <if test="lastPassPicture != null  and lastPassPicture != ''"> and t.last_pass_picture = #{lastPassPicture}</if>
         <if test="lastPassType != null  and lastPassType != ''"> and t.last_pass_type = #{lastPassType}</if>
@@ -97,14 +97,14 @@
         <if test="lastPassLatitude != null  and lastPassLatitude != ''"> and t.last_pass_latitude = #{lastPassLatitude}</if>
         <if test="lastPassCardirection != null  and lastPassCardirection != ''"> and t.last_pass_cardirection = #{lastPassCardirection}</if>
         <if test="roadSectionId != null  and roadSectionId != ''"> and t.road_section_id = #{roadSectionId}</if>
-        <if test="roadSectionName != null  and roadSectionName != ''"> and t.road_section_name like concat('%', #{roadSectionName}, '%')</if>
+        <if test="roadSectionName != null  and roadSectionName != ''"> and t.road_section_name like ('%' || #{roadSectionName} || '%')</if>
         <if test="nextPassTime != null "> and t.next_pass_time = #{nextPassTime}</if>
         <if test="nextPassType != null  and nextPassType != ''"> and t.next_pass_type = #{nextPassType}</if>
         <if test="nextPassAddress != null  and nextPassAddress != ''"> and t.next_pass_address = #{nextPassAddress}</if>
         <if test="nextPassLongitude != null  and nextPassLongitude != ''"> and t.next_pass_longitude = #{nextPassLongitude}</if>
         <if test="nextPassLatitude != null  and nextPassLatitude != ''"> and t.next_pass_latitude = #{nextPassLatitude}</if>
         <if test="orgId != null  and orgId != ''"> and t.org_id = #{orgId}</if>
-        <if test="orgName != null  and orgName != ''"> and t.org_name like concat('%', #{orgName}, '%')</if>
+        <if test="orgName != null  and orgName != ''"> and t.org_name like ('%' || #{orgName} || '%')</if>
         <if test="backCol1 != null  and backCol1 != ''"> and t.back_col1 = #{backCol1}</if>
         <if test="backCol2 != null  and backCol2 != ''"> and t.back_col2 = #{backCol2}</if>
         <if test="status != null  and status != ''"> and t.status = #{status}</if>
@@ -112,8 +112,8 @@
         <if test="epsId != null "> and t.eps_id = #{epsId}</if>
         <if test="tenantId != null "> and t.tenant_id = #{tenantId}</if>
         <if test="createBy != null "> and t.create_by = #{createBy}</if>
-        <if test="applyTime1 != null  and applyTime1 != ''">and t.create_time >= STR_TO_DATE(#{applyTime1},'%Y-%m-%d')</if>
-        <if test="applyTime2 != null  and applyTime2 != ''">and t.create_time <![CDATA[<]]> date_add(STR_TO_DATE(#{applyTime2},'%Y-%m-%d'), interval 1 day) </if>
+        <if test="applyTime1 != null  and applyTime1 != ''">and t.create_time >= CAST(#{applyTime1} AS timestamp)</if>
+        <if test="applyTime2 != null  and applyTime2 != ''">and t.create_time <![CDATA[<]]> (CAST(#{applyTime2} AS timestamp) + interval '1 day') </if>
         order by t.create_time desc,t.id
     </select>
 

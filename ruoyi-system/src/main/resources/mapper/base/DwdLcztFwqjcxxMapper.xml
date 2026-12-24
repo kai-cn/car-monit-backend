@@ -84,7 +84,7 @@
         <if test="agentPk != null  and agentPk != ''"> and t.agent_pk = #{agentPk}</if>
         <if test="yxtzj != null  and yxtzj != ''"> and t.yxtzj = #{yxtzj}</if>
         <if test="fwqbm != null  and fwqbm != ''"> and t.fwqbm = #{fwqbm}</if>
-        <if test="fwqmc != null  and fwqmc != ''"> and t.fwqmc like concat('%', #{fwqmc}, '%')</if>
+        <if test="fwqmc != null  and fwqmc != ''"> and t.fwqmc like ('%' || #{fwqmc} || '%')</if>
         <if test="wd != null  and wd != ''"> and t.wd = #{wd}</if>
         <if test="fxmc != null  and fxmc != ''"> and t.fxmc = #{fxmc}</if>
         <if test="fxdm != null  and fxdm != ''"> and t.fxdm = #{fxdm}</if>
@@ -92,7 +92,7 @@
         <if test="sslxbh != null  and sslxbh != ''"> and t.sslxbh = #{sslxbh}</if>
         <if test="sslxmc != null  and sslxmc != ''"> and t.sslxmc = #{sslxmc}</if>
         <if test="ssldbh != null  and ssldbh != ''"> and t.ssldbh = #{ssldbh}</if>
-        <if test="ssldmc != null  and ssldmc != ''"> and t.ssldmc like concat('%', #{ssldmc}, '%')</if>
+        <if test="ssldmc != null  and ssldmc != ''"> and t.ssldmc like ('%' || #{ssldmc} || '%')</if>
         <if test="sczhkgs != null  and sczhkgs != ''"> and t.sczhkgs = #{sczhkgs}</if>
         <if test="sczhszgs != null  and sczhszgs != ''"> and t.sczhszgs = #{sczhszgs}</if>
         <if test="ssglzxbm != null  and ssglzxbm != ''"> and t.ssglzxbm = #{ssglzxbm}</if>
@@ -145,7 +145,7 @@
         <if test="agentPk != null  and agentPk != ''"> and t.agent_pk = #{agentPk}</if>
         <if test="yxtzj != null  and yxtzj != ''"> and t.yxtzj = #{yxtzj}</if>
         <if test="fwqbm != null  and fwqbm != ''"> and t.fwqbm = #{fwqbm}</if>
-        <if test="fwqmc != null  and fwqmc != ''"> and t.fwqmc like concat('%', #{fwqmc}, '%')</if>
+        <if test="fwqmc != null  and fwqmc != ''"> and t.fwqmc like ('%' || #{fwqmc} || '%')</if>
         <if test="wd != null  and wd != ''"> and t.wd = #{wd}</if>
         <if test="fxmc != null  and fxmc != ''"> and t.fxmc = #{fxmc}</if>
         <if test="fxdm != null  and fxdm != ''"> and t.fxdm = #{fxdm}</if>

@@ -89,7 +89,7 @@
         <if test="deviceid != null  and deviceid != ''"> and t.deviceid = #{deviceid}</if>
         <if test="deviceip != null  and deviceip != ''"> and t.deviceip = #{deviceip}</if>
         <if test="tollcode != null  and tollcode != ''"> and t.tollcode = #{tollcode}</if>
-        <if test="tollname != null  and tollname != ''"> and t.tollname like concat('%', #{tollname}, '%')</if>
+        <if test="tollname != null  and tollname != ''"> and t.tollname like ('%' || #{tollname} || '%')</if>
         <if test="orgcode != null "> and t.orgcode = #{orgcode}</if>
         <if test="siteid != null "> and t.siteid = #{siteid}</if>
         <if test="laneid != null "> and t.laneid = #{laneid}</if>
@@ -115,7 +115,7 @@
         <if test="gradelevel != null "> and t.gradelevel = #{gradelevel}</if>
         <if test="datauuid != null  and datauuid != ''"> and t.datauuid = #{datauuid}</if>
         <if test="maindirection != null  and maindirection != ''"> and t.maindirection = #{maindirection}</if>
-        <if test="maindirectionname != null  and maindirectionname != ''"> and t.maindirectionname like concat('%', #{maindirectionname}, '%')</if>
+        <if test="maindirectionname != null  and maindirectionname != ''"> and t.maindirectionname like ('%' || #{maindirectionname} || '%')</if>
         <if test="reserve3 != null  and reserve3 != ''"> and t.reserve3 = #{reserve3}</if>
         order by t.big_id
     </select>

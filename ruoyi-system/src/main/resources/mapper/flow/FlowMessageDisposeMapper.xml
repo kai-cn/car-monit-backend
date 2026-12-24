@@ -32,7 +32,7 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
             <if test="id != null  and id != ''"> and t.id = #{id}</if>
             <if test="mid != null  and mid != ''"> and t.MID = #{mid}</if>
             <if test="bussId != null  and bussId != ''"> and t.BUSS_ID = #{bussId}</if>
-            <if test="bussName != null  and bussName != ''"> and t.BUSS_NAME like concat('%', #{bussName}, '%')</if>
+            <if test="bussName != null  and bussName != ''"> and t.BUSS_NAME like ('%' || #{bussName} || '%')</if>
             <if test="msgStatus != null  and msgStatus != ''"> and t.MSG_STATUS = #{msgStatus}</if>
             <if test="hangTime != null "> and t.HANG_TIME = #{hangTime}</if>
             <if test="disposeOther != null  and disposeOther != ''"> and t.DISPOSE_OTHER = #{disposeOther}</if>

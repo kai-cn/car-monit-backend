@@ -60,15 +60,15 @@
         FROM car_warning_rule t
         WHERE t.del_flag = '0'
         <if test="id != null  and id != ''"> and t.id = #{id}</if>
-        <if test="ruleName != null  and ruleName != ''"> and t.rule_name like concat('%', #{ruleName}, '%')</if>
+        <if test="ruleName != null  and ruleName != ''"> and t.rule_name like ('%' || #{ruleName} || '%')</if>
         <if test="noticeRangeId != null  and noticeRangeId != ''"> and t.notice_range_id = #{noticeRangeId}</if>
-        <if test="noticeRangeAnme != null  and noticeRangeAnme != ''"> and t.notice_range_anme like concat('%', #{noticeRangeAnme}, '%')</if>
+        <if test="noticeRangeAnme != null  and noticeRangeAnme != ''"> and t.notice_range_anme like ('%' || #{noticeRangeAnme} || '%')</if>
         <if test="notice != null  and notice != ''"> and t.notice = #{notice}</if>
         <if test="noticeType != null  and noticeType != ''"> and t.notice_type = #{noticeType}</if>
         <if test="noticeUserId != null  and noticeUserId != ''"> and t.notice_user_id = #{noticeUserId}</if>
-        <if test="noticeUserName != null  and noticeUserName != ''"> and t.notice_user_name like concat('%', #{noticeUserName}, '%')</if>
+        <if test="noticeUserName != null  and noticeUserName != ''"> and t.notice_user_name like ('%' || #{noticeUserName} || '%')</if>
         <if test="orgId != null  and orgId != ''"> and t.org_id = #{orgId}</if>
-        <if test="orgName != null  and orgName != ''"> and t.org_name like concat('%', #{orgName}, '%')</if>
+        <if test="orgName != null  and orgName != ''"> and t.org_name like ('%' || #{orgName} || '%')</if>
         <if test="backCol1 != null  and backCol1 != ''"> and t.back_col1 = #{backCol1}</if>
         <if test="backCol2 != null  and backCol2 != ''"> and t.back_col2 = #{backCol2}</if>
         <if test="status != null  and status != ''"> and t.status = #{status}</if>
@@ -76,8 +76,8 @@
         <if test="epsId != null "> and t.eps_id = #{epsId}</if>
         <if test="tenantId != null "> and t.tenant_id = #{tenantId}</if>
         <if test="createBy != null "> and t.create_by = #{createBy}</if>
-        <if test="applyTime1 != null  and applyTime1 != ''">and t.create_time >= STR_TO_DATE(#{applyTime1},'%Y-%m-%d')</if>
-        <if test="applyTime2 != null  and applyTime2 != ''">and t.create_time <![CDATA[<]]> date_add(STR_TO_DATE(#{applyTime2},'%Y-%m-%d'), interval 1 day) </if>
+        <if test="applyTime1 != null  and applyTime1 != ''">and t.create_time >= CAST(#{applyTime1} AS timestamp)</if>
+        <if test="applyTime2 != null  and applyTime2 != ''">and t.create_time <![CDATA[<]]> (CAST(#{applyTime2} AS timestamp) + interval '1 day') </if>
         order by t.create_time desc,t.id
     </select>
 

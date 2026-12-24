@@ -28,16 +28,16 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
 
     <select id="selectFlowNameList" parameterType="FlowName" resultMap="FlowNameResult">
         select
-        <include refid="selectFlowNameVo"/>,IFNULL(sd.dept_name,'系统默认') tenantName
+        <include refid="selectFlowNameVo"/>,coalesce(sd.dept_name,'系统默认') tenantName
         from flow_name t
         left join sys_dept sd on sd.dept_id = t.tenant_id
         where t.del_flag = '0'
             <if test="id != null  and id != ''"> and t.id = #{id}</if>
             <if test="flowBusinessType != null  and flowBusinessType != ''"> and t.flow_business_type = #{flowBusinessType}</if>
             <if test="flowKey != null  and flowKey != ''"> and t.FLOW_KEY =  #{flowKey} </if>
-            <if test="flowTitle != null  and flowTitle != ''"> and t.FLOW_TITLE like concat('%', #{flowTitle}, '%') </if>
-            <if test="tenantName != null  and tenantName != ''"> and IFNULL(sd.dept_name,'系统默认') like concat('%', #{tenantName}, '%') </if>
-            <if test="flowContext != null  and flowContext != ''"> and t.FLOW_CONTEXT like concat('%', #{flowContext}, '%')</if>
+            <if test="flowTitle != null  and flowTitle != ''"> and t.FLOW_TITLE like ('%' || #{flowTitle} || '%') </if>
+            <if test="tenantName != null  and tenantName != ''"> and coalesce(sd.dept_name,'系统默认') like ('%' || #{tenantName} || '%') </if>
+            <if test="flowContext != null  and flowContext != ''"> and t.FLOW_CONTEXT like ('%' || #{flowContext} || '%')</if>
             <if test="sort != null "> and t.sort = #{sort}</if>
             <if test="epsId != null "> and t.eps_id = #{epsId}</if>
             <if test="createBy != null "> and t.create_by = #{createBy}</if>

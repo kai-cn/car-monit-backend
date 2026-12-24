@@ -78,10 +78,10 @@
                u.user_type,
                u.cert_entity_id,
                u.cert_id,
-               ifnull(u.buss_id, u.user_name) buss_id,
+               coalesce(u.buss_id, u.user_name) buss_id,
                u.buss_name,
                u.eps_name,
-               ifnull(d.tenant_id, -1)        tenant_id,
+               coalesce(d.tenant_id, -1)        tenant_id,
                d.sub_code,
                d.dept_id,
                d.parent_id,
@@ -104,7 +104,7 @@
     <select id="selectUserList" parameterType="SysUser" resultMap="SysUserResult">
         select u.user_id,u.user_no, u.dept_id, u.nick_name, u.user_name, u.email, u.avatar, u.phonenumber, u.password,
         u.sex, u.status, u.del_flag, u.login_ip, u.login_date,u.create_by, u.create_time, u.remark,
-        u.user_type,u.cert_entity_id, u.cert_id, u.buss_id, u.buss_name, u.eps_name,ifnull(d.tenant_id,-1)
+        u.user_type,u.cert_entity_id, u.cert_id, u.buss_id, u.buss_name, u.eps_name,coalesce(d.tenant_id,-1)
         tenant_id,d2.dept_name tenant_name,
         d.dept_name, d.leader,u.image_id
         from sys_user u
@@ -121,30 +121,29 @@
         </if>
 
         <if test="userName != null and userName != ''">
-            AND u.user_name like concat('%', #{userName}, '%')
+            AND u.user_name like ('%' || #{userName} || '%')
         </if>
         <if test="status != null and status != ''">
             AND u.status = #{status}
         </if>
         <if test="phonenumber != null and phonenumber != ''">
-            AND u.phonenumber like concat('%', #{phonenumber}, '%')
+            AND u.phonenumber like ('%' || #{phonenumber} || '%')
         </if>
         <if test="params.beginTime != null and params.beginTime != ''"><!-- 开始时间检索 -->
-            AND date_format(u.create_time,'%y%m%d') &gt;= date_format(#{params.beginTime},'%y%m%d')
+            AND to_char(u.create_time,'YYMMDD') &gt;= to_char(CAST(#{params.beginTime} AS timestamp),'YYMMDD')
         </if>
         <if test="params.endTime != null and params.endTime != ''"><!-- 结束时间检索 -->
-            AND date_format(u.create_time,'%y%m%d') &lt;= date_format(#{params.endTime},'%y%m%d')
+            AND to_char(u.create_time,'YYMMDD') &lt;= to_char(CAST(#{params.endTime} AS timestamp),'YYMMDD')
         </if>
         <if test="deptId != null and deptId != 0">
-            AND (u.dept_id = #{deptId} OR u.dept_id IN ( SELECT t.dept_id FROM sys_dept t WHERE find_in_set(#{deptId},
-            ancestors) ))
+            AND (u.dept_id = #{deptId} OR u.dept_id IN ( SELECT t.dept_id FROM sys_dept t WHERE (CAST(#{deptId} AS text) = ANY (string_to_array(ancestors, ','))) ))
         </if>
         <if test="userType != null  and userType != ''">and u.user_type = #{userType}</if>
         <if test="certEntityId != null  and certEntityId != ''">and u.cert_entity_id = #{certEntityId}</if>
         <if test="certId != null  and certId != ''">and u.cert_id = #{certId}</if>
         <if test="bussId != null  and bussId != ''">and u.buss_id = #{bussId}</if>
-        <if test="bussName != null  and bussName != ''">and u.buss_name like concat('%', #{bussName}, '%')</if>
-        <if test="epsName != null  and epsName != ''">and u.eps_name like concat('%', #{epsName}, '%')</if>
+        <if test="bussName != null  and bussName != ''">and u.buss_name like ('%' || #{bussName} || '%')</if>
+        <if test="epsName != null  and epsName != ''">and u.eps_name like ('%' || #{epsName} || '%')</if>
         <if test="tenantId != null ">and d.tenant_id = #{tenantId}</if>
 
         <if test="roleCode != null and roleCode != ''">
@@ -199,7 +198,7 @@
         </if>
 
         <if test="queryNickName != null and queryNickName != ''">
-            AND u.nick_name LIKE CONCAT('%', #{queryNickName}, '%')
+            AND u.nick_name LIKE ('%' || #{queryNickName} || '%')
         </if>
 
         <if test="excludeId != null">
@@ -470,7 +469,7 @@
 
     <select id="selectPwdJudge" parameterType="Long" resultType="SysUser">
         select case
-                   when TIMESTAMPDIFF(DAY,t.update_time, DATE_FORMAT(NOW(), '%Y-%m-%d')) >= 90 then 3
+                   when (CURRENT_DATE - (t.update_time)::date) >= 90 then 3
                    when t.update_time is NULL then 1
                    else 0 end pjFlag
         from sys_user t
@@ -479,8 +478,8 @@
 
     <select id="getSendUserInfosByEpsId" resultType="com.ruoyi.system.domain.vo.UserRoleModel">
         SELECT t1.role_id,
-               GROUP_CONCAT(t.user_id)   userId,
-               GROUP_CONCAT(t.nick_name) userName
+               string_agg(t.user_id::text, ',')   userId,
+               string_agg(t.nick_name::text, ',') userName
         FROM sys_user t
                  LEFT JOIN sys_user_role t1 on t1.user_id = t.user_id
         WHERE t.del_flag = '0'

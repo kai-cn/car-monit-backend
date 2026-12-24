@@ -20,13 +20,13 @@ import java.util.*;
  * @author ruoyi
  */
 @Slf4j
-@Service
+//@Service
 public class ViewMaintenanceOptimizationService {
 
-    @Autowired
+//    @Autowired
     private OdsRtSzdnSnapshotFlowAddcodeMapper snapshotFlowMapper;
 
-    @Autowired
+//    @Autowired
     private ViewMaintenancePerformanceService performanceService;
 
     /**
@@ -71,7 +71,7 @@ public class ViewMaintenanceOptimizationService {
         // 获取当前状态
         Map<String, Object> metrics = performanceService.getRealtimeMetrics();
         long avgDuration = (Long) metrics.get("avgDurationMs");
-        
+
         // 获取表数量
         List<String> existingTables = snapshotFlowMapper.listShardingTables(TABLE_PREFIX);
         int tableCount = existingTables.size();
@@ -131,18 +131,18 @@ public class ViewMaintenanceOptimizationService {
      */
     private String executeFullRebuild() {
         long startTime = System.currentTimeMillis();
-        
+
         List<String> existingTables = snapshotFlowMapper.listShardingTables(TABLE_PREFIX);
         String viewSql = buildFullViewSql(existingTables);
-        
+
         // 执行DDL（这里简化处理）
         executeDDL(viewSql);
-        
+
         long duration = System.currentTimeMillis() - startTime;
-        
+
         // 记录性能
         recordPerformance(duration, existingTables.size(), true, "FULL_REBUILD");
-        
+
         return String.format("全量重建完成，耗时=%dms，表数量=%d", duration, existingTables.size());
     }
 
@@ -155,13 +155,13 @@ public class ViewMaintenanceOptimizationService {
         try {
             // 1. 获取当前视图定义
             String currentViewDef = getCurrentViewDefinition();
-            
+
             // 2. 获取已存在的分表
             List<String> existingTables = snapshotFlowMapper.listShardingTables(TABLE_PREFIX);
-            
+
             // 3. 找出新增的表（不在当前视图中的表）
             List<String> newTables = findNewTables(currentViewDef, existingTables);
-            
+
             if (newTables.isEmpty()) {
                 long duration = System.currentTimeMillis() - startTime;
                 recordPerformance(duration, existingTables.size(), true, "INCREMENTAL_UPDATE");
@@ -170,18 +170,18 @@ public class ViewMaintenanceOptimizationService {
 
             // 4. 构建增量更新SQL
             String alterSql = buildIncrementalUpdateSql(newTables);
-            
+
             // 5. 执行增量更新
             executeDDL(alterSql);
-            
+
             // 6. 更新缓存
             invalidateCache();
-            
+
             long duration = System.currentTimeMillis() - startTime;
             recordPerformance(duration, existingTables.size(), true, "INCREMENTAL_UPDATE");
-            
+
             return String.format("增量更新完成，耗时=%dms，新增表数量=%d", duration, newTables.size());
-            
+
         } catch (Exception e) {
             log.error("[增量更新] 失败，降级到全量重建", e);
             return executeFullRebuild();
@@ -195,10 +195,10 @@ public class ViewMaintenanceOptimizationService {
         long startTime = System.currentTimeMillis();
 
         List<String> existingTables = snapshotFlowMapper.listShardingTables(TABLE_PREFIX);
-        
+
         // 按年份分组并行构建
         Map<String, List<String>> tablesByYear = groupTablesByYear(existingTables);
-        
+
         // 构建多个年份视图
         List<String> yearViews = new ArrayList<>();
         for (Map.Entry<String, List<String>> entry : tablesByYear.entrySet()) {
@@ -207,14 +207,14 @@ public class ViewMaintenanceOptimizationService {
             executeDDL(viewSql);
             yearViews.add(yearViewName);
         }
-        
+
         // 构建总视图（合并年份视图）
         String unionSql = buildUnionViewSql(yearViews);
         executeDDL(unionSql);
-        
+
         long duration = System.currentTimeMillis() - startTime;
         recordPerformance(duration, existingTables.size(), true, "PARALLEL_BUILD");
-        
+
         return String.format("并行构建完成，耗时=%dms，年份视图数量=%d", duration, yearViews.size());
     }
 
@@ -225,29 +225,29 @@ public class ViewMaintenanceOptimizationService {
         long startTime = System.currentTimeMillis();
 
         List<String> existingTables = snapshotFlowMapper.listShardingTables(TABLE_PREFIX);
-        
+
         // 创建年份视图
         Map<String, List<String>> tablesByYear = groupTablesByYear(existingTables);
-        
+
         for (Map.Entry<String, List<String>> entry : tablesByYear.entrySet()) {
             String yearViewName = "ods_rt_szdn_snapshot_flow_view_" + entry.getKey();
             String viewSql = buildYearViewSql(yearViewName, entry.getValue());
             executeDDL(viewSql);
         }
-        
+
         // 更新主视图（使用年份视图）
         List<String> yearViews = new ArrayList<>();
         for (String year : tablesByYear.keySet()) {
             yearViews.add("ods_rt_szdn_snapshot_flow_view_" + year);
         }
         yearViews.add(ACTIVE_TABLE_NAME);
-        
+
         String mainViewSql = buildUnionViewSql(yearViews);
         executeDDL(mainViewSql);
-        
+
         long duration = System.currentTimeMillis() - startTime;
         recordPerformance(duration, existingTables.size(), true, "PARTITIONED_VIEW");
-        
+
         return String.format("分区视图构建完成，耗时=%dms，年份数量=%d", duration, tablesByYear.size());
     }
 
@@ -258,7 +258,7 @@ public class ViewMaintenanceOptimizationService {
         StringBuilder sql = new StringBuilder();
         sql.append("CREATE OR REPLACE VIEW ").append(VIEW_NAME).append(" AS\n");
         sql.append("SELECT * FROM ").append(ACTIVE_TABLE_NAME);
-        
+
         if (existingTables != null && !existingTables.isEmpty()) {
             existingTables.sort(String::compareTo);
             for (String table : existingTables) {
@@ -267,7 +267,7 @@ public class ViewMaintenanceOptimizationService {
                 }
             }
         }
-        
+
         return sql.toString();
     }
 
@@ -277,7 +277,7 @@ public class ViewMaintenanceOptimizationService {
     private String buildYearViewSql(String yearViewName, List<String> tables) {
         StringBuilder sql = new StringBuilder();
         sql.append("CREATE OR REPLACE VIEW ").append(yearViewName).append(" AS\n");
-        
+
         boolean first = true;
         for (String table : tables) {
             if (first) {
@@ -287,7 +287,7 @@ public class ViewMaintenanceOptimizationService {
                 sql.append("\nUNION ALL\nSELECT * FROM ").append(table);
             }
         }
-        
+
         return sql.toString();
     }
 
@@ -297,7 +297,7 @@ public class ViewMaintenanceOptimizationService {
     private String buildUnionViewSql(List<String> views) {
         StringBuilder sql = new StringBuilder();
         sql.append("CREATE OR REPLACE VIEW ").append(VIEW_NAME).append(" AS\n");
-        
+
         boolean first = true;
         for (String view : views) {
             if (first) {
@@ -307,7 +307,7 @@ public class ViewMaintenanceOptimizationService {
                 sql.append("\nUNION ALL\nSELECT * FROM ").append(view);
             }
         }
-        
+
         return sql.toString();
     }
 
@@ -318,11 +318,11 @@ public class ViewMaintenanceOptimizationService {
         // 增量更新需要数据库支持ALTER VIEW
         // MySQL: ALTER VIEW view_name AS ... (实际上是重建)
         // PostgreSQL: CREATE OR REPLACE VIEW (也是重建)
-        
+
         // 对于不支持真正增量更新的数据库，这里返回全量SQL
         // 但可以记录新增的表用于日志
         log.info("[增量更新] 新增表: {}", newTables);
-        
+
         // 返回空表示使用全量重建（大多数数据库不支持真正的增量ALTER VIEW）
         return null;
     }
@@ -339,12 +339,12 @@ public class ViewMaintenanceOptimizationService {
         // 查询数据库获取视图定义
         // MySQL: SHOW CREATE VIEW view_name
         // PostgreSQL: SELECT pg_get_viewdef('view_name')
-        
+
         // 这里简化处理，返回空表示需要全量更新
         String viewDef = "";
         cachedViewDefinition = viewDef;
         lastCacheTime = System.currentTimeMillis();
-        
+
         return viewDef;
     }
 
@@ -353,13 +353,13 @@ public class ViewMaintenanceOptimizationService {
      */
     private List<String> findNewTables(String currentViewDef, List<String> existingTables) {
         List<String> newTables = new ArrayList<>();
-        
+
         for (String table : existingTables) {
             if (!currentViewDef.contains(table) && !table.equals(ACTIVE_TABLE_NAME)) {
                 newTables.add(table);
             }
         }
-        
+
         return newTables;
     }
 
@@ -368,7 +368,7 @@ public class ViewMaintenanceOptimizationService {
      */
     private Map<String, List<String>> groupTablesByYear(List<String> tables) {
         Map<String, List<String>> groups = new TreeMap<>();
-        
+
         for (String table : tables) {
             // 提取年份（格式: ods_rt_szdn_snapshot_flow_202401 -> 2024）
             if (table.startsWith(TABLE_PREFIX)) {
@@ -379,7 +379,7 @@ public class ViewMaintenanceOptimizationService {
                 }
             }
         }
-        
+
         return groups;
     }
 
@@ -406,14 +406,14 @@ public class ViewMaintenanceOptimizationService {
      * 记录性能数据
      */
     private void recordPerformance(long durationMs, int tableCount, boolean success, String triggerType) {
-        ViewMaintenancePerformanceService.PerformanceRecord record = 
+        ViewMaintenancePerformanceService.PerformanceRecord record =
             new ViewMaintenancePerformanceService.PerformanceRecord();
         record.setTimestamp(System.currentTimeMillis());
         record.setDurationMs(durationMs);
         record.setTableCount(tableCount);
         record.setSuccess(success);
         record.setTriggerType(triggerType);
-        
+
         performanceService.recordPerformance(record);
     }
 

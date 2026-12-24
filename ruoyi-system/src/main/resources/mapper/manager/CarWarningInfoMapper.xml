@@ -90,7 +90,7 @@
         WHERE t.del_flag = '0'
         <if test="id != null  and id != ''"> and t.id = #{id}</if>
         <if test="carId != null  and carId != ''"> and t.car_id = #{carId}</if>
-        <if test="carNo != null  and carNo != ''"> and t.car_no like concat('%', #{carNo}, '%')</if>
+        <if test="carNo != null  and carNo != ''"> and t.car_no like ('%' || #{carNo} || '%')</if>
         <if test="carType != null  and carType != ''"> and t.car_type = #{carType}</if>
         <if test="carVehicle != null  and carVehicle != ''"> and t.car_vehicle = #{carVehicle}</if>
         <if test="carNum != null "> and t.car_num = #{carNum}</if>
@@ -98,7 +98,7 @@
         <if test="inStation != null  and inStation != ''"> and t.in_station = #{inStation}</if>
         <if test="inTime != null "> and t.in_time = #{inTime}</if>
         <if test="gantryStationId != null  and gantryStationId != ''"> and t.gantry_station_id = #{gantryStationId}</if>
-        <if test="gantrytStation != null  and gantrytStation != ''"> and t.gantryt_station like concat('%', #{gantrytStation}, '%')</if>
+        <if test="gantrytStation != null  and gantrytStation != ''"> and t.gantryt_station like ('%' || #{gantrytStation} || '%')</if>
         <if test="gantryTime != null "> and t.gantry_time = #{gantryTime}</if>
         <if test="fileIds != null  and fileIds != ''"> and t.file_ids = #{fileIds}</if>
         <if test="nextPassTime != null "> and t.next_pass_time = #{nextPassTime}</if>
@@ -106,13 +106,13 @@
         <if test="nextPassAddress != null  and nextPassAddress != ''"> and t.next_pass_address = #{nextPassAddress}</if>
         <if test="nextPassLongitude != null  and nextPassLongitude != ''"> and t.next_pass_longitude = #{nextPassLongitude}</if>
         <if test="nextPassLatitude != null  and nextPassLatitude != ''"> and t.next_pass_latitude = #{nextPassLatitude}</if>
-        <if test="roadCode != null  and roadCode != ''"> and t.track_names like concat('%', #{roadCode}, '%')</if>
-        <if test="roadName != null  and roadName != ''"> and t.road_name like concat('%', #{roadName}, '%')</if>
-        <if test="sectionCode != null  and sectionCode != ''"> and t.track_names like concat('%', #{sectionCode}, '%') </if>
-        <if test="sectionName != null  and sectionName != ''"> and t.section_name like concat('%', #{sectionName}, '%')</if>
+        <if test="roadCode != null  and roadCode != ''"> and t.track_names like ('%' || #{roadCode} || '%')</if>
+        <if test="roadName != null  and roadName != ''"> and t.road_name like ('%' || #{roadName} || '%')</if>
+        <if test="sectionCode != null  and sectionCode != ''"> and t.track_names like ('%' || #{sectionCode} || '%') </if>
+        <if test="sectionName != null  and sectionName != ''"> and t.section_name like ('%' || #{sectionName} || '%')</if>
         <if test="trackId != null  and trackId != ''"> and t.track_id = #{trackId}</if>
         <if test="trackJosn != null  and trackJosn != ''"> and t.track_josn = #{trackJosn}</if>
-        <if test="trackNames != null  and trackNames != ''"> and t.track_names like concat('%', #{trackNames}, '%')</if>
+        <if test="trackNames != null  and trackNames != ''"> and t.track_names like ('%' || #{trackNames} || '%')</if>
         <if test="backCol1 != null  and backCol1 != ''"> and t.back_col1 = #{backCol1}</if>
         <if test="backCol2 != null  and backCol2 != ''"> and t.back_col2 = #{backCol2}</if>
         <if test="status != null  and status != ''"> and t.status = #{status}</if>
@@ -121,9 +121,9 @@
         <if test="tenantId != null "> and t.tenant_id = #{tenantId}</if>
         <if test="createBy != null "> and t.create_by = #{createBy}</if>
 
-        <if test="applyTime1 != null  and applyTime1 != ''">and t.in_time >= STR_TO_DATE(#{applyTime1},'%Y-%m-%d %H:%i:%s')</if>
-        <if test="applyTime2 != null  and applyTime2 != ''">and t.in_time <![CDATA[<=]]> STR_TO_DATE(#{applyTime2},'%Y-%m-%d %H:%i:%s') </if>
-        <if test="carNoQuery != null  and carNoQuery != ''"> and t.car_no like concat('%', #{carNoQuery}, '%')</if>
+        <if test="applyTime1 != null  and applyTime1 != ''">and t.in_time >= CAST(#{applyTime1} AS timestamp)</if>
+        <if test="applyTime2 != null  and applyTime2 != ''">and t.in_time <![CDATA[<=]]> CAST(#{applyTime2} AS timestamp) </if>
+        <if test="carNoQuery != null  and carNoQuery != ''"> and t.car_no like ('%' || #{carNoQuery} || '%')</if>
 
         <!--当前在线轨迹-->
         <if test="flag != null and flag == 'curDate' ">
@@ -135,20 +135,20 @@
             and t.back_col1 != #{flagTime}
         </if>
 
-        <if test="escapedType != null  and escapedType != ''"> and c.escaped_type like concat('%', #{escapedType}, '%') </if>
+        <if test="escapedType != null  and escapedType != ''"> and c.escaped_type like ('%' || #{escapedType} || '%') </if>
         <if test="plateColor != null  and plateColor != ''"> and c.plate_color = #{plateColor}</if>
 
         <if test="sectionCodeList != null and sectionCodeList.size() > 0">
             and
             <foreach collection="sectionCodeList" open="(" separator="or" close=")" item="item">
-                t.track_names like concat('%', #{item}, '%')
+                t.track_names like ('%' || #{item} || '%')
             </foreach>
         </if>
 
         <if test="codeList != null and codeList.size() > 0">
             and
             <foreach collection="codeList" open="(" separator="or" close=")" item="item">
-                t.track_names like concat('%', #{item}, '%')
+                t.track_names like ('%' || #{item} || '%')
             </foreach>
         </if>
 

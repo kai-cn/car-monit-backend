@@ -35,7 +35,7 @@ import java.util.concurrent.atomic.AtomicInteger;
  * @author ruoyi
  */
 @Slf4j
-@Component
+//@Component
 public class DebeziumReadonlyKafkaConsumer {
 
     /**

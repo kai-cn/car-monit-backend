@@ -2,13 +2,15 @@
 spring:
     datasource:
         type: com.alibaba.druid.pool.DruidDataSource
-        driverClassName: com.p6spy.engine.spy.P6SpyDriver
+        driverClassName: org.postgresql.Driver
         druid:
             # 主库数据源
             master:
                 # 生产通过 SPRING_DATASOURCE_DRUID_MASTER_URL / ..._USERNAME / ..._PASSWORD 注入
-                url: ${SPRING_DATASOURCE_DRUID_MASTER_URL:jdbc:p6spy:mysql://127.0.0.1:3307/carmonitdb?useUnicode=true&characterEncoding=utf8&zeroDateTimeBehavior=convertToNull&useSSL=true&serverTimezone=GMT%2B8&allowMultiQueries=true}
-                username: ${SPRING_DATASOURCE_DRUID_MASTER_USERNAME:root}
+                # stringtype=unspecified：String 参数按未知类型下发，由 PG 按上下文推断，
+                # 兼容 MySQL 时代“字符串直接比较数值/时间列”的写法
+                url: ${SPRING_DATASOURCE_DRUID_MASTER_URL:jdbc:postgresql://127.0.0.1:5433/traffic?currentSchema=carmonit&stringtype=unspecified&ApplicationName=carmonit-backend}
+                username: ${SPRING_DATASOURCE_DRUID_MASTER_USERNAME:postgres}
                 password: ${SPRING_DATASOURCE_DRUID_MASTER_PASSWORD:}
             # 从库数据源
             slave:
@@ -36,7 +38,7 @@ spring:
             # 配置一个连接在池中最大生存的时间，单位是毫秒
             maxEvictableIdleTimeMillis: 900000
             # 配置检测连接是否有效
-            validationQuery: SELECT 1 FROM DUAL
+            validationQuery: SELECT 1
             testWhileIdle: true
             testOnBorrow: false
             testOnReturn: false

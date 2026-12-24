@@ -41,10 +41,10 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
 		   select 1 from sys_menu t3 where t3.menu_type = 'C' and t3.parent_id = t1.menu_id
 		)
         <if test="menuName != null and menuName != ''">
-            and t1.menu_name like concat('%',#{menuName},'%')
+            and t1.menu_name like ('%' || #{menuName} || '%')
         </if>
         <if test="menuName2 != null and menuName2 != ''">
-            and t2.menu_name like concat('%',#{menuName2},'%')
+            and t2.menu_name like ('%' || #{menuName2} || '%')
         </if>
 		order by  t2.parent_id,t2.order_num,t1.order_num,t1.menu_id
     </select>

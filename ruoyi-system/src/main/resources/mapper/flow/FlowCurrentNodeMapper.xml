@@ -44,13 +44,13 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
             <if test="currentOid != null  and currentOid != ''"> and t.CURRENT_OID = #{currentOid}</if>
             <if test="nodeOrder != null "> and t.NODE_ORDER = #{nodeOrder}</if>
             <if test="nodeKey != null  and nodeKey != ''"> and t.NODE_KEY = #{nodeKey}</if>
-            <if test="nodeName != null  and nodeName != ''"> and t.NODE_NAME like concat('%', #{nodeName}, '%')</if>
+            <if test="nodeName != null  and nodeName != ''"> and t.NODE_NAME like ('%' || #{nodeName} || '%')</if>
             <if test="configType != null  and configType != ''"> and t.CONFIG_TYPE = #{configType}</if>
             <if test="configId != null  and configId != ''"> and t.CONFIG_ID = #{configId}</if>
-            <if test="configName != null  and configName != ''"> and t.CONFIG_NAME like concat('%', #{configName}, '%')</if>
+            <if test="configName != null  and configName != ''"> and t.CONFIG_NAME like ('%' || #{configName} || '%')</if>
             <if test="billOid != null  and billOid != ''"> and t.BILL_OID = #{billOid}</if>
             <if test="auitEmpOid != null  and auitEmpOid != ''"> and t.AUIT_EMP_OID = #{auitEmpOid}</if>
-            <if test="auitEmpName != null  and auitEmpName != ''"> and t.AUIT_EMP_NAME like concat('%', #{auitEmpName}, '%')</if>
+            <if test="auitEmpName != null  and auitEmpName != ''"> and t.AUIT_EMP_NAME like ('%' || #{auitEmpName} || '%')</if>
             <if test="backCol1 != null  and backCol1 != ''"> and t.BACK_COL1 = #{backCol1}</if>
             <if test="backCol2 != null  and backCol2 != ''"> and t.BACK_COL2 = #{backCol2}</if>
             <if test="backCol3 != null  and backCol3 != ''"> and t.BACK_COL3 = #{backCol3}</if>

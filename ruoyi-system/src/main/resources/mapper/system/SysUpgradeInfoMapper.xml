@@ -32,7 +32,7 @@
         <if test="backCol1 != null  and backCol1 != ''">and t.back_col1 = #{backCol1}</if>
         <if test="epsId != null ">and t.eps_id = #{epsId}</if>
         <if test="tenantId != null ">and t.tenant_id = #{tenantId}</if>
-        <if test="createBy != null ">and t.create_by = #{createBy}</if>
+        <if test="createBy != null ">and t.create_by = CAST(#{createBy} AS text)</if>
         order by t.create_time desc,t.id
     </select>
 
@@ -49,7 +49,7 @@
         <include refid="selectSysUpgradeInfoVo"/>
         from sys_upgrade_info t
         where t.del_flag = '0'
-        and t.back_col1 = 1
+        and t.back_col1 = '1'
         ORDER BY t.UPDATE_TIME desc LIMIT 1
     </select>
 
@@ -75,9 +75,9 @@
             <if test="backCol1 != null">#{backCol1},</if>
             <if test="epsId != null">#{epsId},</if>
             <if test="delFlag != null">#{delFlag},</if>
-            <if test="createBy != null">#{createBy},</if>
+            <if test="createBy != null">CAST(#{createBy} AS text),</if>
             <if test="createTime != null">#{createTime},</if>
-            <if test="updateBy != null">#{updateBy},</if>
+            <if test="updateBy != null">CAST(#{updateBy} AS text),</if>
             <if test="updateTime != null">#{updateTime},</if>
             <if test="tenantId != null">#{tenantId},</if>
         </trim>
@@ -91,9 +91,9 @@
             <if test="backCol1 != null">back_col1 = #{backCol1},</if>
             <if test="epsId != null">eps_id = #{epsId},</if>
             <if test="delFlag != null">del_flag = #{delFlag},</if>
-            <if test="createBy != null">create_by = #{createBy},</if>
+            <if test="createBy != null">create_by = CAST(#{createBy} AS text),</if>
             <if test="createTime != null">create_time = #{createTime},</if>
-            <if test="updateBy != null">update_by = #{updateBy},</if>
+            <if test="updateBy != null">update_by = CAST(#{updateBy} AS text),</if>
             <if test="updateTime != null">update_time = #{updateTime},</if>
             <if test="tenantId != null">tenant_id = #{tenantId},</if>
         </trim>

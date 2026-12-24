@@ -59,7 +59,7 @@
         FROM ods_rt_szdn_snapshot_flow_addcode 
         WHERE snapshottime BETWEEN #{startTime} AND #{endTime}
         ORDER BY snapshottime ASC
-        LIMIT #{offset}, #{limit}
+        LIMIT #{limit} OFFSET #{offset}
     </select>
 
     <!-- 6. 统计指定分区的记录数 -->
@@ -85,7 +85,7 @@
         FROM ods_rt_szdn_snapshot_flow_addcode 
         WHERE snapshottime BETWEEN #{startTime} AND #{endTime}
         ORDER BY snapshottime ASC
-        LIMIT #{offset}, #{limit}
+        LIMIT #{limit} OFFSET #{offset}
     </select>
 
     <!-- 9. 统计时间范围内的记录数 -->

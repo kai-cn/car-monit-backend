@@ -42,7 +42,7 @@ import java.util.concurrent.atomic.AtomicInteger;
  * @author ruoyi
  */
 @Slf4j
-@Component
+//@Component
 public class DebeziumSnapshotFlowKafkaConsumer {
 
     private static final int MAX_RETRY_TIMES = 3;

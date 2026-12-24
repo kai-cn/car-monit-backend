@@ -42,14 +42,32 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
 	
     <select id="selectGenTableColumnListByTableId" parameterType="Long" resultMap="GenTableColumnResult">
         <include refid="selectGenTableColumnVo"/>
-        where table_id = #{tableId}
+        where table_id = CAST(#{tableId} AS text)
         order by sort
     </select>
     
     <select id="selectDbTableColumnsByName" parameterType="String" resultMap="GenTableColumnResult">
-		select column_name, (case when (is_nullable = 'no' <![CDATA[ && ]]> column_key != 'PRI') then '1' else null end) as is_required, (case when column_key = 'PRI' then '1' else '0' end) as is_pk, ordinal_position as sort, column_comment, (case when extra = 'auto_increment' then '1' else '0' end) as is_increment, column_type
-		from information_schema.columns where table_schema = (select database()) and table_name = (#{tableName})
-		order by ordinal_position
+		select a.attname as column_name,
+		       (case when a.attnotnull and not coalesce((select true from pg_index i where i.indrelid = a.attrelid and i.indisprimary and a.attnum = any(i.indkey)), false) then '1' else null end) as is_required,
+		       (case when coalesce((select true from pg_index i where i.indrelid = a.attrelid and i.indisprimary and a.attnum = any(i.indkey)), false) then '1' else '0' end) as is_pk,
+		       a.attnum as sort,
+		       coalesce(col_description(a.attrelid, a.attnum), '') as column_comment,
+		       (case when a.attidentity <![CDATA[ <> ]]> '' then '1' else '0' end) as is_increment,
+		       replace(replace(replace(replace(replace(replace(replace(
+		           format_type(a.atttypid, a.atttypmod),
+		           'character varying', 'varchar'),
+		           'character(', 'char('),
+		           'timestamp without time zone', 'datetime'),
+		           'time without time zone', 'time'),
+		           'numeric', 'decimal'),
+		           'double precision', 'double'),
+		           'real', 'float') as column_type
+		from pg_attribute a
+		join pg_class c on c.oid = a.attrelid
+		join pg_namespace n on n.oid = c.relnamespace
+		where c.relname = #{tableName} and n.nspname = current_schema()
+		  and a.attnum <![CDATA[ > ]]> 0 and not a.attisdropped and a.atttypid <![CDATA[ <> ]]> 0
+		order by a.attnum
 	</select>
 
     <select id="selectGenTableColumnListByTableColumnIds" parameterType="java.lang.String" resultMap="GenTableColumnResult">
@@ -69,13 +87,13 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
         <include refid="selectGenTableColumnVo"/>
         <where>
             <if test="tableId != null and tableId != ''">
-                AND table_id = #{tableId}
+                AND table_id = CAST(#{tableId} AS text)
             </if>
             <if test="columnName != null and columnName != ''">
-                AND `column_name` LIKE CONCAT('%', #{columnName}, '%%')
+                AND column_name LIKE ('%' || #{columnName} || '%%')
             </if>
             <if test="javaField != null and javaField != ''">
-                AND java_field LIKE CONCAT('%', #{javaField}, '%%')
+                AND java_field LIKE ('%' || #{javaField} || '%%')
             </if>
         </where>
         ORDER BY sort
@@ -111,7 +129,7 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
 			<if test="createBy != null and createBy != ''">create_by,</if>
 			create_time
          )values(
-			<if test="tableId != null and tableId != ''">#{tableId},</if>
+			<if test="tableId != null and tableId != ''">CAST(#{tableId} AS text),</if>
 
 			<if test="linkTableId != null and linkTableId != ''">#{linkTableId},</if>
 			<if test="singleSelection != null and singleSelection != ''">#{singleSelection},</if>
@@ -137,7 +155,7 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
 			<if test="dictType != null and dictType != ''">#{dictType},</if>
 			<if test="sort != null">#{sort},</if>
 			<if test="createBy != null and createBy != ''">#{createBy},</if>
-			sysdate()
+			now()
          )
     </insert>
 	 
@@ -163,7 +181,7 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
             <if test="dialogListColumnIds != null and dialogListColumnIds != ''">dialog_list_column_ids = #{dialogListColumnIds},</if>
             <if test="fieldMapString != null and fieldMapString != ''">field_map_string = #{fieldMapString},</if>
             update_by = #{updateBy},
-            update_time = sysdate()
+            update_time = now()
         </set>
         where column_id = #{columnId}
     </update>
@@ -171,7 +189,7 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
     <delete id="deleteGenTableColumnByIds" parameterType="Long">
         delete from gen_table_column where table_id in 
         <foreach collection="array" item="tableId" open="(" separator="," close=")">
-            #{tableId}
+            CAST(#{tableId} AS text)
         </foreach>
     </delete>
     

@@ -19,10 +19,10 @@ import java.util.List;
  * @author ruoyi
  */
 @Slf4j
-@Component
+//@Component
 public class ShardingTableTask {
 
-    @Autowired
+//    @Autowired
     private OdsRtSzdnSnapshotFlowAddcodeMapper snapshotFlowMapper;
 
     /**
@@ -32,7 +32,7 @@ public class ShardingTableTask {
      * 创建策略：提前创建当前月份之后4个月的分表
      * </p>
      */
-    @Scheduled(cron = "0 0 1 1 * ?")
+//    @Scheduled(cron = "0 0 1 1 * ?")
     public void createShardingTables() {
         log.info("【分表定时任务】开始执行提前创建分表任务");
 

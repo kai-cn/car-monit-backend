@@ -55,13 +55,13 @@
         WHERE t.del_flag = '0'
         <if test="id != null  and id != ''"> and t.id = #{id}</if>
         <if test="userId != null  and userId != ''"> and t.user_id = #{userId}</if>
-        <if test="userName != null  and userName != ''"> and t.user_name like concat('%', #{userName}, '%')</if>
+        <if test="userName != null  and userName != ''"> and t.user_name like ('%' || #{userName} || '%')</if>
         <if test="userIp != null  and userIp != ''"> and t.user_ip = #{userIp}</if>
         <if test="modelType != null  and modelType != ''"> and t.model_type = #{modelType}</if>
         <if test="menuPoint != null  and menuPoint != ''"> and t.menu_point = #{menuPoint}</if>
         <if test="createBy != null "> and t.create_by = #{createBy}</if>
-        <if test="applyTime1 != null  and applyTime1 != ''">and t.create_time >= STR_TO_DATE(#{applyTime1},'%Y-%m-%d %H:%i:%s')</if>
-        <if test="applyTime2 != null  and applyTime2 != ''">and t.create_time <![CDATA[<=]]> STR_TO_DATE(#{applyTime2},'%Y-%m-%d %H:%i:%s') </if>
+        <if test="applyTime1 != null  and applyTime1 != ''">and t.create_time >= CAST(#{applyTime1} AS timestamp)</if>
+        <if test="applyTime2 != null  and applyTime2 != ''">and t.create_time <![CDATA[<=]]> CAST(#{applyTime2} AS timestamp) </if>
         order by t.create_time desc,t.id
     </select>
 

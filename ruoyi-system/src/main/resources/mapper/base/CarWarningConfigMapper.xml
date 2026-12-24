@@ -46,12 +46,12 @@
         <where>
             <if test="id != null  and id != ''"> and t.id = #{id}</if>
             <if test="gantryCodeIn != null  and gantryCodeIn != ''"> and t.gantry_code_in = #{gantryCodeIn}</if>
-            <if test="gantryNameIn != null  and gantryNameIn != ''"> and t.gantry_name_in like concat('%', #{gantryNameIn}, '%')</if>
+            <if test="gantryNameIn != null  and gantryNameIn != ''"> and t.gantry_name_in like ('%' || #{gantryNameIn} || '%')</if>
             <if test="gantryCodeOut != null  and gantryCodeOut != ''"> and t.gantry_code_out = #{gantryCodeOut}</if>
-            <if test="gantryNameOut != null  and gantryNameOut != ''"> and t.gantry_name_out like concat('%', #{gantryNameOut}, '%')</if>
+            <if test="gantryNameOut != null  and gantryNameOut != ''"> and t.gantry_name_out like ('%' || #{gantryNameOut} || '%')</if>
             <if test="timeSpan != null "> and t.time_span = #{timeSpan}</if>
             <if test="fwqbm != null  and fwqbm != ''"> and t.fwqbm = #{fwqbm}</if>
-            <if test="fwqmc != null  and fwqmc != ''"> and t1.fwqmc like concat('%', #{fwqmc}, '%')</if>
+            <if test="fwqmc != null  and fwqmc != ''"> and t1.fwqmc like ('%' || #{fwqmc} || '%')</if>
             <if test="lon != null  and lon != ''"> and t.lon = #{lon}</if>
             <if test="lat != null  and lat != ''"> and t.lat = #{lat}</if>
             <if test="roadCode != null  and roadCode != ''"> and t.road_code = #{roadCode}</if>

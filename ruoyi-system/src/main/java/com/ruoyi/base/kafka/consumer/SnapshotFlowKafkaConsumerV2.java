@@ -40,7 +40,7 @@ import java.util.concurrent.atomic.AtomicInteger;
  * @author ruoyi
  */
 @Slf4j
-@Component
+//@Component
 public class SnapshotFlowKafkaConsumerV2 {
 
     private static final int MAX_RETRY_TIMES = 3;
@@ -85,10 +85,10 @@ public class SnapshotFlowKafkaConsumerV2 {
      * @param records 批量消息记录
      * @param ack 确认对象
      */
-    @KafkaListener(
-        topics = "${kafka.topic.snapshot-flow:ods-rt-szdn-snapshot-flow}",
-        containerFactory = "kafkaListenerContainerFactory"
-    )
+//    @KafkaListener(
+//        topics = "${kafka.topic.snapshot-flow:ods-rt-szdn-snapshot-flow}",
+//        containerFactory = "kafkaListenerContainerFactory"
+//    )
     public void consumeBatch(List<ConsumerRecord<String, String>> records, Acknowledgment ack) {
         long startTime = System.currentTimeMillis();
         String threadName = Thread.currentThread().getName();
@@ -225,16 +225,16 @@ public class SnapshotFlowKafkaConsumerV2 {
             // 分表规则：按月份分表，表名格式为 ods_rt_szdn_snapshot_flow_yyyyMM
             // ShardingSphere会根据每条记录的snapshottime字段值自动路由到对应月份的分表
             int inserted = shardingSnapshotFlowMapper.batchInsert(toSaveList);
-            
+
             mysqlSuccess = true;
             log.info("[MySQL分表保存成功] 数量={}, 影响行数={}", toSaveList.size(), inserted);
-            
+
             // 打印分表统计信息（调试用）
             logTableDistribution(toSaveList);
-            
+
         } catch (Exception e) {
             log.error("[MySQL分表保存失败]", e);
-            
+
             // 降级方案：使用原始服务保存
             try {
                 log.warn("[尝试降级保存] 使用原始服务保存数据");
@@ -261,13 +261,13 @@ public class SnapshotFlowKafkaConsumerV2 {
 
     /**
      * 打印数据分表分布情况（用于调试和监控）
-     * 
+     *
      * @param dataList 数据列表
      */
     private void logTableDistribution(List<OdsRtSzdnSnapshotFlowAddcode> dataList) {
         if (log.isDebugEnabled()) {
             java.util.Map<String, Integer> tableCount = new java.util.HashMap<>();
-            
+
             for (OdsRtSzdnSnapshotFlowAddcode data : dataList) {
                 if (data.getSnapshottime() != null) {
                     String tableSuffix = formatDateToMonth(data.getSnapshottime());
@@ -275,7 +275,7 @@ public class SnapshotFlowKafkaConsumerV2 {
                     tableCount.put(tableName, tableCount.getOrDefault(tableName, 0) + 1);
                 }
             }
-            
+
             if (!tableCount.isEmpty()) {
                 log.debug("[分表分布] {}", tableCount);
             }
@@ -284,7 +284,7 @@ public class SnapshotFlowKafkaConsumerV2 {
 
     /**
      * 将日期格式化为月份字符串（yyyyMM）
-     * 
+     *
      * @param date 日期
      * @return 月份字符串
      */

@@ -68,53 +68,55 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
 		<include refid="selectGenTableVo"/>
 		<where>
 			<if test="tableName != null and tableName != ''">
-				AND lower(table_name) like lower(concat('%', #{tableName}, '%'))
+				AND lower(table_name) like lower(('%' || #{tableName} || '%'))
 			</if>
 			<if test="tableComment != null and tableComment != ''">
-				AND lower(table_comment) like lower(concat('%', #{tableComment}, '%'))
+				AND lower(table_comment) like lower(('%' || #{tableComment} || '%'))
 			</if>
 			<if test="params.beginTime != null and params.beginTime != ''"><!-- 开始时间检索 -->
-				AND date_format(create_time,'%y%m%d') &gt;= date_format(#{params.beginTime},'%y%m%d')
+				AND to_char(create_time,'YYMMDD') &gt;= to_char(CAST(#{params.beginTime} AS timestamp),'YYMMDD')
 			</if>
 			<if test="params.endTime != null and params.endTime != ''"><!-- 结束时间检索 -->
-				AND date_format(create_time,'%y%m%d') &lt;= date_format(#{params.endTime},'%y%m%d')
+				AND to_char(create_time,'YYMMDD') &lt;= to_char(CAST(#{params.endTime} AS timestamp),'YYMMDD')
 			</if>
 		</where>
 		ORDER BY create_time DESC
 	</select>
 
 	<select id="selectDbTableList" parameterType="GenTable" resultMap="GenTableResult">
-		select table_name, table_comment, create_time, update_time from information_schema.tables
-		where table_schema = (select database())
-		AND table_name NOT LIKE 'qrtz_%' AND table_name NOT LIKE 'gen_%'
-		AND table_name NOT IN (select table_name from gen_table)
+		select c.relname as table_name, coalesce(obj_description(c.oid, 'pg_class'), '') as table_comment
+		from pg_class c
+		join pg_namespace n on n.oid = c.relnamespace
+		where c.relkind = 'r' and n.nspname = current_schema()
+		AND c.relname NOT LIKE 'qrtz_%' AND c.relname NOT LIKE 'gen_%'
+		AND c.relname NOT IN (select table_name from gen_table)
 		<if test="tableName != null and tableName != ''">
-			AND lower(table_name) like lower(concat('%', #{tableName}, '%'))
+			AND lower(c.relname) like lower(('%' || #{tableName} || '%'))
 		</if>
 		<if test="tableComment != null and tableComment != ''">
-			AND lower(table_comment) like lower(concat('%', #{tableComment}, '%'))
+			AND lower(coalesce(obj_description(c.oid, 'pg_class'), '')) like lower(('%' || #{tableComment} || '%'))
 		</if>
-		<if test="params.beginTime != null and params.beginTime != ''"><!-- 开始时间检索 -->
-			AND date_format(create_time,'%y%m%d') &gt;= date_format(#{params.beginTime},'%y%m%d')
-		</if>
-		<if test="params.endTime != null and params.endTime != ''"><!-- 结束时间检索 -->
-			AND date_format(create_time,'%y%m%d') &lt;= date_format(#{params.endTime},'%y%m%d')
-		</if>
+		order by c.relname
 	</select>
 	
 	<select id="selectDbTableListByNames" resultMap="GenTableResult">
-		select table_name, table_comment, create_time, update_time from information_schema.tables
-		where table_name NOT LIKE 'qrtz_%' and table_name NOT LIKE 'gen_%' and table_schema = (select database())
-		and table_name in
+		select c.relname as table_name, coalesce(obj_description(c.oid, 'pg_class'), '') as table_comment
+		from pg_class c
+		join pg_namespace n on n.oid = c.relnamespace
+		where c.relkind = 'r' and n.nspname = current_schema()
+		and c.relname NOT LIKE 'qrtz_%' and c.relname NOT LIKE 'gen_%'
+		and c.relname in
 	    <foreach collection="array" item="name" open="(" separator="," close=")">
  			#{name}
         </foreach> 
 	</select>
 	
 	<select id="selectTableByName" parameterType="String" resultMap="GenTableResult">
-		select table_name, table_comment, create_time, update_time from information_schema.tables
-		where table_comment <![CDATA[ <> ]]> '' and table_schema = (select database())
-		and table_name = #{tableName}
+		select c.relname as table_name, coalesce(obj_description(c.oid, 'pg_class'), '') as table_comment
+		from pg_class c
+		join pg_namespace n on n.oid = c.relnamespace
+		where c.relkind = 'r' and n.nspname = current_schema() and c.relname = #{tableName}
+		and coalesce(obj_description(c.oid, 'pg_class'), '') <![CDATA[ <> ]]> ''
 	</select>
 	
 	<select id="selectGenTableById" parameterType="Long" resultMap="GenTableResult">
@@ -174,7 +176,7 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
 			<if test="genPath != null and genPath != ''">#{genPath},</if>
 			<if test="remark != null and remark != ''">#{remark},</if>
  			<if test="createBy != null and createBy != ''">#{createBy},</if>
-			sysdate()
+			now()
          )
     </insert>
     
@@ -197,7 +199,7 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
             <if test="options != null and options != ''">options = #{options},</if>
             <if test="updateBy != null and updateBy != ''">update_by = #{updateBy},</if>
             <if test="remark != null">remark = #{remark},</if>
-            update_time = sysdate()
+            update_time = now()
         </set>
         where table_id = #{tableId}
     </update>

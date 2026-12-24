@@ -51,7 +51,7 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
 			AND d.parent_id = #{parentId}
 		</if>
 		<if test="deptName != null and deptName != ''">
-			AND d.dept_name like concat('%', #{deptName}, '%')
+			AND d.dept_name like ('%' || #{deptName} || '%')
 		</if>
 		<if test="status != null and status != ''">
 			AND d.status = #{status}
@@ -83,12 +83,12 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
 		<if test="leaderId != null "> and d.leader_id = #{leaderId}</if>
 		<if test="leader != null  and leader != ''"> and d.leader = #{leader}</if>
 		<if test="fgldId != null "> and d.fgld_id = #{fgldId}</if>
-		<if test="fgldName != null  and fgldName != ''"> and d.fgld_name like concat('%', #{fgldName}, '%')</if>
+		<if test="fgldName != null  and fgldName != ''"> and d.fgld_name like ('%' || #{fgldName} || '%')</if>
 
 
 
 
-		<if test="deptSubCode != null  and deptSubCode != ''"> and d.sub_code like concat(#{deptSubCode}, '%') </if>
+		<if test="deptSubCode != null  and deptSubCode != ''"> and d.sub_code like (#{deptSubCode} || '%') </if>
 
 
 
@@ -128,11 +128,11 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
 	</select>
 	
 	<select id="selectChildrenDeptById" parameterType="Long" resultMap="SysDeptResult">
-		select * from sys_dept where find_in_set(#{deptId}, ancestors)
+		select * from sys_dept where (CAST(#{deptId} AS text) = ANY (string_to_array(ancestors, ',')))
 	</select>
 	
 	<select id="selectNormalChildrenDeptById" parameterType="Long" resultType="int">
-		select count(*) from sys_dept where status = 0 and del_flag = '0' and find_in_set(#{deptId}, ancestors)
+		select count(*) from sys_dept where status = '0' and del_flag = '0' and (CAST(#{deptId} AS text) = ANY (string_to_array(ancestors, ',')))
 	</select>
 	
 	<select id="checkDeptNameUnique" resultMap="SysDeptResult">
@@ -192,7 +192,7 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
 			<if test="subCode != null">#{subCode},</if>
 			<if test="deptJc != null">#{deptJc},</if>
 		    <if test="tenantId != null">#{tenantId},</if>
- 			sysdate()
+ 			now()
  		)
 	</insert>
 
@@ -222,7 +222,7 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
 			<if test="subCode != null">sub_code = #{subCode},</if>
 			<if test="deptJc != null">dept_jc = #{deptJc},</if>
 			<if test="tenantId != null">tenant_id = #{tenantId},</if>
- 			update_time = sysdate()
+ 			update_time = now()
  		</set>
  		where dept_id = #{deptId}
 	</update>
@@ -245,7 +245,7 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
  	    <set>
  	        <if test="status != null and status != ''">status = #{status},</if>
  	        <if test="updateBy != null and updateBy != ''">update_by = #{updateBy},</if>
- 	        update_time = sysdate()
+ 	        update_time = now()
         </set>
  	    where dept_id in (${ancestors})
 	</update>
@@ -263,7 +263,7 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
 		limit 1
 	</select>
 
-	<!-- 修改租户sub_code like concat(#{subCode}, '%')-->
+	<!-- 修改租户sub_code like (#{subCode} || '%')-->
 	<update id="updateTenantId" parameterType="SysDept">
 	   update sys_dept set tenant_id = #{tenantId}
 	   where  is_uint = '0' and parent_id =#{tenantId}

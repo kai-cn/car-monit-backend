@@ -96,7 +96,7 @@
         FROM <include refid="tableName" />
         WHERE snapshottime BETWEEN #{startTime} AND #{endTime}
         ORDER BY snapshottime DESC
-        LIMIT #{offset}, #{limit}
+        LIMIT #{limit} OFFSET #{offset}
     </select>
 
     <!-- 统计记录数 -->
@@ -154,7 +154,7 @@
         FROM <include refid="tableName" />
         WHERE 1=1
         <if test="platenumber != null and platenumber != ''">
-            AND platenumber LIKE CONCAT('%', #{platenumber}, '%')
+            AND platenumber LIKE ('%' || #{platenumber} || '%')
         </if>
         <if test="deviceid != null and deviceid != ''">
             AND deviceid = #{deviceid}
@@ -177,7 +177,7 @@
         FROM <include refid="tableName" />
         WHERE 1=1
         <if test="record.platenumber != null and record.platenumber != ''">
-            AND platenumber LIKE CONCAT('%', #{record.platenumber}, '%')
+            AND platenumber LIKE ('%' || #{record.platenumber} || '%')
         </if>
         <if test="record.deviceid != null and record.deviceid != ''">
             AND deviceid = #{record.deviceid}
@@ -192,7 +192,7 @@
             AND snapshottime >= #{record.snapshottime}
         </if>
         ORDER BY snapshottime DESC
-        LIMIT #{offset}, #{limit}
+        LIMIT #{limit} OFFSET #{offset}
     </select>
 
     <!-- 多条件统计 -->
@@ -201,7 +201,7 @@
         FROM <include refid="tableName" />
         WHERE 1=1
         <if test="platenumber != null and platenumber != ''">
-            AND platenumber LIKE CONCAT('%', #{platenumber}, '%')
+            AND platenumber LIKE ('%' || #{platenumber} || '%')
         </if>
         <if test="deviceid != null and deviceid != ''">
             AND deviceid = #{deviceid}

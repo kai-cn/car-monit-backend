@@ -59,16 +59,16 @@
         SELECT
         <include refid="selectCarAduitFreeVo"/>,d.dept_name org_name
         FROM car_aduit_free t
-        left join sys_dept d on d.dept_id = t.org_id and d.del_flag = '0'
+        left join sys_dept d on d.dept_id::text = t.org_id and d.del_flag = '0'
         WHERE t.del_flag = '0'
         <if test="id != null  and id != ''"> and t.id = #{id}</if>
         <if test="confirmId != null  and confirmId != ''"> and t.confirm_id = #{confirmId}</if>
         <if test="carId != null  and carId != ''"> and t.car_id = #{carId}</if>
-        <if test="carNo != null  and carNo != ''"> and t.car_no like concat('%', #{carNo}, '%')</if>
+        <if test="carNo != null  and carNo != ''"> and t.car_no like ('%' || #{carNo} || '%')</if>
         <if test="carType != null  and carType != ''"> and t.car_type = #{carType}</if>
         <if test="carVehicle != null  and carVehicle != ''"> and t.car_vehicle = #{carVehicle}</if>
         <if test="orgId != null  and orgId != ''"> and t.org_id = #{orgId}</if>
-        <if test="orgName != null  and orgName != ''"> and d.dept_name like concat('%', #{orgName}, '%')</if>
+        <if test="orgName != null  and orgName != ''"> and d.dept_name like ('%' || #{orgName} || '%')</if>
         <if test="userIds != null  and userIds != ''"> and t.user_ids = #{userIds}</if>
         <if test="userNames != null  and userNames != ''"> and t.user_names = #{userNames}</if>
         <if test="amount != null "> and t.amount = #{amount}</if>
@@ -86,15 +86,15 @@
          select
          <include refid="selectCarAduitFreeVo"/>,d.dept_name org_name
          from car_aduit_free t
-         left join sys_dept d on d.dept_id = t.org_id and d.del_flag = '0'
+         left join sys_dept d on d.dept_id::text = t.org_id and d.del_flag = '0'
          where t.id = #{id}
     </select>
 
     <select id="getCarAudit" resultType="com.ruoyi.manager.domain.vo.bigscreen.CarStatisticsVO" parameterType="com.ruoyi.manager.domain.vo.bigscreen.IncomeStatisticParam">
-        select sum(ifnull(a.dif_amount, 0)) escapedAmount,count(distinct a.car_no) number from car_except_record a where a.del_flag = '0'
-        <if test="applyTime1 != null  and applyTime1 != ''">and a.create_time >= STR_TO_DATE(#{applyTime1},'%Y-%m-%d')</if>
-        <if test="applyTime2 != null  and applyTime2 != ''">and a.create_time <![CDATA[<]]> date_add(STR_TO_DATE(#{applyTime2},'%Y-%m-%d'), interval 1 day) </if>
-        <if test="orgCode != null and orgCode != ''"> and exists (select 1 from sys_dept d where d.dept_id = a.eps_id and d.del_flag = '0' and d.sub_code like concat(#{orgCode}, '%'))</if>
+        select sum(coalesce(a.dif_amount, 0)) escapedAmount,count(distinct a.car_no) number from car_except_record a where a.del_flag = '0'
+        <if test="applyTime1 != null  and applyTime1 != ''">and a.create_time >= CAST(#{applyTime1} AS timestamp)</if>
+        <if test="applyTime2 != null  and applyTime2 != ''">and a.create_time <![CDATA[<]]> (CAST(#{applyTime2} AS timestamp) + interval '1 day') </if>
+        <if test="orgCode != null and orgCode != ''"> and exists (select 1 from sys_dept d where d.dept_id = a.eps_id and d.del_flag = '0' and d.sub_code like (#{orgCode} || '%'))</if>
     </select>
 
     <select id="countByCarIds" resultType="com.ruoyi.manager.domain.vo.bigscreen.CarIdCountVO">
@@ -108,73 +108,73 @@
     </select>
 
     <select id="incomeStatistic" parameterType="com.ruoyi.manager.domain.vo.bigscreen.IncomeStatisticParam" resultType="com.ruoyi.manager.domain.vo.bigscreen.incomeStatisticVO">
-        select sum(ifnull(amount, 0)) amount, count(distinct car_no) carNum, d.dept_name orgName, a.org_id
+        select sum(coalesce(amount, 0)) amount, count(distinct car_no) carNum, d.dept_name orgName, a.org_id
         from (
           select t.car_no,t.amount,t.org_id,t.create_time,t.del_flag,t.status from car_confim_free t where t.del_flag = '0' and t.status = '0'
         UNION all
           select t.car_no,t.amount,t.org_id,t.create_time,t.del_flag,t.status from car_aduit_free t where t.del_flag = '0') a
-        left join sys_dept d on d.dept_id = a.org_id and d.del_flag = '0'
+        left join sys_dept d on d.dept_id::text = a.org_id and d.del_flag = '0'
         where a.del_flag = '0'
         <if test="queryDateType != null  and queryDateType == 'suo'"> and a.status = '0' </if>
         <!-- sys_dept 无 org_code 列，机构范围用 sub_code 前缀（本机构及下级）下推 -->
-        <if test="orgCode != null and orgCode != ''"> and d.sub_code like concat(#{orgCode}, '%')</if>
-        <if test="startDate != null  and startDate != ''">and a.create_time >= STR_TO_DATE(#{startDate},'%Y-%m-%d') and a.create_time <![CDATA[<]]> LAST_DAY(#{startDate})</if>
+        <if test="orgCode != null and orgCode != ''"> and d.sub_code like (#{orgCode} || '%')</if>
+        <if test="startDate != null  and startDate != ''">and a.create_time >= CAST(#{startDate} AS timestamp) and a.create_time <![CDATA[<]]> ((date_trunc('month', CAST(#{startDate} AS timestamp)) + interval '1 month' - interval '1 day')::date)</if>
         <if test="queryDateType != null  and queryDateType == 'suo'">and d.tree_leavel = 2</if>
         <if test="queryDateType != null  and queryDateType == 'zhan'">and d.tree_leavel = 3</if>
-        <if test="applyTime1 != null  and applyTime1 != ''">and a.create_time >= STR_TO_DATE(#{applyTime1},'%Y-%m-%d')</if>
-        <if test="applyTime2 != null  and applyTime2 != ''">and a.create_time <![CDATA[<]]> date_add(STR_TO_DATE(#{applyTime2},'%Y-%m-%d'), interval 1 day) </if>
-        group by a.org_id order by amount desc
+        <if test="applyTime1 != null  and applyTime1 != ''">and a.create_time >= CAST(#{applyTime1} AS timestamp)</if>
+        <if test="applyTime2 != null  and applyTime2 != ''">and a.create_time <![CDATA[<]]> (CAST(#{applyTime2} AS timestamp) + interval '1 day') </if>
+        group by a.org_id, d.dept_name order by amount desc
     </select>
 
     <select id="selectAuditCount" resultType="java.lang.Integer" parameterType="com.ruoyi.manager.domain.vo.bigscreen.IncomeStatisticParam">
         select count(1) confirmCount from car_confim_free a where a.del_flag = '0'
-        <if test="applyTime1 != null  and applyTime1 != ''">and a.create_time >= STR_TO_DATE(#{applyTime1},'%Y-%m-%d')</if>
-        <if test="applyTime2 != null  and applyTime2 != ''">and a.create_time <![CDATA[<]]> date_add(STR_TO_DATE(#{applyTime2},'%Y-%m-%d'), interval 1 day) </if>
+        <if test="applyTime1 != null  and applyTime1 != ''">and a.create_time >= CAST(#{applyTime1} AS timestamp)</if>
+        <if test="applyTime2 != null  and applyTime2 != ''">and a.create_time <![CDATA[<]]> (CAST(#{applyTime2} AS timestamp) + interval '1 day') </if>
     </select>
 
     <select id="PCIncomeStatics" parameterType="com.ruoyi.manager.domain.vo.CarConfimFreeQueryRo"  resultType="com.ruoyi.manager.domain.vo.PCIncomeStaticsVO">
         select sum(t.amount) amount, count(distinct t.car_no) carNum, t.org_id, t.orgName
         from (
-            select ifnull(a.amount, 0) amount, a.car_no, a.org_id, d.dept_name orgName
+            select coalesce(a.amount, 0) amount, a.car_no, a.org_id, d.dept_name orgName
             from  car_aduit_free a
-            left join sys_dept d on d.dept_id = a.org_id
+            left join sys_dept d on d.dept_id::text = a.org_id
             where a.del_flag = '0' and a.status = '0'
             <if test="orgId != null  and orgId != ''"> and a.org_id = #{orgId}</if>
-            <if test="applyTime1 != null  and applyTime1 != ''">and a.create_time >= STR_TO_DATE(#{applyTime1},'%Y-%m-%d')</if>
-            <if test="applyTime2 != null  and applyTime2 != ''">and a.create_time <![CDATA[<]]> date_add(STR_TO_DATE(#{applyTime2},'%Y-%m-%d'), interval 1 day) </if>
-            <if test="carNo != null  and carNo != ''"> and a.car_no like concat('%', #{carNo}, '%')</if>
+            <if test="applyTime1 != null  and applyTime1 != ''">and a.create_time >= CAST(#{applyTime1} AS timestamp)</if>
+            <if test="applyTime2 != null  and applyTime2 != ''">and a.create_time <![CDATA[<]]> (CAST(#{applyTime2} AS timestamp) + interval '1 day') </if>
+            <if test="carNo != null  and carNo != ''"> and a.car_no like ('%' || #{carNo} || '%')</if>
             UNION all
-            select ifnull(a.amount, 0) amount, a.car_no, a.org_id, d.dept_name orgName
+            select coalesce(a.amount, 0) amount, a.car_no, a.org_id, d.dept_name orgName
             from car_confim_free a
-            left join sys_dept d on d.dept_id = a.org_id
+            left join sys_dept d on d.dept_id::text = a.org_id
             where a.del_flag = '0'
             <if test="orgId != null  and orgId != ''"> and a.org_id = #{orgId}</if>
-            <if test="applyTime1 != null  and applyTime1 != ''">and a.create_time >= STR_TO_DATE(#{applyTime1},'%Y-%m-%d')</if>
-            <if test="applyTime2 != null  and applyTime2 != ''">and a.create_time <![CDATA[<]]> date_add(STR_TO_DATE(#{applyTime2},'%Y-%m-%d'), interval 1 day) </if>
-            <if test="carNo != null  and carNo != ''"> and a.car_no like concat('%', #{carNo}, '%')</if>
+            <if test="applyTime1 != null  and applyTime1 != ''">and a.create_time >= CAST(#{applyTime1} AS timestamp)</if>
+            <if test="applyTime2 != null  and applyTime2 != ''">and a.create_time <![CDATA[<]]> (CAST(#{applyTime2} AS timestamp) + interval '1 day') </if>
+            <if test="carNo != null  and carNo != ''"> and a.car_no like ('%' || #{carNo} || '%')</if>
         ) t
         group by t.org_id, t.orgName  order by amount desc
     </select>
 
     <select id="incomeDetailList" parameterType="com.ruoyi.manager.domain.CarConfimFree" resultType="com.ruoyi.manager.domain.CarConfimFree">
        select  t.* from  (
-        select ifnull(a.amount, 0) amount, a.car_no, a.org_id, d.dept_name orgName,a.create_time
+        select coalesce(a.amount, 0) amount, a.car_no, a.org_id, d.dept_name orgName,a.create_time
         from  car_aduit_free a
-        left join sys_dept d on d.dept_id = a.org_id
+        left join sys_dept d on d.dept_id::text = a.org_id
         where a.del_flag = '0' and a.status = '0'
         <if test="orgId != null  and orgId != ''"> and a.org_id = #{orgId}</if>
-        <if test="applyTime1 != null  and applyTime1 != ''">and a.create_time >= STR_TO_DATE(#{applyTime1},'%Y-%m-%d')</if>
-        <if test="applyTime2 != null  and applyTime2 != ''">and a.create_time <![CDATA[<]]> date_add(STR_TO_DATE(#{applyTime2},'%Y-%m-%d'), interval 1 day) </if>
-        <if test="carNo != null  and carNo != ''"> and a.car_no like concat('%', #{carNo}, '%')</if>
+        <if test="applyTime1 != null  and applyTime1 != ''">and a.create_time >= CAST(#{applyTime1} AS timestamp)</if>
+        <if test="applyTime2 != null  and applyTime2 != ''">and a.create_time <![CDATA[<]]> (CAST(#{applyTime2} AS timestamp) + interval '1 day') </if>
+        <if test="carNo != null  and carNo != ''"> and a.car_no like ('%' || #{carNo} || '%')</if>
         UNION all
-        select ifnull(a.amount, 0) amount, a.car_no, a.org_id, d.dept_name orgName,a.create_time
+        select coalesce(a.amount, 0) amount, a.car_no, a.org_id, d.dept_name orgName,a.create_time
         from car_confim_free a
-        left join sys_dept d on d.dept_id = a.org_id
+        left join sys_dept d on d.dept_id::text = a.org_id
         where a.del_flag = '0'
         <if test="orgId != null  and orgId != ''"> and a.org_id = #{orgId}</if>
-        <if test="applyTime1 != null  and applyTime1 != ''">and a.create_time >= STR_TO_DATE(#{applyTime1},'%Y-%m-%d')</if>
-        <if test="applyTime2 != null  and applyTime2 != ''">and a.create_time <![CDATA[<]]> date_add(STR_TO_DATE(#{applyTime2},'%Y-%m-%d'), interval 1 day) </if>
-        <if test="carNo != null  and carNo != ''"> and a.car_no like concat('%', #{carNo}, '%')</if>
+        <if test="applyTime1 != null  and applyTime1 != ''">and a.create_time >= CAST(#{applyTime1} AS timestamp)</if>
+        <if test="applyTime2 != null  and applyTime2 != ''">and a.create_time <![CDATA[<]]> (CAST(#{applyTime2} AS timestamp) + interval '1 day') </if>
+        <if test="carNo != null  and carNo != ''"> and a.car_no like ('%' || #{carNo} || '%')</if>
         ) t
         order by t.create_time desc
     </select>

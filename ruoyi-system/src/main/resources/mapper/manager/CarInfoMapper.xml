@@ -159,8 +159,8 @@
         <if test="carType != null  and carType != ''"> and t.car_type = #{carType}</if>
         <if test="carVehicle != null  and carVehicle != ''"> and t.car_vehicle = #{carVehicle}</if>
         <if test="carNum != null "> and t.car_num = #{carNum}</if>
-        <if test="escapedType != null  and escapedType != ''"> and t.escaped_type like concat('%', #{escapedType}, '%') </if>
-        <if test="escapedTypeName != null  and escapedTypeName != ''"> and t.escaped_type_name like concat('%', #{escapedTypeName}, '%')</if>
+        <if test="escapedType != null  and escapedType != ''"> and t.escaped_type like ('%' || #{escapedType} || '%') </if>
+        <if test="escapedTypeName != null  and escapedTypeName != ''"> and t.escaped_type_name like ('%' || #{escapedTypeName} || '%')</if>
         <if test="escapedAmount != null "> and t.escaped_amount = #{escapedAmount}</if>
         <if test="escapedNum != null "> and t.escaped_num = #{escapedNum}</if>
         <if test="returnAmount != null "> and t.return_amount = #{returnAmount}</if>
@@ -168,7 +168,7 @@
         <if test="chargeAmount != null "> and t.charge_amount = #{chargeAmount}</if>
         <if test="difAmount != null "> and t.dif_amount = #{difAmount}</if>
         <if test="auitOrgId != null  and auitOrgId != ''"> and t.auit_org_id = #{auitOrgId}</if>
-        <if test="auitOrgName != null  and auitOrgName != ''"> and t.auit_org_name like concat('%', #{auitOrgName}, '%')</if>
+        <if test="auitOrgName != null  and auitOrgName != ''"> and t.auit_org_name like ('%' || #{auitOrgName} || '%')</if>
         <if test="isWhite != null  and isWhite != ''"> and t.is_white = #{isWhite}</if>
         <if test="whiteRemark != null  and whiteRemark != ''"> and t.white_remark = #{whiteRemark}</if>
         <if test="fileIds != null  and fileIds != ''"> and t.file_ids = #{fileIds}</if>
@@ -177,7 +177,7 @@
         <if test="plateType != null  and plateType != ''"> and t.plate_type = #{plateType}</if>
         <if test="carColor != null  and carColor != ''"> and t.car_color = #{carColor}</if>
         <if test="dataSource != null  and dataSource != ''"> and t.data_source = #{dataSource}</if>
-        <if test="dataSourceName != null  and dataSourceName != ''"> and t.data_source_name like concat('%', #{dataSourceName}, '%')</if>
+        <if test="dataSourceName != null  and dataSourceName != ''"> and t.data_source_name like ('%' || #{dataSourceName} || '%')</if>
         <if test="lastPassTime != null "> and t.last_pass_time = #{lastPassTime}</if>
         <if test="lastPassPicture != null  and lastPassPicture != ''"> and t.last_pass_picture = #{lastPassPicture}</if>
         <if test="lastPassType != null  and lastPassType != ''"> and t.last_pass_type = #{lastPassType}</if>
@@ -187,7 +187,7 @@
         <if test="lastPassCardirection != null  and lastPassCardirection != ''"> and t.last_pass_cardirection = #{lastPassCardirection}</if>
         <if test="roadSectionId != null  and roadSectionId != ''"> and t.road_section_id = #{roadSectionId}</if>
         <if test="sectionCode != null  and sectionCode != ''"> and t.section_code = #{sectionCode}</if>
-        <if test="roadSectionName != null  and roadSectionName != ''"> and t.road_section_name like concat('%', #{roadSectionName}, '%')</if>
+        <if test="roadSectionName != null  and roadSectionName != ''"> and t.road_section_name like ('%' || #{roadSectionName} || '%')</if>
         <if test="nextPassTime != null "> and t.next_pass_time = #{nextPassTime}</if>
         <if test="nextPassType != null  and nextPassType != ''"> and t.next_pass_type = #{nextPassType}</if>
         <if test="nextPassAddress != null  and nextPassAddress != ''"> and t.next_pass_address = #{nextPassAddress}</if>
@@ -195,13 +195,13 @@
         <if test="nextPassLatitude != null  and nextPassLatitude != ''"> and t.next_pass_latitude = #{nextPassLatitude}</if>
         <if test="orgId != null  and orgId != ''"> and t.org_id = #{orgId}</if>
         <if test="orgCode != null  and orgCode != ''"> and t.org_code = #{orgCode}</if>
-        <if test="orgName != null  and orgName != ''"> and t.org_name like concat('%', #{orgName}, '%')</if>
+        <if test="orgName != null  and orgName != ''"> and t.org_name like ('%' || #{orgName} || '%')</if>
         <if test="gantryCode != null  and gantryCode != ''"> and t.gantry_code = #{gantryCode}</if>
         <if test="roadCode != null  and roadCode != ''"> and t.road_code = #{roadCode}</if>
-        <if test="roadName != null  and roadName != ''"> and t.road_name like concat('%', #{roadName}, '%')</if>
+        <if test="roadName != null  and roadName != ''"> and t.road_name like ('%' || #{roadName} || '%')</if>
         <if test="tollCode != null  and tollCode != ''"> and t.toll_code = #{tollCode}</if>
-        <if test="tollName != null  and tollName != ''"> and t.toll_name like concat('%', #{tollName}, '%')</if>
-        <if test="linkName != null  and linkName != ''"> and t.link_name like concat('%', #{linkName}, '%')</if>
+        <if test="tollName != null  and tollName != ''"> and t.toll_name like ('%' || #{tollName} || '%')</if>
+        <if test="linkName != null  and linkName != ''"> and t.link_name like ('%' || #{linkName} || '%')</if>
         <if test="linkPhone != null  and linkPhone != ''"> and t.link_phone = #{linkPhone}</if>
         <if test="fwqbm != null  and fwqbm != ''"> and t.fwqbm = #{fwqbm}</if>
         <if test="fwqmc != null  and fwqmc != ''"> and t.fwqmc = #{fwqmc}</if>
@@ -212,10 +212,10 @@
         <if test="epsId != null "> and t.eps_id = #{epsId}</if>
         <if test="tenantId != null "> and t.tenant_id = #{tenantId}</if>
         <if test="createBy != null "> and t.create_by = #{createBy}</if>
-        <if test="carNoQuery != null  and carNoQuery != ''"> and t.car_no like concat('%', #{carNoQuery}, '%')</if>
-        <if test="applyTime1 != null  and applyTime1 != ''">and t.create_time >= STR_TO_DATE(#{applyTime1},'%Y-%m-%d')</if>
-        <if test="applyTime2 != null  and applyTime2 != ''">and t.create_time <![CDATA[<]]> date_add(STR_TO_DATE(#{applyTime2},'%Y-%m-%d'), interval 1 day) </if>
-        <if test="createInfo != null  and createInfo != ''"> and sd.dept_name like concat('%', #{createInfo}, '%')</if>
+        <if test="carNoQuery != null  and carNoQuery != ''"> and t.car_no like ('%' || #{carNoQuery} || '%')</if>
+        <if test="applyTime1 != null  and applyTime1 != ''">and t.create_time >= CAST(#{applyTime1} AS timestamp)</if>
+        <if test="applyTime2 != null  and applyTime2 != ''">and t.create_time <![CDATA[<]]> (CAST(#{applyTime2} AS timestamp) + interval '1 day') </if>
+        <if test="createInfo != null  and createInfo != ''"> and sd.dept_name like ('%' || #{createInfo} || '%')</if>
         <!--没有轨迹点的-->
         <if test="flag != null and flag == 'noTrack' ">
             and not exists (
@@ -243,12 +243,12 @@
         from car_info t
         WHERE t.del_flag = '0' and t.status = '1'
 
-        <if test="fwqbm != null  and fwqbm != ''"> and t.gantry_code like concat('%', #{fwqbm}, '%')</if>
-        <if test="gantryCode != null  and gantryCode != ''"> and t.gantry_code like concat('%', #{gantryCode}, '%')</if>
-        <if test="tollCode != null  and tollCode != ''"> and t.gantry_code like concat('%', #{tollCode}, '%')</if>
-        <if test="roadCode != null  and roadCode != ''"> and t.gantry_code like concat('%', #{roadCode}, '%')</if>
-        <if test="escapedType != null  and escapedType != ''"> and t.escaped_type like concat('%', #{escapedType}, '%')</if>
-        <if test="carNoQuery != null  and carNoQuery != ''"> and t.car_no like concat('%', #{carNoQuery}, '%')</if>
+        <if test="fwqbm != null  and fwqbm != ''"> and t.gantry_code like ('%' || #{fwqbm} || '%')</if>
+        <if test="gantryCode != null  and gantryCode != ''"> and t.gantry_code like ('%' || #{gantryCode} || '%')</if>
+        <if test="tollCode != null  and tollCode != ''"> and t.gantry_code like ('%' || #{tollCode} || '%')</if>
+        <if test="roadCode != null  and roadCode != ''"> and t.gantry_code like ('%' || #{roadCode} || '%')</if>
+        <if test="escapedType != null  and escapedType != ''"> and t.escaped_type like ('%' || #{escapedType} || '%')</if>
+        <if test="carNoQuery != null  and carNoQuery != ''"> and t.car_no like ('%' || #{carNoQuery} || '%')</if>
     </select>
 
     <select id="selectCarVoList" resultType="com.ruoyi.manager.domain.vo.bigscreen.CarInfoVO">

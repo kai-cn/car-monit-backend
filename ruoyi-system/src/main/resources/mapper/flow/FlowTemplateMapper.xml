@@ -44,7 +44,7 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
             <if test="flowType != null  and flowType != ''"> and t.FLOW_TYPE = #{flowType}</if>
             <if test="nodeOrder != null "> and t.NODE_ORDER = #{nodeOrder}</if>
             <if test="nodeKey != null  and nodeKey != ''"> and t.NODE_KEY = #{nodeKey}</if>
-            <if test="nodeName != null  and nodeName != ''"> and t.NODE_NAME like concat('%', #{nodeName}, '%')</if>
+            <if test="nodeName != null  and nodeName != ''"> and t.NODE_NAME like ('%' || #{nodeName} || '%')</if>
             <if test="nextNodeOid != null  and nextNodeOid != ''"> and t.NEXT_NODE_OID = #{nextNodeOid}</if>
             <if test="previousNodeOid != null  and previousNodeOid != ''"> and t.PREVIOUS_NODE_OID = #{previousNodeOid}</if>
             <if test="returnNum != null "> and t.RETURN_NUM = #{returnNum}</if>
@@ -52,7 +52,7 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
             <if test="configCondtion != null  and configCondtion != ''"> and t.CONFIG_CONDTION = #{configCondtion}</if>
             <if test="configType != null  and configType != ''"> and t.CONFIG_TYPE = #{configType}</if>
             <if test="configId != null  and configId != ''"> and t.CONFIG_ID = #{configId}</if>
-            <if test="configName != null  and configName != ''"> and t.CONFIG_NAME like concat('%', #{configName}, '%')</if>
+            <if test="configName != null  and configName != ''"> and t.CONFIG_NAME like ('%' || #{configName} || '%')</if>
             <if test="sort != null "> and t.sort = #{sort}</if>
             <if test="epsId != null "> and t.eps_id = #{epsId}</if>
             <if test="createBy != null "> and t.create_by = #{createBy}</if>

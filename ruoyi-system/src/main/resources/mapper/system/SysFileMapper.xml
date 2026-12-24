@@ -32,13 +32,13 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
         from sys_file t
         where t.del_flag = '0'
             <if test="id != null  and id != ''"> and t.id = #{id}</if>
-            <if test="fileName != null  and fileName != ''"> and t.file_name like concat('%', #{fileName}, '%')</if>
-            <if test="bucketName != null  and bucketName != ''"> and t.bucket_name like concat('%', #{bucketName}, '%')</if>
+            <if test="fileName != null  and fileName != ''"> and t.file_name like ('%' || #{fileName} || '%')</if>
+            <if test="bucketName != null  and bucketName != ''"> and t.bucket_name like ('%' || #{bucketName} || '%')</if>
             <if test="original != null  and original != ''"> and t.original = #{original}</if>
             <if test="type != null  and type != ''"> and t.type = #{type}</if>
             <if test="fileSize != null "> and t.file_size = #{fileSize}</if>
             <if test="bussType != null  and bussType != ''"> and t.buss_type = #{bussType}</if>
-            <if test="bussName != null  and bussName != ''"> and t.buss_name like concat('%', #{bussName}, '%')</if>
+            <if test="bussName != null  and bussName != ''"> and t.buss_name like ('%' || #{bussName} || '%')</if>
             <if test="createUser != null  and createUser != ''"> and t.create_user = #{createUser}</if>
             <if test="updateUser != null  and updateUser != ''"> and t.update_user = #{updateUser}</if>
             <if test="tenantId != null "> and t.tenant_id = #{tenantId}</if>

@@ -81,8 +81,8 @@
         <if test="exitTime != null "> and t.exit_time = #{exitTime}</if>
         <if test="trailPoints != null  and trailPoints != ''"> and t.trail_points = #{trailPoints}</if>
         <if test="carNo != null  and carNo != ''"> and t.plate_key = #{carNo} </if>
-        <if test="applyTime1 != null  and applyTime1 != ''">and t.enter_time >= STR_TO_DATE(#{applyTime1},'%Y-%m-%d')</if>
-        <if test="applyTime2 != null  and applyTime2 != ''">and t.enter_time <![CDATA[<]]> date_add(STR_TO_DATE(#{applyTime2},'%Y-%m-%d'), interval 1 day) </if>
+        <if test="applyTime1 != null  and applyTime1 != ''">and t.enter_time >= CAST(#{applyTime1} AS timestamp)</if>
+        <if test="applyTime2 != null  and applyTime2 != ''">and t.enter_time <![CDATA[<]]> (CAST(#{applyTime2} AS timestamp) + interval '1 day') </if>
        order by t.enter_time desc
     </select>
 
@@ -128,9 +128,9 @@
         from zdata_trail_tracks t
         where 1=1
         <if test="carNo != null  and carNo != ''"> and t.plate_key = #{carNo} </if>
-        <if test="plateKey != null  and plateKey != ''"> and t.plate_key like concat('%', #{plateKey}, '%')</if>
-        <if test="applyTime1 != null  and applyTime1 != ''">and t.enter_time >= STR_TO_DATE(#{applyTime1},'%Y-%m-%d')</if>
-        <if test="applyTime2 != null  and applyTime2 != ''">and t.enter_time <![CDATA[<]]> date_add(STR_TO_DATE(#{applyTime2},'%Y-%m-%d'), interval 1 day) </if>
+        <if test="plateKey != null  and plateKey != ''"> and t.plate_key like ('%' || #{plateKey} || '%')</if>
+        <if test="applyTime1 != null  and applyTime1 != ''">and t.enter_time >= CAST(#{applyTime1} AS timestamp)</if>
+        <if test="applyTime2 != null  and applyTime2 != ''">and t.enter_time <![CDATA[<]]> (CAST(#{applyTime2} AS timestamp) + interval '1 day') </if>
         <if test="entollstationid != null  and entollstationid != ''"> and t.entollstationid = #{entollstationid} </if>
         <if test="uuidList != null and uuidList.size() > 0">
             and uuid in
@@ -161,8 +161,8 @@
             FROM zdata_trail_tracks t
             WHERE  1=1
             <if test="carNo != null  and carNo != ''"> and t.plate_key = #{carNo} </if>
-            <if test="applyTime1 != null  and applyTime1 != ''">and t.enter_time >= STR_TO_DATE(#{applyTime1},'%Y-%m-%d')</if>
-            <if test="applyTime2 != null  and applyTime2 != ''">and t.enter_time <![CDATA[<]]> date_add(STR_TO_DATE(#{applyTime2},'%Y-%m-%d'), interval 1 day) </if>
+            <if test="applyTime1 != null  and applyTime1 != ''">and t.enter_time >= CAST(#{applyTime1} AS timestamp)</if>
+            <if test="applyTime2 != null  and applyTime2 != ''">and t.enter_time <![CDATA[<]]> (CAST(#{applyTime2} AS timestamp) + interval '1 day') </if>
             GROUP BY plate_key, entollstationid, extollstationid
             ORDER BY passCount DESC
             LIMIT 3) gc ON t.plate_key = gc.plate_key

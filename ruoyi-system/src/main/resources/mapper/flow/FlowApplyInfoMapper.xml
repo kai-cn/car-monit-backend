@@ -44,11 +44,11 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
             <if test="billOid != null  and billOid != ''"> and t.BILL_OID = #{billOid}</if>
             <if test="bussType != null  and bussType != ''"> and t.BUSS_TYPE = #{bussType}</if>
             <if test="flowRuid != null  and flowRuid != ''"> and t.FLOW_RUID = #{flowRuid}</if>
-            <if test="msgTitle != null  and msgTitle != ''"> and t.MSG_TITLE like concat('%', #{msgTitle}, '%')</if>
-            <if test="msgContext != null  and msgContext != ''"> and t.MSG_CONTEXT like concat('%', #{msgContext}, '%')</if>
+            <if test="msgTitle != null  and msgTitle != ''"> and t.MSG_TITLE like ('%' || #{msgTitle} || '%')</if>
+            <if test="msgContext != null  and msgContext != ''"> and t.MSG_CONTEXT like ('%' || #{msgContext} || '%')</if>
             <if test="msgType != null  and msgType != ''"> and t.MSG_TYPE = #{msgType}</if>
             <if test="msgUrl != null  and msgUrl != ''"> and t.MSG_URL = #{msgUrl}</if>
-            <if test="applyName != null  and applyName != ''"> and t.APPLY_NAME like concat('%', #{applyName}, '%')</if>
+            <if test="applyName != null  and applyName != ''"> and t.APPLY_NAME like ('%' || #{applyName} || '%')</if>
             <if test="currentOid != null  and currentOid != ''"> and t.CURRENT_OID = #{currentOid}</if>
             <if test="pcOid != null  and pcOid != ''"> and t.PC_OID = #{pcOid}</if>
             <if test="backCol1 != null  and backCol1 != ''"> and t.BACK_COL1 = #{backCol1}</if>
@@ -213,7 +213,7 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
         SELECT
         <include refid="selectFlowApplyInfoVo"/>
         FROM flow_apply_info t
-        WHERE t.del_flag = 0 AND t.bill_oid = #{billId}
+        WHERE t.del_flag = '0' AND t.bill_oid = #{billId}
     </select>
 
 </mapper>

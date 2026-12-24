@@ -133,21 +133,21 @@
         <if test="outGantryTime != null "> and t.out_gantry_time = #{outGantryTime}</if>
         <if test="outFileIds != null  and outFileIds != ''"> and t.out_file_ids = #{outFileIds}</if>
         <if test="escapedType != null  and escapedType != ''"> and t.escaped_type = #{escapedType}</if>
-        <if test="escapedTypeName != null  and escapedTypeName != ''"> and t.escaped_type_name like concat('%', #{escapedTypeName}, '%')</if>
+        <if test="escapedTypeName != null  and escapedTypeName != ''"> and t.escaped_type_name like ('%' || #{escapedTypeName} || '%')</if>
         <if test="escapedNum != null "> and t.escaped_num = #{escapedNum}</if>
         <if test="isExcept != null  and isExcept != ''"> and t.is_except = #{isExcept}</if>
         <if test="exceptRemark != null  and exceptRemark != ''"> and t.except_remark = #{exceptRemark}</if>
         <if test="exceptFileIds != null  and exceptFileIds != ''"> and t.except_file_ids = #{exceptFileIds}</if>
         <if test="checkStatus != null  and checkStatus != ''"> and t.check_status = #{checkStatus}</if>
         <if test="orgId != null  and orgId != ''"> and t.org_id = #{orgId}</if>
-        <if test="orgName != null  and orgName != ''"> and t.org_name like concat('%', #{orgName}, '%')</if>
+        <if test="orgName != null  and orgName != ''"> and t.org_name like ('%' || #{orgName} || '%')</if>
         <if test="isWhite != null  and isWhite != ''"> and t.is_white = #{isWhite}</if>
         <if test="whiteRemark != null  and whiteRemark != ''"> and t.white_remark = #{whiteRemark}</if>
         <if test="whiteFileIds != null  and whiteFileIds != ''"> and t.white_file_ids = #{whiteFileIds}</if>
         <if test="roadCode != null  and roadCode != ''"> and t.road_code = #{roadCode}</if>
-        <if test="roadName != null  and roadName != ''"> and t.road_name like concat('%', #{roadName}, '%')</if>
+        <if test="roadName != null  and roadName != ''"> and t.road_name like ('%' || #{roadName} || '%')</if>
         <if test="sectionCode != null  and sectionCode != ''"> and t.section_code = #{sectionCode}</if>
-        <if test="sectionName != null  and sectionName != ''"> and t.section_name like concat('%', #{sectionName}, '%')</if>
+        <if test="sectionName != null  and sectionName != ''"> and t.section_name like ('%' || #{sectionName} || '%')</if>
         <if test="trackId != null  and trackId != ''"> and t.track_id = #{trackId}</if>
         <if test="trackJosn != null  and trackJosn != ''"> and t.track_josn = #{trackJosn}</if>
         <if test="trackNames != null  and trackNames != ''"> and t.track_names = #{trackNames}</if>

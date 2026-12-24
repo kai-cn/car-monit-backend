@@ -29,10 +29,10 @@ import java.util.List;
  * @author ruoyi
  */
 @Slf4j
-@Component
+//@Component
 public class ViewMaintenanceTask {
 
-    @Autowired
+//    @Autowired
     private OdsRtSzdnSnapshotFlowAddcodeMapper snapshotFlowMapper;
 
     /**
@@ -69,7 +69,7 @@ public class ViewMaintenanceTask {
      * 定时任务：每月1日凌晨2点执行视图维护
      * cron表达式：秒 分 时 日 月 周
      */
-    @Scheduled(cron = "0 0 2 1 * ?")
+//    @Scheduled(cron = "0 0 2 1 * ?")
     public void scheduledViewMaintenance() {
         log.info("[视图维护任务] 定时任务开始执行");
         executeViewMaintenance(false);

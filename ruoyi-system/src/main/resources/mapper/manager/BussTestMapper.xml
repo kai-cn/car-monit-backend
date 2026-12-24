@@ -68,7 +68,7 @@
         FROM buss_test t
         WHERE t.del_flag = '0'
         <if test="id != null  and id != ''"> and t.id = #{id}</if>
-        <if test="billName != null  and billName != ''"> and t.bill_name like concat('%', #{billName}, '%')</if>
+        <if test="billName != null  and billName != ''"> and t.bill_name like ('%' || #{billName} || '%')</if>
         <if test="billType != null  and billType != ''"> and t.bill_type = #{billType}</if>
         <if test="amount != null "> and t.amount = #{amount}</if>
         <if test="deptId != null "> and t.dept_id = #{deptId}</if>

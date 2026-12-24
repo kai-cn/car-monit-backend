@@ -34,7 +34,7 @@ import java.util.List;
  * @author ruoyi
  */
 @Slf4j
-@Component
+//@Component
 public class SnapshotFlowKafkaConsumer {
 
     /** 幂等性工具，防止重复消费 */

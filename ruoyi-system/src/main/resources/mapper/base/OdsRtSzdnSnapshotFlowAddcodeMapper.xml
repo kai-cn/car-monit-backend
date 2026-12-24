@@ -105,15 +105,15 @@
         <if test="cameratype != null  and cameratype != ''"> and t.cameratype = #{cameratype}</if>
         <if test="deviceid != null  and deviceid != ''"> and t.deviceid = #{deviceid}</if>
         <if test="gantrycode != null  and gantrycode != ''"> and t.gantrycode = #{gantrycode}</if>
-        <if test="gantryname != null  and gantryname != ''"> and t.gantryname like concat('%', #{gantryname}, '%')</if>
+        <if test="gantryname != null  and gantryname != ''"> and t.gantryname like ('%' || #{gantryname} || '%')</if>
         <if test="roadcode != null  and roadcode != ''"> and t.roadcode = #{roadcode}</if>
-        <if test="roadname != null  and roadname != ''"> and t.roadname like concat('%', #{roadname}, '%')</if>
+        <if test="roadname != null  and roadname != ''"> and t.roadname like ('%' || #{roadname} || '%')</if>
         <if test="sectioncode != null  and sectioncode != ''"> and t.sectioncode = #{sectioncode}</if>
-        <if test="sectionname != null  and sectionname != ''"> and t.sectionname like concat('%', #{sectionname}, '%')</if>
+        <if test="sectionname != null  and sectionname != ''"> and t.sectionname like ('%' || #{sectionname} || '%')</if>
         <if test="tollcode != null  and tollcode != ''"> and t.tollcode = #{tollcode}</if>
-        <if test="tollname != null  and tollname != ''"> and t.tollname like concat('%', #{tollname}, '%')</if>
+        <if test="tollname != null  and tollname != ''"> and t.tollname like ('%' || #{tollname} || '%')</if>
         <if test="orgcode != null  and orgcode != ''"> and t.orgcode = #{orgcode}</if>
-        <if test="orgname != null  and orgname != ''"> and t.orgname like concat('%', #{orgname}, '%')</if>
+        <if test="orgname != null  and orgname != ''"> and t.orgname like ('%' || #{orgname} || '%')</if>
         <if test="direction != null "> and t.direction = #{direction}</if>
         <if test="hexcode != null  and hexcode != ''"> and t.hexcode = #{hexcode}</if>
         <if test="pileno != null  and pileno != ''"> and t.pileno = #{pileno}</if>
@@ -157,7 +157,7 @@
         select t1.road_code roadCode,t1.section_name sectionName, count(1) carNum
         from car_warning_info t,ods_szdn_section t1
 			where t.del_flag = '0' and t.section_code = t1.section_code
-				and t.gantry_time >= date_sub(curdate(), interval 7 day)
+				and t.gantry_time >= (current_date - interval '7 day')
 				group by t1.road_code,t1.section_name
         order by carNum desc
         limit 10
@@ -168,10 +168,10 @@
         from car_warning_info t,ods_szdn_section t1
         where t.del_flag = '0' and t.section_code = t1.section_code
         <if test="startTime != null and startTime != ''">
-            and t.gantry_time >= STR_TO_DATE(#{startTime},'%Y-%m-%d')
+            and t.gantry_time >= CAST(#{startTime} AS timestamp)
         </if>
         <if test="endTime != null and endTime != ''">
-            and t.gantry_time <![CDATA[<]]> date_add(STR_TO_DATE(#{endTime},'%Y-%m-%d'), interval 1 day)
+            and t.gantry_time <![CDATA[<]]> (CAST(#{endTime} AS timestamp) + interval '1 day')
         </if>
         group by t1.road_code,t1.section_name
         order by carNum desc
@@ -200,25 +200,25 @@
         <if test="odsRtSzdnSnapshotFlowAddcode.cameratype != null  and odsRtSzdnSnapshotFlowAddcode.cameratype != ''"> and t.cameratype = #{odsRtSzdnSnapshotFlowAddcode.cameratype}</if>
         <if test="odsRtSzdnSnapshotFlowAddcode.deviceid != null  and odsRtSzdnSnapshotFlowAddcode.deviceid != ''"> and t.deviceid = #{odsRtSzdnSnapshotFlowAddcode.deviceid}</if>
         <if test="odsRtSzdnSnapshotFlowAddcode.gantrycode != null  and odsRtSzdnSnapshotFlowAddcode.gantrycode != ''"> and t.gantrycode = #{odsRtSzdnSnapshotFlowAddcode.gantrycode}</if>
-        <if test="odsRtSzdnSnapshotFlowAddcode.gantryname != null  and odsRtSzdnSnapshotFlowAddcode.gantryname != ''"> and t.gantryname like concat('%', #{odsRtSzdnSnapshotFlowAddcode.gantryname}, '%')</if>
+        <if test="odsRtSzdnSnapshotFlowAddcode.gantryname != null  and odsRtSzdnSnapshotFlowAddcode.gantryname != ''"> and t.gantryname like ('%' || #{odsRtSzdnSnapshotFlowAddcode.gantryname} || '%')</if>
         <if test="odsRtSzdnSnapshotFlowAddcode.roadcode != null  and odsRtSzdnSnapshotFlowAddcode.roadcode != ''"> and t.roadcode = #{odsRtSzdnSnapshotFlowAddcode.roadcode}</if>
-        <if test="odsRtSzdnSnapshotFlowAddcode.roadname != null  and odsRtSzdnSnapshotFlowAddcode.roadname != ''"> and t.roadname like concat('%', #{odsRtSzdnSnapshotFlowAddcode.roadname}, '%')</if>
+        <if test="odsRtSzdnSnapshotFlowAddcode.roadname != null  and odsRtSzdnSnapshotFlowAddcode.roadname != ''"> and t.roadname like ('%' || #{odsRtSzdnSnapshotFlowAddcode.roadname} || '%')</if>
         <if test="odsRtSzdnSnapshotFlowAddcode.sectioncode != null  and odsRtSzdnSnapshotFlowAddcode.sectioncode != ''"> and t.sectioncode = #{odsRtSzdnSnapshotFlowAddcode.sectioncode}</if>
-        <if test="odsRtSzdnSnapshotFlowAddcode.sectionname != null  and odsRtSzdnSnapshotFlowAddcode.sectionname != ''"> and t.sectionname like concat('%', #{odsRtSzdnSnapshotFlowAddcode.sectionname}, '%')</if>
+        <if test="odsRtSzdnSnapshotFlowAddcode.sectionname != null  and odsRtSzdnSnapshotFlowAddcode.sectionname != ''"> and t.sectionname like ('%' || #{odsRtSzdnSnapshotFlowAddcode.sectionname} || '%')</if>
         <if test="odsRtSzdnSnapshotFlowAddcode.tollcode != null  and odsRtSzdnSnapshotFlowAddcode.tollcode != ''"> and t.tollcode = #{odsRtSzdnSnapshotFlowAddcode.tollcode}</if>
-        <if test="odsRtSzdnSnapshotFlowAddcode.tollname != null  and odsRtSzdnSnapshotFlowAddcode.tollname != ''"> and t.tollname like concat('%', #{odsRtSzdnSnapshotFlowAddcode.tollname}, '%')</if>
+        <if test="odsRtSzdnSnapshotFlowAddcode.tollname != null  and odsRtSzdnSnapshotFlowAddcode.tollname != ''"> and t.tollname like ('%' || #{odsRtSzdnSnapshotFlowAddcode.tollname} || '%')</if>
         <if test="odsRtSzdnSnapshotFlowAddcode.orgcode != null  and odsRtSzdnSnapshotFlowAddcode.orgcode != ''"> and t.orgcode = #{odsRtSzdnSnapshotFlowAddcode.orgcode}</if>
-        <if test="odsRtSzdnSnapshotFlowAddcode.orgname != null  and odsRtSzdnSnapshotFlowAddcode.orgname != ''"> and t.orgname like concat('%', #{odsRtSzdnSnapshotFlowAddcode.orgname}, '%')</if>
+        <if test="odsRtSzdnSnapshotFlowAddcode.orgname != null  and odsRtSzdnSnapshotFlowAddcode.orgname != ''"> and t.orgname like ('%' || #{odsRtSzdnSnapshotFlowAddcode.orgname} || '%')</if>
         <if test="odsRtSzdnSnapshotFlowAddcode.direction != null "> and t.direction = #{odsRtSzdnSnapshotFlowAddcode.direction}</if>
         <if test="odsRtSzdnSnapshotFlowAddcode.platenumber != null  and odsRtSzdnSnapshotFlowAddcode.platenumber != ''"> and t.platenumber = #{odsRtSzdnSnapshotFlowAddcode.platenumber}</if>
         <if test="odsRtSzdnSnapshotFlowAddcode.platecolor != null  and odsRtSzdnSnapshotFlowAddcode.platecolor != ''"> and t.platecolor = #{odsRtSzdnSnapshotFlowAddcode.platecolor}</if>
         <if test="odsRtSzdnSnapshotFlowAddcode.cartype != null  and odsRtSzdnSnapshotFlowAddcode.cartype != ''"> and t.cartype = #{odsRtSzdnSnapshotFlowAddcode.cartype}</if>
         <if test="odsRtSzdnSnapshotFlowAddcode.applyTime1 != null  and odsRtSzdnSnapshotFlowAddcode.applyTime1 != ''"> and t.snapshottime &gt;= #{odsRtSzdnSnapshotFlowAddcode.applyTime1}</if>
         <if test="odsRtSzdnSnapshotFlowAddcode.applyTime2 != null  and odsRtSzdnSnapshotFlowAddcode.applyTime2 != ''"> and t.snapshottime &lt;= #{odsRtSzdnSnapshotFlowAddcode.applyTime2}</if>
-        <if test="odsRtSzdnSnapshotFlowAddcode.sectionCodeStr != null  and odsRtSzdnSnapshotFlowAddcode.sectionCodeStr != ''"> and find_in_set(t.sectioncode, #{odsRtSzdnSnapshotFlowAddcode.sectionCodeStr})</if>
+        <if test="odsRtSzdnSnapshotFlowAddcode.sectionCodeStr != null  and odsRtSzdnSnapshotFlowAddcode.sectionCodeStr != ''"> and (t.sectioncode = ANY (string_to_array(#{odsRtSzdnSnapshotFlowAddcode.sectionCodeStr}, ',')))</if>
         ORDER BY t.snapshottime DESC
         <if test="odsRtSzdnSnapshotFlowAddcode.pageNum != null and odsRtSzdnSnapshotFlowAddcode.pageSize != null">
-            LIMIT #{offset}, #{odsRtSzdnSnapshotFlowAddcode.pageSize}
+            LIMIT #{odsRtSzdnSnapshotFlowAddcode.pageSize} OFFSET #{offset}
         </if>
     </select>
 
@@ -231,40 +231,40 @@
         <if test="odsRtSzdnSnapshotFlowAddcode.cameratype != null  and odsRtSzdnSnapshotFlowAddcode.cameratype != ''"> and t.cameratype = #{odsRtSzdnSnapshotFlowAddcode.cameratype}</if>
         <if test="odsRtSzdnSnapshotFlowAddcode.deviceid != null  and odsRtSzdnSnapshotFlowAddcode.deviceid != ''"> and t.deviceid = #{odsRtSzdnSnapshotFlowAddcode.deviceid}</if>
         <if test="odsRtSzdnSnapshotFlowAddcode.gantrycode != null  and odsRtSzdnSnapshotFlowAddcode.gantrycode != ''"> and t.gantrycode = #{odsRtSzdnSnapshotFlowAddcode.gantrycode}</if>
-        <if test="odsRtSzdnSnapshotFlowAddcode.gantryname != null  and odsRtSzdnSnapshotFlowAddcode.gantryname != ''"> and t.gantryname like concat('%', #{odsRtSzdnSnapshotFlowAddcode.gantryname}, '%')</if>
+        <if test="odsRtSzdnSnapshotFlowAddcode.gantryname != null  and odsRtSzdnSnapshotFlowAddcode.gantryname != ''"> and t.gantryname like ('%' || #{odsRtSzdnSnapshotFlowAddcode.gantryname} || '%')</if>
         <if test="odsRtSzdnSnapshotFlowAddcode.roadcode != null  and odsRtSzdnSnapshotFlowAddcode.roadcode != ''"> and t.roadcode = #{odsRtSzdnSnapshotFlowAddcode.roadcode}</if>
-        <if test="odsRtSzdnSnapshotFlowAddcode.roadname != null  and odsRtSzdnSnapshotFlowAddcode.roadname != ''"> and t.roadname like concat('%', #{odsRtSzdnSnapshotFlowAddcode.roadname}, '%')</if>
+        <if test="odsRtSzdnSnapshotFlowAddcode.roadname != null  and odsRtSzdnSnapshotFlowAddcode.roadname != ''"> and t.roadname like ('%' || #{odsRtSzdnSnapshotFlowAddcode.roadname} || '%')</if>
         <if test="odsRtSzdnSnapshotFlowAddcode.sectioncode != null  and odsRtSzdnSnapshotFlowAddcode.sectioncode != ''"> and t.sectioncode = #{odsRtSzdnSnapshotFlowAddcode.sectioncode}</if>
-        <if test="odsRtSzdnSnapshotFlowAddcode.sectionname != null  and odsRtSzdnSnapshotFlowAddcode.sectionname != ''"> and t.sectionname like concat('%', #{odsRtSzdnSnapshotFlowAddcode.sectionname}, '%')</if>
+        <if test="odsRtSzdnSnapshotFlowAddcode.sectionname != null  and odsRtSzdnSnapshotFlowAddcode.sectionname != ''"> and t.sectionname like ('%' || #{odsRtSzdnSnapshotFlowAddcode.sectionname} || '%')</if>
         <if test="odsRtSzdnSnapshotFlowAddcode.tollcode != null  and odsRtSzdnSnapshotFlowAddcode.tollcode != ''"> and t.tollcode = #{odsRtSzdnSnapshotFlowAddcode.tollcode}</if>
-        <if test="odsRtSzdnSnapshotFlowAddcode.tollname != null  and odsRtSzdnSnapshotFlowAddcode.tollname != ''"> and t.tollname like concat('%', #{odsRtSzdnSnapshotFlowAddcode.tollname}, '%')</if>
+        <if test="odsRtSzdnSnapshotFlowAddcode.tollname != null  and odsRtSzdnSnapshotFlowAddcode.tollname != ''"> and t.tollname like ('%' || #{odsRtSzdnSnapshotFlowAddcode.tollname} || '%')</if>
         <if test="odsRtSzdnSnapshotFlowAddcode.orgcode != null  and odsRtSzdnSnapshotFlowAddcode.orgcode != ''"> and t.orgcode = #{odsRtSzdnSnapshotFlowAddcode.orgcode}</if>
-        <if test="odsRtSzdnSnapshotFlowAddcode.orgname != null  and odsRtSzdnSnapshotFlowAddcode.orgname != ''"> and t.orgname like concat('%', #{odsRtSzdnSnapshotFlowAddcode.orgname}, '%')</if>
+        <if test="odsRtSzdnSnapshotFlowAddcode.orgname != null  and odsRtSzdnSnapshotFlowAddcode.orgname != ''"> and t.orgname like ('%' || #{odsRtSzdnSnapshotFlowAddcode.orgname} || '%')</if>
         <if test="odsRtSzdnSnapshotFlowAddcode.direction != null "> and t.direction = #{odsRtSzdnSnapshotFlowAddcode.direction}</if>
         <if test="odsRtSzdnSnapshotFlowAddcode.platenumber != null  and odsRtSzdnSnapshotFlowAddcode.platenumber != ''"> and t.platenumber = #{odsRtSzdnSnapshotFlowAddcode.platenumber}</if>
         <if test="odsRtSzdnSnapshotFlowAddcode.platecolor != null  and odsRtSzdnSnapshotFlowAddcode.platecolor != ''"> and t.platecolor = #{odsRtSzdnSnapshotFlowAddcode.platecolor}</if>
         <if test="odsRtSzdnSnapshotFlowAddcode.cartype != null  and odsRtSzdnSnapshotFlowAddcode.cartype != ''"> and t.cartype = #{odsRtSzdnSnapshotFlowAddcode.cartype}</if>
         <if test="odsRtSzdnSnapshotFlowAddcode.applyTime1 != null  and odsRtSzdnSnapshotFlowAddcode.applyTime1 != ''"> and t.snapshottime &gt;= #{odsRtSzdnSnapshotFlowAddcode.applyTime1}</if>
         <if test="odsRtSzdnSnapshotFlowAddcode.applyTime2 != null  and odsRtSzdnSnapshotFlowAddcode.applyTime2 != ''"> and t.snapshottime &lt;= #{odsRtSzdnSnapshotFlowAddcode.applyTime2}</if>
-        <if test="odsRtSzdnSnapshotFlowAddcode.sectionCodeStr != null  and odsRtSzdnSnapshotFlowAddcode.sectionCodeStr != ''"> and find_in_set(t.sectioncode, #{odsRtSzdnSnapshotFlowAddcode.sectionCodeStr})</if>
+        <if test="odsRtSzdnSnapshotFlowAddcode.sectionCodeStr != null  and odsRtSzdnSnapshotFlowAddcode.sectionCodeStr != ''"> and (t.sectioncode = ANY (string_to_array(#{odsRtSzdnSnapshotFlowAddcode.sectionCodeStr}, ',')))</if>
     </select>
 
     <select id="checkTableExists" resultType="java.lang.Integer">
         SELECT COUNT(*)
-        FROM INFORMATION_SCHEMA.TABLES
-        WHERE TABLE_SCHEMA = DATABASE()
-        AND TABLE_NAME = #{tableName}
+        FROM information_schema.tables
+        WHERE table_schema = current_schema()
+        AND table_name = #{tableName}
     </select>
 
     <update id="createShardingTable">
-        CREATE TABLE IF NOT EXISTS ${tableName} LIKE ods_rt_szdn_snapshot_flow_addcode
+        CREATE TABLE IF NOT EXISTS ${tableName} (LIKE ods_rt_szdn_snapshot_flow_addcode INCLUDING ALL)
     </update>
 
     <select id="getTableApproximateCount" resultType="java.lang.Long">
-        SELECT TABLE_ROWS
-        FROM INFORMATION_SCHEMA.TABLES
-        WHERE TABLE_SCHEMA = DATABASE()
-        AND TABLE_NAME = #{tableName}
+        SELECT reltuples::bigint
+        FROM pg_class
+        WHERE relname = #{tableName}
+        AND relnamespace = current_schema()::regnamespace
     </select>
 
     <select id="selectFromTable" resultMap="OdsRtSzdnSnapshotFlowAddcodeResult">
@@ -299,23 +299,23 @@
 
     <select id="statisticsTable" resultType="java.util.Map">
         SELECT
-            COUNT(*) as totalCount,
-            sectioncode as sectionCode,
-            COUNT(CASE WHEN sectioncode IS NOT NULL THEN 1 END) as sectionCount
+            COUNT(*) as "totalCount",
+            sectioncode as "sectionCode",
+            COUNT(CASE WHEN sectioncode IS NOT NULL THEN 1 END) as "sectionCount"
         FROM ${tableName} t
         WHERE 1=1
         <if test="query.platenumber != null and query.platenumber != ''"> and t.platenumber = #{query.platenumber}</if>
         <if test="query.snapshottime != null"> and t.snapshottime &gt;= #{query.snapshottime}</if>
         <if test="query.applyTime2 != null and query.applyTime2 != ''"> and t.snapshottime &lt; #{query.applyTime2}</if>
-        GROUP BY sectioncode WITH ROLLUP
+        GROUP BY ROLLUP(sectioncode)
     </select>
 
     <select id="listShardingTables" resultType="java.lang.String">
-        SELECT TABLE_NAME
-        FROM INFORMATION_SCHEMA.TABLES
-        WHERE TABLE_SCHEMA = DATABASE()
-        AND TABLE_NAME LIKE CONCAT(#{tablePrefix}, '%')
-        ORDER BY TABLE_NAME DESC
+        SELECT table_name
+        FROM information_schema.tables
+        WHERE table_schema = current_schema()
+        AND table_name LIKE (#{tablePrefix} || '%')
+        ORDER BY table_name DESC
     </select>
 
     <!-- 查询指定表中的最大snapshottime（用于增量同步） -->

@@ -37,9 +37,9 @@ public class CdcSyncService {
      * @param message       CDC消息JSON字符串
      * @param acknowledgment Kafka确认对象
      */
-    @KafkaListener(topics = "#{@cdcConfig.kafka.topic}",
-                   groupId = "#{@cdcConfig.kafka.consumerGroupId}",
-                   concurrency = "#{@cdcConfig.kafka.concurrency}")
+//    @KafkaListener(topics = "#{@cdcConfig.kafka.topic}",
+//                   groupId = "#{@cdcConfig.kafka.consumerGroupId}",
+//                   concurrency = "#{@cdcConfig.kafka.concurrency}")
     public void consumeCdcMessage(String message, Acknowledgment acknowledgment) {
         log.debug("【CDC消费】收到消息: {}", message);
 

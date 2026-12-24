@@ -58,14 +58,14 @@
         <if test="platepicurl != null  and platepicurl != ''"> and t.platepicurl = #{platepicurl}</if>
         <if test="rollvehiclestype != null  and rollvehiclestype != ''"> and t.rollvehiclestype = #{rollvehiclestype}</if>
         <if test="plateno != null  and plateno != ''"> and t.plateno = #{plateno}</if>
-        <if test="directionname != null  and directionname != ''"> and t.directionname like concat('%', #{directionname}, '%')</if>
+        <if test="directionname != null  and directionname != ''"> and t.directionname like ('%' || #{directionname} || '%')</if>
         <if test="platetype != null  and platetype != ''"> and t.platetype = #{platetype}</if>
         <if test="dangmark != null  and dangmark != ''"> and t.dangmark = #{dangmark}</if>
         <if test="crosstime != null "> and t.crosstime = #{crosstime}</if>
         <if test="axles != null  and axles != ''"> and t.axles = #{axles}</if>
-        <if test="devicename != null  and devicename != ''"> and t.devicename like concat('%', #{devicename}, '%')</if>
+        <if test="devicename != null  and devicename != ''"> and t.devicename like ('%' || #{devicename} || '%')</if>
         <if test="ipaddress != null  and ipaddress != ''"> and t.ipaddress = #{ipaddress}</if>
-        <if test="servicename != null  and servicename != ''"> and t.servicename like concat('%', #{servicename}, '%')</if>
+        <if test="servicename != null  and servicename != ''"> and t.servicename like ('%' || #{servicename} || '%')</if>
         <if test="vehicletype != null  and vehicletype != ''"> and t.vehicletype = #{vehicletype}</if>
         <if test="loadTime != null  and loadTime != ''"> and t.load_time = #{loadTime}</if>
         <if test="gradeLevel != null  and gradeLevel != ''"> and t.grade_level = #{gradeLevel}</if>

@@ -37,8 +37,8 @@ public class MyBatisPlusConfig
     public PaginationInnerInterceptor paginationInnerInterceptor()
     {
         PaginationInnerInterceptor paginationInnerInterceptor = new PaginationInnerInterceptor();
-        // 设置数据库类型为mysql
-        paginationInnerInterceptor.setDbType(DbType.MYSQL);
+        // 设置数据库类型为postgresql
+        paginationInnerInterceptor.setDbType(DbType.POSTGRE_SQL);
         // 设置最大单页限制数量，默认 500 条，-1 不受限制
         paginationInnerInterceptor.setMaxLimit(-1L);
         return paginationInnerInterceptor;
