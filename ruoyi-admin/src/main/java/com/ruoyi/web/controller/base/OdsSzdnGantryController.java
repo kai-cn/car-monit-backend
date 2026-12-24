@@ -104,6 +104,26 @@ public class OdsSzdnGantryController extends BaseController {
             Map<String, String> sectionMap = sectionList.stream().collect(Collectors.toMap(OdsSzdnSection::getSectionCode, OdsSzdnSection::getSectionName, (k1, k2) -> k1));
             Map<String, String> tollMap = tollService.list().stream().collect(Collectors.toMap(OdsSzdnToll::getTollCode, OdsSzdnToll::getTollName));
             Map<String, String> orgMap = baseOrgService.list().stream().collect(Collectors.toMap(OdsYhglVBaseOrg::getOrgCode, OdsYhglVBaseOrg::getOrgName));
+            // 一次性批量读取门架交易流水计数，避免逐门架 Redis GET（N+1）
+            Map<String, Integer> gantryDataCountMap = new HashMap<>();
+            List<String> dataKeys = new ArrayList<>(redisCache.scan(Constants.gantry_list_data + "*"));
+            if (!dataKeys.isEmpty()) {
+                List<Object> values = redisCache.redisTemplate.opsForValue().multiGet(dataKeys);
+                if (values != null) {
+                    for (int i = 0; i < dataKeys.size(); i++) {
+                        Object v = values.get(i);
+                        if (v == null) {
+                            continue;
+                        }
+                        try {
+                            int cnt = v instanceof Number ? ((Number) v).intValue() : Integer.parseInt(v.toString());
+                            gantryDataCountMap.put(dataKeys.get(i).substring(Constants.gantry_list_data.length()), cnt);
+                        } catch (NumberFormatException ignored) {
+                            // 非计数值忽略
+                        }
+                    }
+                }
+            }
             for (OdsSzdnGantry gantry : list) {
                 gantry.setRoadName(roadMap.getOrDefault(gantry.getRoadCode(), ""));
                 gantry.setSectionName(sectionMap.getOrDefault(gantry.getSectionCode(), ""));
@@ -112,12 +132,9 @@ public class OdsSzdnGantryController extends BaseController {
                 gantry.setBoundaryGantryType("0".equals(gantry.getBoundaryGantryType()) ? "边界入口门架" : "边界出口门架");
                 gantry.setIsVirtual("0".equals(gantry.getIsVirtual()) ? "否" : "是");
                 gantry.setIsData("否");
-                Object objNum = redisCache.getCacheObject(Constants.gantry_list_data + CommonUtil.isNull(gantry.getGantryCode()));
-                if (null != objNum) {
-                    Integer intCountNum = Integer.parseInt(objNum.toString());
-                    if (intCountNum > 0){
-                        gantry.setIsData("是");
-                    }
+                Integer intCountNum = gantryDataCountMap.get(CommonUtil.isNull(gantry.getGantryCode()));
+                if (intCountNum != null && intCountNum > 0) {
+                    gantry.setIsData("是");
                 }
             }
             list = list.stream().sorted(Comparator.comparing(OdsSzdnGantry::getOrgCode).thenComparing(OdsSzdnGantry::getRoadCode).thenComparing(OdsSzdnGantry::getSectionCode)
