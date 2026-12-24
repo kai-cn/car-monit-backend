@@ -74,7 +74,7 @@ public class TrafficApiHttpClient
             {
                 final String token = internalToken.trim();
                 template.getInterceptors().add((request, body, execution) -> {
-                    request.getHeaders().set("X-Internal-Token", token);
+                    request.getHeaders().set(TrafficApiInternalEndpoint.TOKEN_HEADER, token);
                     return execution.execute(request, body);
                 });
             }
@@ -148,7 +148,8 @@ public class TrafficApiHttpClient
     private URI buildUri(String path, Map<String, String> params)
     {
         String root = baseUrl.endsWith("/") ? baseUrl.substring(0, baseUrl.length() - 1) : baseUrl;
-        UriComponentsBuilder builder = UriComponentsBuilder.fromHttpUrl(root + path);
+        String targetPath = TrafficApiInternalEndpoint.toInternalPath(path);
+        UriComponentsBuilder builder = UriComponentsBuilder.fromHttpUrl(root + targetPath);
         if (params != null)
         {
             for (Map.Entry<String, String> entry : params.entrySet())

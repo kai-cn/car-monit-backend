@@ -248,33 +248,39 @@ public class TrafficApiClient
             throw new ApiClientException(ApiErrorCode.INVALID_ARGUMENT, "flowDetail",
                     "非法详情主键: " + id);
         }
-        AjaxResult raw = executor.execute("flowDetail:" + endpoint,
+        // api 详情接口存在两种返回契约：AjaxResult{code,data}（如 provcapture）与裸对象（如 snapshotflow/feeGantry）
+        com.fasterxml.jackson.databind.JsonNode raw = executor.execute("flowDetail:" + endpoint,
                 () -> httpClient.get(TrafficApiScenario.FLOW_EXTENDED, endpoint + "/" + id,
-                        Collections.<String, String>emptyMap(), AjaxResult.class),
+                        Collections.<String, String>emptyMap(), com.fasterxml.jackson.databind.JsonNode.class),
                 properties.retries(TrafficApiScenario.FLOW_EXTENDED));
-        if (raw == null)
+        if (raw == null || raw.isNull())
         {
             return null;
         }
-        Object code = raw.get("code");
-        if (code != null)
+        if (raw.isObject() && raw.has("code"))
         {
-            int value;
-            try
+            com.fasterxml.jackson.databind.JsonNode codeNode = raw.get("code");
+            int value = codeNode != null && codeNode.isNumber() ? codeNode.asInt() : 200;
+            if (codeNode != null && !codeNode.isNumber())
             {
-                value = Integer.parseInt(String.valueOf(code));
-            }
-            catch (NumberFormatException e)
-            {
-                value = 200;
+                try
+                {
+                    value = Integer.parseInt(codeNode.asText());
+                }
+                catch (NumberFormatException e)
+                {
+                    value = 200;
+                }
             }
             if (value != 200)
             {
-                throw businessException("flowDetail", value, raw.get("msg"));
+                com.fasterxml.jackson.databind.JsonNode msgNode = raw.get("msg");
+                throw businessException("flowDetail", value, msgNode != null ? msgNode.asText() : null);
             }
+            com.fasterxml.jackson.databind.JsonNode data = raw.get("data");
+            return data == null || data.isNull() ? null : apiMapper.convertValue(data, rowType);
         }
-        Object data = raw.get("data");
-        return data == null ? null : apiMapper.convertValue(data, rowType);
+        return apiMapper.convertValue(raw, rowType);
     }
 
     /**

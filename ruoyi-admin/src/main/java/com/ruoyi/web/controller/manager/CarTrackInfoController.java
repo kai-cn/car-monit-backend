@@ -93,7 +93,10 @@ public class CarTrackInfoController extends BaseController {
     @GetMapping("/listByCarId")
     public TableDataInfo listByCarId(ZdataTrailTracks zdataTrailTracks) {
 
-        zdataTrailTracks.setCarNo(CommonUtil.isNull(zdataTrailTracks.getCarNo()));
+        // 前端历史轨迹页传 carNo，routeinfo 页只传 plateKey；两者都作为查询车牌兜底
+        String resolvedCarNo = CommonUtil.isNotBlank(zdataTrailTracks.getCarNo())
+                ? zdataTrailTracks.getCarNo() : zdataTrailTracks.getPlateKey();
+        zdataTrailTracks.setCarNo(CommonUtil.isNull(resolvedCarNo));
         if (CommonUtil.isBlank(zdataTrailTracks.getCarNo())) {
             zdataTrailTracks.setCarNo("-1");
         }
@@ -111,6 +114,7 @@ public class CarTrackInfoController extends BaseController {
                 carParaVO.setApplyTime2(zdataTrailTracks.getApplyTime2());
                 ApiPageResult<TrailInfo> apiPage = trafficApiClient.trailPage(carParaVO,
                         pageNum, pageSize);
+                enrichTrailRows(apiPage.getRows());
                 cacheHistoryTrail(zdataTrailTracks.getCarNo(), apiPage.getRows());
                 return pageResult(apiPage.getRows(), apiPage.getTotal());
             } catch (ApiClientException e) {
@@ -171,6 +175,39 @@ public class CarTrackInfoController extends BaseController {
         trailDevCountBO.setTrailDevList(new ArrayList<TrailDevBO>());
         trailInfo.setTrailDevCountBO(trailDevCountBO);
         return trailInfo;
+    }
+
+    /**
+     * api 返回的 TrailInfo 只含轨迹点（trailList），不含路线几何（raodTrailList）；
+     * 前端地图依赖 raodTrailList.paths 画轨迹线，缺失时 list.map 会直接空指针。
+     * 这里在 controller 层统一补齐：优先本地路网 API，失败回退 geometry 表/腾讯地图。
+     */
+    private void enrichTrailRows(List<TrailInfo> rows) {
+        if (rows == null || rows.isEmpty()) {
+            return;
+        }
+        for (TrailInfo rtn : rows) {
+            if (rtn == null) {
+                continue;
+            }
+            ZdataTrailTracks tracks = rtn.getTracks();
+            List<TrailBo> trailList = rtn.getTrailList();
+            if (tracks != null && trailList != null && !trailList.isEmpty()) {
+                try {
+                    List<Geometry> raodTrailList = carTrackInfoService.getCarGeometryByPlanNew(tracks, trailList);
+                    rtn.setRaodTrailList(raodTrailList == null ? new ArrayList<Geometry>() : raodTrailList);
+                    rtn.setTrailDevCountBO(carTrackInfoService.getTrailDevBO(tracks, trailList));
+                } catch (RuntimeException e) {
+                    logger.warn("[轨迹在线] 补齐路线几何失败 carNo={} reason={}",
+                            rtn.getTrailUuid(), e.getMessage());
+                    if (rtn.getRaodTrailList() == null) {
+                        rtn.setRaodTrailList(new ArrayList<Geometry>());
+                    }
+                }
+            } else if (rtn.getRaodTrailList() == null) {
+                rtn.setRaodTrailList(new ArrayList<Geometry>());
+            }
+        }
     }
 
     /**
@@ -251,6 +288,10 @@ public class CarTrackInfoController extends BaseController {
         int pageSize = page.getPageSize() == null ? 10 : page.getPageSize();
 
         // 有车牌时走 api；时间-only 查询 api 契约要求 carNo，继续走本地旧表（只读）
+        // 前端 routeinfo 页传的是 plateKey，这里回退到 plateKey，避免误判成 time-only 掉到本地旧表
+        String carNoForQuery = CommonUtil.isNotBlank(zdataTrailTracks.getCarNo())
+                ? zdataTrailTracks.getCarNo() : zdataTrailTracks.getPlateKey();
+        zdataTrailTracks.setCarNo(CommonUtil.isNull(carNoForQuery));
         if (apiFirst() && CommonUtil.isNotBlank(zdataTrailTracks.getCarNo())) {
             try {
                 CarParaVO carParaVO = new CarParaVO();
@@ -259,6 +300,7 @@ public class CarTrackInfoController extends BaseController {
                 carParaVO.setApplyTime2(zdataTrailTracks.getApplyTime2());
                 ApiPageResult<TrailInfo> apiPage = trafficApiClient.trailPage(carParaVO,
                         pageNum, pageSize);
+                enrichTrailRows(apiPage.getRows());
                 cacheHistoryTrail(zdataTrailTracks.getCarNo(), apiPage.getRows());
                 return pageResult(apiPage.getRows(), apiPage.getTotal());
             } catch (ApiClientException e) {
