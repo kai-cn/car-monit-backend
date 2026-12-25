@@ -109,6 +109,7 @@
         <include refid="selectCarSuspiciousVo"/>
         FROM car_suspicious t
         WHERE t.del_flag = '0'
+        and t.car_no is not null and t.car_no &lt;&gt; ''
         <if test="id != null  and id != ''"> and t.id = #{id}</if>
         <if test="plateColor != null  and plateColor != ''"> and t.plate_color = #{plateColor}</if>
         <if test="carNo != null  and carNo != ''"> and t.car_no = #{carNo}</if>
@@ -161,7 +162,7 @@
         <if test="applyTime1 != null  and applyTime1 != ''">and t.in_time >= CAST(#{applyTime1} AS timestamp)</if>
         <if test="applyTime2 != null  and applyTime2 != ''">and t.in_time <![CDATA[<=]]> CAST(#{applyTime2} AS timestamp) </if>
 
-        order by t.out_time desc,t.id
+        order by t.out_time desc nulls last,t.id
     </select>
 
     <select id="selectCarSuspiciousById" parameterType="String" resultMap="CarSuspiciousResult">
