@@ -178,7 +178,12 @@ public class OdsLwzxsfsjFeeRecords01Controller extends BaseController
     @GetMapping(value = "/{bigId}")
     public AjaxResult getInfo(@PathVariable("bigId") String bigId)
     {
-        return AjaxResult.success(odsLwzxsfsjFeeGantryFusion01.selectOdsLwzxsfsjFeeRecords01ById(bigId));
+        OdsLwzxsfsjFeeRecords01 record = odsLwzxsfsjFeeGantryFusion01.selectOdsLwzxsfsjFeeRecords01ById(bigId);
+        if (record != null)
+        {
+            fillPlateColorName(record, bigScreenDictService.dictMap("plate_color"));
+        }
+        return AjaxResult.success(record);
     }
 
     private int statusFor(ApiClientException e)
@@ -207,6 +212,32 @@ public class OdsLwzxsfsjFeeRecords01Controller extends BaseController
     }
 
     /**
+     * 车牌颜色字典翻译：拆分为独立字段，不再把颜色拼到车牌号后。
+     *
+     * <p>命中字典时 {@code plateColorName=字典 label}；未命中时保留原始码并标记
+     * {@code plateColorMark=UNKNOWN}，不丢行。{@code vehicleplate} 始终保持原始车牌号。</p>
+     */
+    private void fillPlateColorName(OdsLwzxsfsjFeeRecords01 feeRecords, Map<String, String> plateColorMap)
+    {
+        if (CommonUtil.isBlank(feeRecords.getPlateColor()))
+        {
+            return;
+        }
+        String rawColor = CommonUtil.isNull(feeRecords.getPlateColor());
+        String plateColorValue = plateColorMap == null ? null : plateColorMap.get(rawColor);
+        if (CommonUtil.isNotBlank(plateColorValue))
+        {
+            feeRecords.setPlateColorName(plateColorValue);
+            feeRecords.setPlateColorMark(null);
+        }
+        else
+        {
+            feeRecords.setPlateColorName(rawColor);
+            feeRecords.setPlateColorMark("UNKNOWN");
+        }
+    }
+
+    /**
      * 名称/状态回填：字典与路段映射均走缓存。
      *
      * @param withPassState 导出时额外回填通行状态
@@ -226,14 +257,7 @@ public class OdsLwzxsfsjFeeRecords01Controller extends BaseController
 
         for (OdsLwzxsfsjFeeRecords01 feeRecords : list)
         {
-            if (CommonUtil.isNotBlank(feeRecords.getPlateColor()))
-            {
-                String plateColorValue = CommonUtil.isNull(plateColorMap.get(feeRecords.getPlateColor()));
-                if (CommonUtil.isNotBlank(plateColorValue))
-                {
-                    feeRecords.setVehicleplate(CommonUtil.isNull(feeRecords.getVehicleplate()) + "_" + plateColorValue);
-                }
-            }
+            fillPlateColorName(feeRecords, plateColorMap);
             if (CommonUtil.isNotBlank(feeRecords.getFeevehicletype()))
             {
                 feeRecords.setFeevehicletype(CommonUtil.isNull(

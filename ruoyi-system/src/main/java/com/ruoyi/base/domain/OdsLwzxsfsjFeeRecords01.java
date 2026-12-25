@@ -529,8 +529,8 @@ public class OdsLwzxsfsjFeeRecords01 implements Custom {
     @Excel(name = "车长")
     private BigDecimal vehiclelength;
 
-    /** 车牌号+类型 */
-    @Excel(name = "车牌号+类型")
+    /** 车牌号（不再拼接车牌颜色，颜色见 plateColorName） */
+    @Excel(name = "车牌号")
     private String vehicleplate;
 
     /** 车辆座位数/载重 */
@@ -598,6 +598,7 @@ public class OdsLwzxsfsjFeeRecords01 implements Custom {
     private String plateColor;
 
     /** 车牌颜色名称（sys_dict_data plate_color 字典 label） */
+    @Excel(name = "车牌颜色")
     @TableField(exist = false)
     private String plateColorName;
 
