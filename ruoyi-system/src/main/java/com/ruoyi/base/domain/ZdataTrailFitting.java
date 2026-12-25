@@ -22,6 +22,9 @@ import com.ruoyi.common.core.domain.Custom;
 @EqualsAndHashCode(callSuper = false)
 public class ZdataTrailFitting  implements Custom {
 
+    /** 雪花主键 */
+    private String bigId;
+
     /** 轨迹唯一标识（cid） */
     private String cid;
 

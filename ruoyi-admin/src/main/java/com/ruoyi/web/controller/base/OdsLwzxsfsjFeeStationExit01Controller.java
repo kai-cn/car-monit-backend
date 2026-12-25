@@ -80,6 +80,12 @@ public class OdsLwzxsfsjFeeStationExit01Controller extends BaseController {
      */
     @GetMapping(value = "/{bigId}")
     public AjaxResult getInfo(@PathVariable("bigId") String bigId) {
-        return AjaxResult.success(httpOdsLwzxsfsjFeeStationExit01Service.selectOdsLwzxsfsjFeeStationExit01ById(bigId));
+        try {
+            return AjaxResult.success(trafficApiClient.flowDetail("/base/feestationexit",
+                    bigId, OdsLwzxsfsjFeeStationExit01.class));
+        } catch (ApiClientException e) {
+            logger.warn("[收费站出口] 详情 api 查询失败 code={} msg={}", e.getCode(), e.getMessage());
+            return AjaxResult.error(FlowApiSupport.statusFor(e), FlowApiSupport.messageFor(e));
+        }
     }
 }

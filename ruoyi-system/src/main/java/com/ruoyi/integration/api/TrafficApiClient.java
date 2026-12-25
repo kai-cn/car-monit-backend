@@ -83,7 +83,7 @@ public class TrafficApiClient
 
     private static final String FWQ_FLOW_LIST = "/manager/fwqclls/list";
 
-    private static final String TRAFFIC_V3_LIST = "/api/v3/traffic/list";
+    private static final String FITTING_LIST = "/base/fitting/list";
 
     @Autowired
     private TrafficApiHttpClient httpClient;
@@ -284,56 +284,39 @@ public class TrafficApiClient
     }
 
     /**
-     * 拟合轨迹列表：api 未提供 `/base/fitting/list`，统一走 V3 组合查询（table=trail）。
+     * 拟合轨迹列表：走 api 内部只读门面 `/base/fitting/list`（底层 opt2 ZdataTrailFittingMapper，不依赖 ES）。
      */
     public ApiPageResult<ZdataTrailFitting> trailFittingPage(Object query, int pageNum, int pageSize,
                                                              Class<ZdataTrailFitting> rowType)
     {
         TrafficQueryContract.validatePaging(pageNum, pageSize);
-        Map<String, Object> body = new LinkedHashMap<String, Object>();
-        body.put("table", "trail");
-        body.put("pageNum", pageNum);
-        body.put("pageSize", pageSize);
-        body.put("needTotal", true);
+        Map<String, String> params = new LinkedHashMap<String, String>();
+        params.put("pageNum", String.valueOf(pageNum));
+        params.put("pageSize", String.valueOf(pageSize));
         if (query instanceof ZdataTrailFitting)
         {
             ZdataTrailFitting q = (ZdataTrailFitting) query;
             if (q.getEnvehicleid() != null && !q.getEnvehicleid().trim().isEmpty())
             {
-                body.put("plate", q.getEnvehicleid().trim());
+                params.put("envehicleid", q.getEnvehicleid().trim());
             }
+            java.text.SimpleDateFormat sdf = new java.text.SimpleDateFormat("yyyy-MM-dd HH:mm:ss");
             if (q.getEntime() != null)
             {
-                body.put("startTime", new java.text.SimpleDateFormat("yyyy-MM-dd HH:mm:ss")
-                        .format(q.getEntime()));
+                params.put("startTime", sdf.format(q.getEntime()));
             }
             if (q.getExtime() != null)
             {
-                body.put("endTime", new java.text.SimpleDateFormat("yyyy-MM-dd HH:mm:ss")
-                        .format(q.getExtime()));
+                params.put("endTime", sdf.format(q.getExtime()));
             }
         }
-        Map<String, Object> response = executor.execute("trailFittingList",
-                () -> httpClient.post(TrafficApiScenario.FLOW_EXTENDED, TRAFFIC_V3_LIST,
-                        Collections.<String, String>emptyMap(), body,
-                        new TypeReference<Map<String, Object>>()
-                        {
-                        }),
+        TableDataInfo raw = executor.execute("trailFittingList",
+                () -> httpClient.get(TrafficApiScenario.FLOW_EXTENDED, FITTING_LIST, params,
+                        TableDataInfo.class),
                 properties.retries(TrafficApiScenario.FLOW_EXTENDED));
-        checkBusinessCode("trailFittingList", response);
-        Object rows = response.get("rows");
-        List<ZdataTrailFitting> list = rows == null
-                ? new ArrayList<ZdataTrailFitting>()
-                : apiMapper.convertValue(rows, apiMapper.getTypeFactory()
-                        .constructCollectionType(List.class, rowType));
+        List<ZdataTrailFitting> list = deserializeRows(raw, rowType);
         enrichPlateColor(list);
-        long total = 0L;
-        Object totalValue = response.get("total");
-        if (totalValue instanceof Number)
-        {
-            total = ((Number) totalValue).longValue();
-        }
-        return new ApiPageResult<ZdataTrailFitting>(list, total, pageNum, pageSize);
+        return new ApiPageResult<ZdataTrailFitting>(list, raw == null ? 0L : raw.getTotal(), pageNum, pageSize);
     }
 
     // ------------------------------------------------------------------

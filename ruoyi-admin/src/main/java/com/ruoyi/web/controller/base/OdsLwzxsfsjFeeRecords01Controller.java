@@ -102,7 +102,7 @@ public class OdsLwzxsfsjFeeRecords01Controller extends BaseController
             ApiPageResult<OdsLwzxsfsjFeeRecords01> page = trafficApiClient.feePage(odsLwzxsfsjFeeRecords01);
             list = page.getRows();
             total = page.getTotal();
-            enrich(list, false);
+            enrich(list, false, true);
             rspData.setCode(HttpStatus.SUCCESS);
             rspData.setMsg("查询成功");
         }
@@ -148,7 +148,7 @@ public class OdsLwzxsfsjFeeRecords01Controller extends BaseController
             return AjaxResult.error("数据服务暂不可用(" + e.getCode().name() + ")，请稍后重试");
         }
 
-        enrich(list, true);
+        enrich(list, true, false);
 
         Map<String, Object> map = new HashMap<String, Object>();
         map.put("entitylist", list);
@@ -211,7 +211,7 @@ public class OdsLwzxsfsjFeeRecords01Controller extends BaseController
      *
      * @param withPassState 导出时额外回填通行状态
      */
-    private void enrich(List<OdsLwzxsfsjFeeRecords01> list, boolean withPassState)
+    private void enrich(List<OdsLwzxsfsjFeeRecords01> list, boolean withPassState, boolean clearFee)
     {
         if (list == null || list.isEmpty())
         {
@@ -245,6 +245,17 @@ public class OdsLwzxsfsjFeeRecords01Controller extends BaseController
                         carVehicleMap.get(CommonUtil.isNull(feeRecords.getVehicleclass()))));
             }
 
+            if (feeRecords.getEntime() != null)
+            {
+                feeRecords.setEntimeStr(new java.text.SimpleDateFormat("yyyy-MM-dd HH:mm:ss")
+                        .format(feeRecords.getEntime()));
+            }
+            if (feeRecords.getTranstime() != null)
+            {
+                feeRecords.setTranstimeStr(new java.text.SimpleDateFormat("yyyy-MM-dd HH:mm:ss")
+                        .format(feeRecords.getTranstime()));
+            }
+
             BigDecimal fee = feeRecords.getFee();
             if (null != fee && fee.compareTo(BigDecimal.ZERO) > 0)
             {
@@ -254,7 +265,10 @@ public class OdsLwzxsfsjFeeRecords01Controller extends BaseController
             {
                 feeRecords.setChargeStatus("失败");
             }
-            feeRecords.setFee(null);
+            if (clearFee)
+            {
+                feeRecords.setFee(null);
+            }
 
             String sectionCodeValue = CommonUtil.isNull(feeRecords.getSectionCodeStr());
             if (CommonUtil.isNotBlank(sectionCodeValue))

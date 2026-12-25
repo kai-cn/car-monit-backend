@@ -1,5 +1,7 @@
 package com.ruoyi.base.domain;
 
+import com.fasterxml.jackson.databind.ser.std.ToStringSerializer;
+import com.fasterxml.jackson.databind.annotation.JsonSerialize;
 import com.baomidou.mybatisplus.annotation.IdType;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
@@ -23,6 +25,11 @@ import java.util.Date;
 @Accessors(chain = true)
 @EqualsAndHashCode(callSuper = false)
 public class OdsSzdnProvinceBorderVehicleWeightNewstructure implements Custom {
+
+    /** 雪花主键 */
+    @TableId(value = "big_id", type = IdType.ASSIGN_ID)
+    @JsonSerialize(using = ToStringSerializer.class)
+    private Long bigId;
 
     /**
      * 数据来源
@@ -205,7 +212,6 @@ public class OdsSzdnProvinceBorderVehicleWeightNewstructure implements Custom {
     /**
      * datauuid
      */
-    @TableId(value = "datauuid", type = IdType.ASSIGN_UUID)
     @Excel(name = "datauuid")
     private String datauuid;
 

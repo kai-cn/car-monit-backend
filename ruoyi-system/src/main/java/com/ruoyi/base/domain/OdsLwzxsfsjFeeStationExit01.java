@@ -39,7 +39,7 @@ public class OdsLwzxsfsjFeeStationExit01 implements Custom {
     private Integer axlecount;
 
     /** 优惠金额 */
-    @Excel(name = "优惠金额")
+    @Excel(name = "优惠金额(分)")
     private Long discountfee;
 
     /** 单片式OBU/CPC卡电量百分比 */
@@ -121,7 +121,7 @@ public class OdsLwzxsfsjFeeStationExit01 implements Custom {
     private Integer exvehicletype;
 
     /** 费用 */
-    @Excel(name = "费用")
+    @Excel(name = "费用(分)")
     private Long fee;
 
     /** 出口称重 */
@@ -177,7 +177,7 @@ public class OdsLwzxsfsjFeeStationExit01 implements Custom {
     private Long obutotalamount;
 
     /** OBU累计优惠后通行费金额 */
-    @Excel(name = "OBU累计优惠后通行费金额")
+    @Excel(name = "OBU累计优惠后通行费金额(分)")
     private Long obutotaldiscountamount;
 
     /** 参数 */
@@ -197,7 +197,7 @@ public class OdsLwzxsfsjFeeStationExit01 implements Custom {
     private String paycardid;
 
     /** 应收金额 */
-    @Excel(name = "应收金额")
+    @Excel(name = "应收金额(分)")
     private Long payfee;
 
     /** 支付类型 */
@@ -226,7 +226,7 @@ public class OdsLwzxsfsjFeeStationExit01 implements Custom {
     private Date receivetime;
 
     /** 最短收费金额 */
-    @Excel(name = "最短收费金额")
+    @Excel(name = "最短收费金额(分)")
     private Long shortfee;
 
     /** 最短路径里程数 */
@@ -262,7 +262,7 @@ public class OdsLwzxsfsjFeeStationExit01 implements Custom {
     private String terminaltransno;
 
     /** 卡面扣费金额 */
-    @Excel(name = "卡面扣费金额")
+    @Excel(name = "卡面扣费金额(分)")
     private Long transfee;
 
     /** 交易支付类型 */

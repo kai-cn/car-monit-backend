@@ -1,5 +1,7 @@
 package com.ruoyi.base.domain;
 
+import com.fasterxml.jackson.databind.ser.std.ToStringSerializer;
+import com.fasterxml.jackson.databind.annotation.JsonSerialize;
 import com.baomidou.mybatisplus.annotation.IdType;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
@@ -25,7 +27,8 @@ import java.util.Date;
 @EqualsAndHashCode(callSuper = false)
 public class OdsLwzxsfsjFeeStationEnter01 implements Custom {
 
-    @TableId(value = "bigId", type = IdType.ASSIGN_UUID)
+    @TableId(value = "big_id", type = IdType.ASSIGN_ID)
+    @JsonSerialize(using = ToStringSerializer.class)
     private Long bigId;
 
     /**
@@ -165,7 +168,7 @@ public class OdsLwzxsfsjFeeStationEnter01 implements Custom {
     /**
      * 交易金额
      */
-    @Excel(name = "交易金额")
+    @Excel(name = "交易金额(分)")
     private BigDecimal transfee;
 
     /**

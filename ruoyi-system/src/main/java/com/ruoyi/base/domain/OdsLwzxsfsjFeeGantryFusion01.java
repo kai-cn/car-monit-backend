@@ -4,6 +4,8 @@ import java.util.Date;
 
 import com.baomidou.mybatisplus.annotation.TableField;
 import com.fasterxml.jackson.annotation.JsonFormat;
+import com.baomidou.mybatisplus.annotation.IdType;
+import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
@@ -25,6 +27,7 @@ import com.ruoyi.common.core.domain.Custom;
 public class OdsLwzxsfsjFeeGantryFusion01 implements Custom {
 
     /** $column.columnComment */
+    @TableId(value = "big_id", type = IdType.INPUT)
     private String bigId;
 
     /** 实际计费方式 */
@@ -39,7 +42,7 @@ public class OdsLwzxsfsjFeeGantryFusion01 implements Custom {
     private Date createtime;
 
     /** 优惠金额 */
-    @Excel(name = "优惠金额")
+    @Excel(name = "优惠金额(分)")
     private Long discountfee;
 
     /** 单片式OBU/CPC卡电量百分比 */
@@ -133,7 +136,7 @@ public class OdsLwzxsfsjFeeGantryFusion01 implements Custom {
     private String exitid;
 
     /** 费用 */
-    @Excel(name = "费用")
+    @Excel(name = "费用(分)")
     private Long fee;
 
     /** 费显显示信息 */
@@ -200,7 +203,7 @@ public class OdsLwzxsfsjFeeGantryFusion01 implements Custom {
     private Long obutotalamount;
 
     /** OBU累计优惠后通行费金额 */
-    @Excel(name = "OBU累计优惠后通行费金额")
+    @Excel(name = "OBU累计优惠后通行费金额(分)")
     private Long obutotaldiscountamount;
 
     /** 操作id */
@@ -249,7 +252,7 @@ public class OdsLwzxsfsjFeeGantryFusion01 implements Custom {
     private String shift;
 
     /** 最短收费金额 */
-    @Excel(name = "最短收费金额")
+    @Excel(name = "最短收费金额(分)")
     private Long shortfee;
 
     /** 最短路径里程数 */
@@ -285,7 +288,7 @@ public class OdsLwzxsfsjFeeGantryFusion01 implements Custom {
     private String terminaltransno;
 
     /** 卡面扣费金额 */
-    @Excel(name = "卡面扣费金额")
+    @Excel(name = "卡面扣费金额(分)")
     private Long transfee;
 
     /** 交易支付类型 */

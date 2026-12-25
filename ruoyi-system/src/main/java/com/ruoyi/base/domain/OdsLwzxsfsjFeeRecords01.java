@@ -29,7 +29,7 @@ import com.ruoyi.common.core.domain.Custom;
 public class OdsLwzxsfsjFeeRecords01 implements Custom {
 
     /** 主键 */
-    @TableId(value = "big_id", type = IdType.ASSIGN_UUID)
+    @TableId(value = "big_id", type = IdType.INPUT)
     private String bigId;
 
     /** 算法标识 */
@@ -108,8 +108,8 @@ public class OdsLwzxsfsjFeeRecords01 implements Custom {
     @Excel(name = "处理状态")
     private String dealstatus;
 
-    /** 优惠金额 */
-    @Excel(name = "优惠金额")
+    /** 优惠金额（单位：分，opt2 原值透传不缩放） */
+    @Excel(name = "优惠金额(分)")
     private BigDecimal discountfee;
 
     /** 优惠金额组合 */
@@ -133,8 +133,8 @@ public class OdsLwzxsfsjFeeRecords01 implements Custom {
     @Excel(name = "进站收费站hex编码")
     private String entollstationhex;
 
-    /** 费用 */
-    @Excel(name = "费用")
+    /** 费用（单位：分，opt2 原值透传不缩放） */
+    @Excel(name = "费用(分)")
     private BigDecimal fee;
 
     /** 计费模块响应计费结果 */
@@ -383,8 +383,8 @@ public class OdsLwzxsfsjFeeRecords01 implements Custom {
     @Excel(name = "本次计费拟合结果标识")
     private String pathfitflag;
 
-    /** 应收金额 */
-    @Excel(name = "应收金额")
+    /** 应收金额（单位：分，opt2 原值透传不缩放） */
+    @Excel(name = "应收金额(分)")
     private BigDecimal payfee;
 
     /** 应收金额组合 */
@@ -496,8 +496,8 @@ public class OdsLwzxsfsjFeeRecords01 implements Custom {
     @Excel(name = "本次交易生成的EF04加密摘要")
     private String tradewriteciphertext;
 
-    /** 卡面扣费金额 */
-    @Excel(name = "卡面扣费金额")
+    /** 卡面扣费金额（单位：分，opt2 原值透传不缩放） */
+    @Excel(name = "卡面扣费金额(分)")
     private BigDecimal transfee;
 
     /** IC卡交易序号 */
