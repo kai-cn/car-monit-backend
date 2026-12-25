@@ -173,7 +173,7 @@ public class OdsLwzxsfsjFeeStationExit01 implements Custom {
     private String obusign;
 
     /** 0BU 总累计交易金额 */
-    @Excel(name = "0BU 总累计交易金额")
+    @Excel(name = "0BU 总累计交易金额(分)")
     private Long obutotalamount;
 
     /** OBU累计优惠后通行费金额 */
@@ -204,8 +204,8 @@ public class OdsLwzxsfsjFeeStationExit01 implements Custom {
     @Excel(name = "支付类型")
     private String paytype;
 
-    /** $column.columnComment */
-    @Excel(name = "${comment}", readConverterExp = "$column.readConverterExp()")
+    /** 本省费用 */
+    @Excel(name = "本省费用(分)")
     private Long provfee;
 
     /** 本省交易成功次数 */
