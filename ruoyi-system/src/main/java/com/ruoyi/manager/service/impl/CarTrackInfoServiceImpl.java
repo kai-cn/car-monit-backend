@@ -183,6 +183,9 @@ public class CarTrackInfoServiceImpl extends ServiceImpl<CarTrackInfoMapper, Car
     @Override
     @Transactional(rollbackFor = Exception.class)
     public AjaxResult syncCurrentTrack() {
+        // 先从 car_info 表刷新 Redis 共享车辆列表（car_list/car_list_jc），
+        // 避免 api syncTrack 读到的 car_list_jc 还是旧快照（重点车辆变更/库重建后不同步）。
+        carInfoService.updateRedisCarList();
         // 查询所有的车俩
         List<CarInfo> carList = carInfoService.getRedisCarList();
 

@@ -424,8 +424,11 @@ public class CarSuspiciousServiceImpl extends ServiceImpl<CarSuspiciousMapper, C
 
         }
 
-        // System.out.println("参数数组数量："+paraTrailInfoList.size());
-        trailInfoList = paraTrailInfoList;
+        // 只有调用方显式传入非空轨迹列表（如 syncSuspiciousCarTask 推送）才覆盖 Redis 读取结果；
+        // 定时任务 TrackTask.syncSuspiciousCar 传空列表时保留 Redis 中 car_uspicious<yyyyMMdd>:* 的数据。
+        if (paraTrailInfoList != null && !paraTrailInfoList.isEmpty()) {
+            trailInfoList = paraTrailInfoList;
+        }
 
 
 

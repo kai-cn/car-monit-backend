@@ -106,7 +106,11 @@ public class CarTrackInfoController extends BaseController {
         int pageSize = page.getPageSize() == null ? 10 : page.getPageSize();
 
         // 在线列表统一走 api；不再回写本地 zdata_trail_tracks（本地物化已移除）
+        // 本地旧表 zdata_trail_tracks 已改名为 zdata_trail_tracks_dirty，api 优先模式下不再回退脏表
         if (apiFirst()) {
+            if (CommonUtil.isBlank(zdataTrailTracks.getCarNo()) || "-1".equals(zdataTrailTracks.getCarNo())) {
+                return emptyPage();
+            }
             try {
                 CarParaVO carParaVO = new CarParaVO();
                 carParaVO.setCarNo(zdataTrailTracks.getCarNo());
@@ -118,8 +122,9 @@ public class CarTrackInfoController extends BaseController {
                 cacheHistoryTrail(zdataTrailTracks.getCarNo(), apiPage.getRows());
                 return pageResult(apiPage.getRows(), apiPage.getTotal());
             } catch (ApiClientException e) {
-                logger.warn("[轨迹在线] api 查询失败，回退本地只读 code={} msg={}",
+                logger.warn("[轨迹在线] api 查询失败，不再回退本地脏表 code={} msg={}",
                         e.getCode(), e.getMessage());
+                return emptyPage();
             }
         }
 
@@ -235,6 +240,16 @@ public class CarTrackInfoController extends BaseController {
         return rspData;
     }
 
+    /** api 优先模式下无数据/查询失败的统一空结果，不触发本地脏表查询。 */
+    private TableDataInfo emptyPage() {
+        TableDataInfo rspData = new TableDataInfo();
+        rspData.setCode(HttpStatus.SUCCESS);
+        rspData.setMsg("查询成功");
+        rspData.setRows(new ArrayList<TrailInfo>());
+        rspData.setTotal(0L);
+        return rspData;
+    }
+
 
     /**
      * 车俩历史轨迹 ：根据时间查询
@@ -287,12 +302,15 @@ public class CarTrackInfoController extends BaseController {
         int pageNum = page.getPageNum() == null ? 1 : page.getPageNum();
         int pageSize = page.getPageSize() == null ? 10 : page.getPageSize();
 
-        // 有车牌时走 api；时间-only 查询 api 契约要求 carNo，继续走本地旧表（只读）
-        // 前端 routeinfo 页传的是 plateKey，这里回退到 plateKey，避免误判成 time-only 掉到本地旧表
+        // api 优先模式：只走 api，不再回退已改名为 *_dirty 的本地 zdata_trail_tracks；
+        // 无车牌（首屏/时间-only）api 契约要求 carNo，直接返回空页，避免把脏表数据展示出来。
         String carNoForQuery = CommonUtil.isNotBlank(zdataTrailTracks.getCarNo())
                 ? zdataTrailTracks.getCarNo() : zdataTrailTracks.getPlateKey();
         zdataTrailTracks.setCarNo(CommonUtil.isNull(carNoForQuery));
-        if (apiFirst() && CommonUtil.isNotBlank(zdataTrailTracks.getCarNo())) {
+        if (apiFirst()) {
+            if (CommonUtil.isBlank(zdataTrailTracks.getCarNo())) {
+                return emptyPage();
+            }
             try {
                 CarParaVO carParaVO = new CarParaVO();
                 carParaVO.setCarNo(zdataTrailTracks.getCarNo());
@@ -304,8 +322,9 @@ public class CarTrackInfoController extends BaseController {
                 cacheHistoryTrail(zdataTrailTracks.getCarNo(), apiPage.getRows());
                 return pageResult(apiPage.getRows(), apiPage.getTotal());
             } catch (ApiClientException e) {
-                logger.warn("[轨迹按时间] api 查询失败，回退本地只读 code={} msg={}",
+                logger.warn("[轨迹按时间] api 查询失败，不再回退本地脏表 code={} msg={}",
                         e.getCode(), e.getMessage());
+                return emptyPage();
             }
         }
 
