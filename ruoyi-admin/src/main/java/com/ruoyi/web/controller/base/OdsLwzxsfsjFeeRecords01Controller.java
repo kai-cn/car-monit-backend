@@ -145,6 +145,8 @@ public class OdsLwzxsfsjFeeRecords01Controller extends BaseController
         catch (ApiClientException e)
         {
             log.warn("[收费流水] 导出失败 code={} msg={}", e.getCode(), e.getMessage());
+            response.setStatus(504); // 导出失败不得以 HTTP 200 + JSON 伪装成 xlsx
+            response.setContentType("application/json;charset=UTF-8");
             return AjaxResult.error("数据服务暂不可用(" + e.getCode().name() + ")，请稍后重试");
         }
 

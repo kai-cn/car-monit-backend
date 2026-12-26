@@ -217,7 +217,7 @@ traffic-api:
   internal-token: ${TRAFFIC_API_INTERNAL_TOKEN:${TRAFFIC_INTERNAL_TOKEN:}}
   connect-timeout-ms: 1000
   # 列表：api 列表 SLO ≤2s
-  list-read-timeout-ms: 2500
+  list-read-timeout-ms: 5000
   # 扩展流水（省界/收费站抓拍、称重、出入口、服务区）：api 侧 GaussDB 分页
   flow-extended-read-timeout-ms: 5000
   # 轨迹在线：api 侧 ES 元数据 + GaussDB 轨迹点批量回查
@@ -232,7 +232,7 @@ traffic-api:
   export-status-read-timeout-ms: 2000
   # 旧同步导出：listToExport 会同步扫库，1 万条上限
   legacy-export-read-timeout-ms: 30000
-  retry-count: 1
+  retry-count: 0 # LIST 超时不重发：避免客户端放弃后 PG 孤儿查询叠加打满 CPU
   stats-retry-count: 0
   flow-extended-retry-count: 0
   trail-retry-count: 0

@@ -42,8 +42,8 @@ public class TrafficApiProperties
     /** 旧同步导出读超时（listToExport 会同步扫库） */
     private int legacyExportReadTimeoutMs = 30000;
 
-    /** 列表/默认重试次数（幂等 GET） */
-    private int retryCount = 1;
+    /** 列表/默认重试次数：超时不重发，避免 PG 孤儿查询并发叠加（2026-12-26 调优） */
+    private int retryCount = 0;
 
     /** 统计重试次数：默认 0，超时即降级，避免叠加重试延迟 */
     private int statsRetryCount = 0;
