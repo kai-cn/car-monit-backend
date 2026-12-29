@@ -85,6 +85,9 @@ public class TrafficApiClient
 
     private static final String FITTING_LIST = "/base/fitting/list";
 
+    /** 轨迹点回查（67/68 号）：pointUuid 即来源流水业务键（收费三表 cid / 抓拍五表 datauuid）。 */
+    private static final String TRAIL_POINT = "/trail/point/";
+
     @Autowired
     private TrafficApiHttpClient httpClient;
 
@@ -338,6 +341,30 @@ public class TrafficApiClient
                 properties.retries(TrafficApiScenario.TRAIL));
         List<TrailInfo> rows = deserializeRows(raw, TrailInfo.class);
         return new ApiPageResult<TrailInfo>(rows, raw == null ? 0L : raw.getTotal(), pageNum, pageSize);
+    }
+
+    /**
+     * 轨迹点回查：按 pointUuid + stateType 反查来源流水（67/68 号 P3 接口）。
+     * 未传 stateType 时 api 侧按 8 类来源依次尝试；返回 AjaxResult 的 data 部分。
+     */
+    public Map<String, Object> trailPoint(String pointUuid, String stateType)
+    {
+        if (pointUuid == null || pointUuid.trim().isEmpty())
+        {
+            return null;
+        }
+        Map<String, String> params = new LinkedHashMap<String, String>();
+        if (stateType != null && !stateType.trim().isEmpty())
+        {
+            params.put("stateType", stateType.trim());
+        }
+        Map<String, Object> body = executor.execute("trailPoint",
+                () -> httpClient.get(TrafficApiScenario.TRAIL, TRAIL_POINT + pointUuid.trim(), params,
+                        new TypeReference<Map<String, Object>>()
+                        {
+                        }),
+                properties.retries(TrafficApiScenario.TRAIL));
+        return body;
     }
 
     // ------------------------------------------------------------------

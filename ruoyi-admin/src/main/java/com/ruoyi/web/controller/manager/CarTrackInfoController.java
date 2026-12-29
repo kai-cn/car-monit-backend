@@ -33,6 +33,7 @@ import org.springframework.web.bind.annotation.*;
 
 import javax.annotation.Resource;
 import java.util.ArrayList;
+import java.util.Map;
 import java.util.List;
 
 /**
@@ -380,6 +381,26 @@ public class CarTrackInfoController extends BaseController {
             }
         }
         return AjaxResult.success();
+    }
+
+    /**
+     * 轨迹点回查（67/68 号 P3 接口 /trail/point/{pointUuid} 的前端入口）：
+     * 返回来源流水原始记录（设备编号、图片、车牌颜色、金额/轴数等），供轨迹点详情面板展示。
+     */
+    @GetMapping(value = "/trailPoint")
+    public AjaxResult trailPoint(TrailBo trailBo) {
+        if (trailBo == null || StringUtils.isBlank(trailBo.getPointUuid())) {
+            return AjaxResult.error("pointUuid 不能为空");
+        }
+        Map<String, Object> body = trafficApiClient.trailPoint(trailBo.getPointUuid(), trailBo.getStateType());
+        if (body == null) {
+            return AjaxResult.success();
+        }
+        Object data = body.get("data");
+        if (data == null) {
+            return AjaxResult.success();
+        }
+        return AjaxResult.success(data);
     }
 
     /**
