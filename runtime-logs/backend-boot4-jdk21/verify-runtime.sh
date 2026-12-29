@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 # @description 校验 WSL 中 backend/api 运行时状态：systemd active、JDK 21、HTTP 就绪、
-#              Redis/PostgreSQL/ES/Kafka 连通性，以及 backend 正在使用 class major 65 的 jar。
+#              backend 必需依赖 PostgreSQL/Redis 连通性、class major 65 与已清理数据面依赖不回流。
+#              注：backend 不再直连 ES/Kafka，ES/Kafka 仅由 api/Flink 数据链路使用。
 # @author Tencent Hunyuan Hy
-# @date 2026-12-29 11:05:00
+# @date 2026-12-29 11:35:00
 # @usage bash runtime-logs/backend-boot4-jdk21/verify-runtime.sh
 # @dependencies systemd、curl、jcmd（JDK 21）、python3、docker（可选）
 # @sideEffect 只读探针，不修改业务数据
@@ -59,22 +60,22 @@ z = zipfile.ZipFile(sys.argv[1])
 major = struct.unpack(">H", z.read("BOOT-INF/classes/com/ruoyi/RuoYiApplication.class")[6:8])[0]
 assert major == 65, f"class major={major}, expected 65"
 libs = [n.split("/")[-1] for n in z.namelist() if n.endswith(".jar")]
-for must in ("spring-boot-4.1.2.jar", "spring-core-7.0.10.jar", "elasticsearch-java-9.5.7.jar", "kafka-clients-4.4.0.jar", "druid-1.2.28.jar"):
+for must in ("spring-boot-4.1.2.jar", "spring-core-7.0.10.jar", "druid-1.2.28.jar", "postgresql-42.7.14.jar"):
     assert must in libs, f"jar missing {must}"
-print("jar major=65, key middleware versions OK")
+for bad in ("elasticsearch-", "kafka-clients-", "spring-kafka-", "zstd-jni-", "snappy-java-", "lz4-java-", "shardingsphere-", "mysql-connector-", "p6spy-", "avatica-core-", "jts-core-"):
+    leaked = [n for n in libs if n.startswith(bad)]
+    assert not leaked, f"jar leaked removed middleware: {leaked[:3]}"
+print("jar major=65, key deps OK, removed data-plane deps absent")
 PY
 
-echo "=== 中间件端口与 ES/Kafka ==="
-for p in 5433 6379 9092 9200; do
+echo "=== backend 必需的 PG/Redis 端口 ==="
+for p in 5433 6379; do
   if timeout 2 bash -c "echo > /dev/tcp/127.0.0.1/$p" >/dev/null 2>&1; then
     echo "[PASS] port $p open"
   else
     echo "[FAIL] port $p closed"; FAIL=1
   fi
 done
-ver=$(curl -s --max-time 5 http://127.0.0.1:9200 2>/dev/null | python3 -c 'import sys,json;print(json.load(sys.stdin)["version"]["number"])' 2>/dev/null || true)
-echo "es version=$ver"
-[ "$ver" = "9.5.7" ] || { echo "[FAIL] ES 版本非 9.5.7"; FAIL=1; }
 
 echo "=== result ==="
 if [ "$FAIL" = "0" ]; then echo "PASS"; else echo "FAIL"; exit 1; fi

@@ -65,7 +65,7 @@ curl -s -o /dev/null -w 'api=%{http_code}\n' http://127.0.0.1:9902/
 | `cmt-pg18`（compose 服务 `pg18`） | `127.0.0.1:5433` | PostgreSQL 18.7 + Citus 14.2；backend 主库 `traffic` schema `carmonit`；api 库 schema `jl_data01` |
 | `redis-single`（compose 服务 `redis`） | `127.0.0.1:6379` | Redis 8.2；backend 配置 `spring.data.redis.*`，缓存/验证码/会话/导出任务 |
 | `kafka4.4`（compose 服务 `kafka`） | `127.0.0.1:9092` | Kafka 4.4.0 KRaft 单节点；backend 消费 group `snapshot-flow-consumer-group` 等 |
-| `es9`（compose 服务 `elasticsearch`） | `127.0.0.1:9200` | Elasticsearch 9.5.7；backend 用 `elasticsearch.host/port`，索引 `snapshot-flow` |
+| `es9`（compose 服务 `elasticsearch`） | `127.0.0.1:9200` | Elasticsearch 9.5.7；由 api/Flink 数据链路使用，**backend 已移除 ES 客户端，不再直连** |
 | `front-new-nginx-ha1/ha2` | 80 | 前端高可用示例，backend 验证不依赖 |
 
 启动依赖容器：
@@ -94,7 +94,7 @@ docker ps --format '{{.Names}}\t{{.Status}}'
   - `vehicleMonitor.baseUrl=${VEHICLE_MONITOR_BASE_URL:http://127.0.0.1:9902}`
   - `traffic-api.internal-token=${TRAFFIC_API_INTERNAL_TOKEN:${TRAFFIC_INTERNAL_TOKEN:}}`
   - `swagger.enabled=false`、`springdoc.api-docs.enabled=false`、`springdoc.swagger-ui.enabled=false`
-  - Kafka：`kafka.bootstrap-servers=127.0.0.1:9092`、`consumer.group-id=snapshot-flow-consumer-group`
+  - 已无 Kafka/ES/CDC/分表配置：相关消费、同步、查询能力由 api + Flink 数据链路承担（见 08 文档）
 - 环境变量文件 `/srv/env/wsl-prod.env` 至少包含（值由环境注入，文档不记录）：
   `JWT_SECRET`、`EXPORT_DOWNLOAD_SECRET`、`SUSPICIOUS_SYNC_SECRET`、
   `TRAFFIC_INTERNAL_TOKEN`、`TRAFFIC_API_INTERNAL_TOKEN`、

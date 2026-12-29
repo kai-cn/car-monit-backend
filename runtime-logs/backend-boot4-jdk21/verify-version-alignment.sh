@@ -1,9 +1,11 @@
 #!/usr/bin/env bash
-# @description 校验 backend 与 car-monit-api 的 JDK / Spring Boot / 共用中间件版本是否一致：
-#              1) 根 POM 版本属性对照（boot、druid、mybatis-plus、pagehelper、fastjson2、hutool、forest、kafka、ES 等）；
-#              2) 若两侧已构建 jar 存在，逐项对比 BOOT-INF/lib 内共用依赖版本与 backend class major。
+# @description 校验 backend 与 car-monit-api 的 JDK / Spring Boot / 共用依赖版本是否一致，
+#              并断言 backend 已清除 ES/Kafka/ShardingSphere/MySQL 等数据面客户端：
+#              1) 根 POM 版本属性对照（boot、druid、mybatis-plus、pagehelper、fastjson2、hutool、forest、lombok）；
+#              2) 若两侧已构建 jar 存在，逐项对比 BOOT-INF/lib 内共用依赖版本与 backend class major；
+#              3) POM/源码/jar 均不得残留 ES/Kafka/CDC/ShardingSphere/MySQL 依赖。
 # @author Tencent Hunyuan Hy
-# @date 2026-12-29 11:05:00
+# @date 2026-12-29 11:35:00
 # @usage bash runtime-logs/backend-boot4-jdk21/verify-version-alignment.sh
 # @dependencies python3、已构建的 backend/api jar（jar 缺失时仅校验 POM 属性）
 # @sideEffect 只读校验，不修改任何文件
@@ -53,8 +55,6 @@ pairs = {
     "hutool.version": "hutool.version",
     "forest.version": "forest.version",
     "lombok.version": "lombok.version",
-    "elasticsearch.version": "elasticsearch.version",
-    "kafka.version": "kafka.version",
 }
 
 # api 根 POM 将 jackson-databind 版本直接写在 dependencyManagement 中（不是 property），单独解析对照。
@@ -98,13 +98,19 @@ if jar_b.exists():
     if major != 65:
         errors.append(f"backend jar class_major={major}，期望 65（Java 21）")
     libs_b = [n.split("/")[-1] for n in z.namelist() if n.endswith(".jar")]
+    forbidden_jar_prefixes = [
+        "elasticsearch-", "kafka-clients-", "spring-kafka-", "zstd-jni-", "snappy-java-",
+        "lz4-java-", "shardingsphere-", "mysql-connector-", "p6spy-", "avatica-core-", "jts-core-",
+    ]
+    leaked = [n for n in libs_b if any(n.startswith(p) for p in forbidden_jar_prefixes)]
+    if leaked:
+        errors.append(f"backend jar 残留已清理的数据面依赖: {leaked[:12]}")
     if jar_a.exists():
         z_a = zipfile.ZipFile(jar_a)
         libs_a = [n.split("/")[-1] for n in z_a.namelist() if n.endswith(".jar")]
         shared_prefixes = [
             "spring-boot-", "spring-core-", "spring-security-core-", "druid-",
-            "mybatis-plus-", "dynamic-datasource-", "pagehelper-", "elasticsearch-java-",
-            "elasticsearch-rest-client-", "kafka-clients-", "spring-kafka-", "fastjson2-", "jackson-databind-",
+            "mybatis-plus-", "dynamic-datasource-", "pagehelper-", "fastjson2-", "jackson-databind-",
             "jackson-core-", "postgresql-", "lettuce-core-", "hutool-all-",
         ]
         print("=== jar 共用依赖版本对照 ===")
@@ -125,10 +131,32 @@ if jar_b.exists():
 else:
     print(f"warning: 未找到 backend jar（{jar_b}），跳过 jar 校验；可先执行 build-backend-jdk21.sh")
 
+# 源码与 POM 回归门禁：backend 不再直连 ES/Kafka/CDC/ShardingSphere
+import_paths = []
+for base in ("ruoyi-admin", "ruoyi-framework", "ruoyi-system", "ruoyi-quartz", "ruoyi-generator", "ruoyi-common"):
+    for p in (root_b / base / "src/main/java").rglob("*.java"):
+        if any(part in ("target",) for part in p.parts):
+            continue
+        t = p.read_text(encoding="utf-8", errors="ignore")
+        if any(k in t for k in (
+            "org.springframework.kafka", "org.apache.kafka", "co.elastic.clients",
+            "org.elasticsearch", "org.apache.shardingsphere", "com.ruoyi.base.kafka",
+            "com.ruoyi.base.elasticsearch", "com.ruoyi.base.service.cdc",
+        )):
+            import_paths.append(str(p.relative_to(root_b)))
+if import_paths:
+    errors.append(f"源码仍引用已清理的数据面客户端: {import_paths[:10]}")
+for pom in ("pom.xml", "ruoyi-admin/pom.xml", "ruoyi-framework/pom.xml", "ruoyi-system/pom.xml"):
+    t = (root_b / pom).read_text(encoding="utf-8", errors="ignore")
+    for bad in ("elasticsearch-java", "kafka-clients", "spring-kafka", "shardingsphere-jdbc", "shardingsphere-sharding-core", "mysql-connector-j", "p6spy"):
+        if bad in t:
+            errors.append(f"{pom} 仍声明已清理依赖片段: {bad}")
+            break
+
 if errors:
     print("\n=== FAILED ===")
     for e in errors:
         print("-", e)
     sys.exit(1)
-print("\n=== PASS: backend 与 api 版本对齐校验通过 ===")
+print("\n=== PASS: backend 与 api 版本对齐 + 数据面依赖清理校验通过 ===")
 PY

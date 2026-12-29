@@ -7,6 +7,11 @@
 
 # backend Spring Boot 4.1.2 + JDK 21 迁移说明
 
+> 2026-12-29 后续更新：在统一数据架构复核后，backend 已清除 ES/Kafka/CDC/全量增量同步/ShardingSphere
+> 等数据面代码与依赖，当前数据职责与打包体积见
+> [08-backend-data-link-and-dataplane-cleanup.md](08-backend-data-link-and-dataplane-cleanup.md)。
+> 本文第 1/4/5 节中关于 ES 9.5.7、Kafka 4.4.0 的对齐记录属于升级当时状态（现已从 backend 移除）。
+>
 > 目标：将 `car-monit-backend` 的 Java 运行时与 Spring Boot 版本、共用中间件版本与
 > `car-monit-api`（分支 `docs/unified-lakehouse-v1`，提交 `e6e1c9ce`）保持一致。
 > 迁移基线：backend `master` 提交 `5c1eaee9`；迁移提交：`98b5a126`。

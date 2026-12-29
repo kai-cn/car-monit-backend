@@ -107,7 +107,6 @@ for p in \
   "/base/vehicleweight/list?pageNum=1&pageSize=5" \
   "/base/provcapture/list?pageNum=1&pageSize=5" \
   "/base/stationcapture/list?pageNum=1&pageSize=5" \
-  "/base/cdc/status" \
   "/monitor/jobLog/list?pageNum=1&pageSize=5" \
   "/monitor/bigscreen/metrics" \
   "/monitor/bigscreen/switches" \
