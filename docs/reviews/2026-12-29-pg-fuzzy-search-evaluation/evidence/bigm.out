@@ -1,0 +1,143 @@
+You are now connected to database "toll" as user "postgres".
+CREATE EXTENSION
+Pager usage is off.
+=== pg_bigm 元数据 ===
+ extname | extversion 
+---------+------------
+ pg_bigm | 1.2
+(1 row)
+
+    show_bigm     |      show_bigm      |            show_bigm            |          show_bigm           
+------------------+---------------------+---------------------------------+------------------------------
+ {赣A," 赣","A "} | {赣A," 赣","1 ",A1} | {赣A," 赣",12,23,34,45,"5 ",A1} | {九高,昌九,"速 ",高速," 昌"}
+(1 row)
+
+psql:/tmp/pg_exp/bigm.sql:9: NOTICE:  table "t_bigm" does not exist, skipping
+DROP TABLE
+CREATE TABLE
+INSERT 0 500000
+CREATE INDEX
+CREATE INDEX
+CREATE INDEX
+ANALYZE
+ bigm_plate_idx | bigm_section_idx | bigm_center_idx 
+----------------+------------------+-----------------
+ 8832 kB        | 4928 kB          | 4144 kB
+(1 row)
+
+=== pg_bigm 1/2/3 字符 LIKE（含 ILIKE 限制） ===
+SET
+                                          QUERY PLAN                                          
+----------------------------------------------------------------------------------------------
+ Aggregate (actual time=15.598..15.599 rows=1 loops=1)
+   Buffers: shared hit=6697
+   ->  Bitmap Heap Scan on t_bigm (actual time=5.472..13.122 rows=62500 loops=1)
+         Recheck Cond: (plate ~~ '%赣%'::text)
+         Heap Blocks: exact=6671
+         Buffers: shared hit=6697
+         ->  Bitmap Index Scan on ix_bigm_plate (actual time=4.822..4.822 rows=62500 loops=1)
+               Index Cond: (plate ~~ '%赣%'::text)
+               Buffers: shared hit=26
+ Planning:
+   Buffers: shared hit=20
+ Planning Time: 0.097 ms
+ Execution Time: 15.618 ms
+(13 rows)
+
+                                         QUERY PLAN                                          
+---------------------------------------------------------------------------------------------
+ Aggregate (actual time=3.959..3.960 rows=1 loops=1)
+   Buffers: shared hit=6675
+   ->  Bitmap Heap Scan on t_bigm (actual time=1.227..3.630 rows=7812 loops=1)
+         Recheck Cond: (plate ~~ '%赣A%'::text)
+         Heap Blocks: exact=6670
+         Buffers: shared hit=6675
+         ->  Bitmap Index Scan on ix_bigm_plate (actual time=0.565..0.565 rows=7812 loops=1)
+               Index Cond: (plate ~~ '%赣A%'::text)
+               Buffers: shared hit=5
+ Planning:
+   Buffers: shared hit=1
+ Planning Time: 0.042 ms
+ Execution Time: 3.972 ms
+(13 rows)
+
+                                         QUERY PLAN                                         
+--------------------------------------------------------------------------------------------
+ Aggregate (actual time=0.781..0.782 rows=1 loops=1)
+   Buffers: shared hit=757
+   ->  Bitmap Heap Scan on t_bigm (actual time=0.407..0.748 rows=783 loops=1)
+         Recheck Cond: (plate ~~ '%赣A1%'::text)
+         Heap Blocks: exact=747
+         Buffers: shared hit=757
+         ->  Bitmap Index Scan on ix_bigm_plate (actual time=0.348..0.348 rows=783 loops=1)
+               Index Cond: (plate ~~ '%赣A1%'::text)
+               Buffers: shared hit=10
+ Planning:
+   Buffers: shared hit=1
+ Planning Time: 0.036 ms
+ Execution Time: 0.792 ms
+(13 rows)
+
+                                           QUERY PLAN                                            
+-------------------------------------------------------------------------------------------------
+ Aggregate (actual time=21.973..21.974 rows=1 loops=1)
+   Buffers: shared hit=6418
+   ->  Bitmap Heap Scan on t_bigm (actual time=5.570..16.937 rows=125007 loops=1)
+         Recheck Cond: (section_name ~~ '%昌九%'::text)
+         Heap Blocks: exact=6398
+         Buffers: shared hit=6418
+         ->  Bitmap Index Scan on ix_bigm_section (actual time=4.890..4.891 rows=125007 loops=1)
+               Index Cond: (section_name ~~ '%昌九%'::text)
+               Buffers: shared hit=20
+ Planning:
+   Buffers: shared hit=4
+ Planning Time: 0.039 ms
+ Execution Time: 21.986 ms
+(13 rows)
+
+                                          QUERY PLAN                                           
+-----------------------------------------------------------------------------------------------
+ Aggregate (actual time=14.892..14.893 rows=1 loops=1)
+   Buffers: shared hit=4492
+   ->  Bitmap Heap Scan on t_bigm (actual time=3.823..12.436 rows=62508 loops=1)
+         Recheck Cond: (center_name ~~ '%吉安东%'::text)
+         Heap Blocks: exact=4468
+         Buffers: shared hit=4492
+         ->  Bitmap Index Scan on ix_bigm_center (actual time=3.377..3.378 rows=62508 loops=1)
+               Index Cond: (center_name ~~ '%吉安东%'::text)
+               Buffers: shared hit=24
+ Planning:
+   Buffers: shared hit=4
+ Planning Time: 0.049 ms
+ Execution Time: 14.907 ms
+(13 rows)
+
+                                QUERY PLAN                                 
+---------------------------------------------------------------------------
+ Aggregate (actual time=880.632..880.632 rows=1 loops=1)
+   Buffers: shared hit=6671
+   ->  Seq Scan on t_bigm (actual time=760.221..880.286 rows=7812 loops=1)
+         Filter: (plate ~~* '%赣a%'::text)
+         Rows Removed by Filter: 492188
+         Buffers: shared hit=6671
+ Planning:
+   Buffers: shared hit=6
+ Planning Time: 0.069 ms
+ Execution Time: 910.204 ms
+(10 rows)
+
+                                QUERY PLAN                                
+--------------------------------------------------------------------------
+ Aggregate (actual time=110.907..110.908 rows=1 loops=1)
+   Buffers: shared hit=6671
+   ->  Seq Scan on t_bigm (actual time=20.306..110.566 rows=7812 loops=1)
+         Filter: (plate ~ '赣A'::text)
+         Rows Removed by Filter: 492188
+         Buffers: shared hit=6671
+ Planning:
+   Buffers: shared hit=2
+ Planning Time: 0.082 ms
+ Execution Time: 111.059 ms
+(10 rows)
+
+RESET

@@ -1,0 +1,10 @@
+=== fastupdate=off 单行写入对照 ===
+{gin_pending_list_limit=65536,fastupdate=off}
+fastupdate=off: n=3000 wall=1.54s wal=28655000 B/row=9551.7 p50=0.376 p99=0.877 max=18.675
+
+=== work_mem 位图 lossy（关闭并行，单查询） ===
+64kB exec_ms= 71.602 heap_blocks= exact=978 lossy=5693
+16MB exec_ms= 140.763 heap_blocks= exact=6671
+
+=== 分区父表 REINDEX CONCURRENTLY ===
+

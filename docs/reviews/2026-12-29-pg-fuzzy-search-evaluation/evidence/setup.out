@@ -1,0 +1,51 @@
+DROP DATABASE
+CREATE DATABASE
+You are now connected to database "toll" as user "postgres".
+CREATE EXTENSION
+CREATE EXTENSION
+psql:/tmp/pg_exp/setup.sql:8: NOTICE:  table "t_plain" does not exist, skipping
+DROP TABLE
+CREATE TABLE
+INSERT 0 500000
+ANALYZE
+psql:/tmp/pg_exp/setup.sql:34: NOTICE:  table "t_btree" does not exist, skipping
+DROP TABLE
+CREATE TABLE
+INSERT 0 500000
+CREATE INDEX
+CREATE INDEX
+CREATE INDEX
+ANALYZE
+psql:/tmp/pg_exp/setup.sql:43: NOTICE:  table "t_trgm_sep" does not exist, skipping
+DROP TABLE
+CREATE TABLE
+INSERT 0 500000
+CREATE INDEX
+CREATE INDEX
+CREATE INDEX
+ANALYZE
+psql:/tmp/pg_exp/setup.sql:52: NOTICE:  table "t_combo" does not exist, skipping
+DROP TABLE
+CREATE TABLE
+INSERT 0 500000
+CREATE INDEX
+ANALYZE
+  relname   | heap  
+------------+-------
+ t_btree    | 52 MB
+ t_combo    | 52 MB
+ t_plain    | 52 MB
+ t_trgm_sep | 52 MB
+(4 rows)
+
+ table_name |     index_name      | idx_size |           reloptions           
+------------+---------------------+----------+--------------------------------
+ t_btree    | ix_btree_plate_time | 19 MB    | 
+ t_btree    | ix_btree_tail       | 15 MB    | 
+ t_btree    | ix_btree_time       | 11 MB    | 
+ t_combo    | ix_combo_gin        | 30 MB    | {gin_pending_list_limit=65536}
+ t_trgm_sep | ix_sep_center       | 4248 kB  | 
+ t_trgm_sep | ix_sep_plate        | 16 MB    | 
+ t_trgm_sep | ix_sep_section      | 5120 kB  | 
+(7 rows)
+

@@ -1,0 +1,157 @@
+You are now connected to database "toll" as user "postgres".
+Pager usage is off.
+=== D2. 前缀/全车牌/后4位（真实时间范围 2026-10-02..10-03，数据存在） ===
+SET
+                                                                                                     QUERY PLAN                                                                                                      
+---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ Aggregate (actual time=0.609..0.609 rows=1 loops=1)
+   Buffers: shared hit=4 read=38
+   ->  Index Only Scan using ix_btree_plate_time on t_btree (actual time=0.040..0.552 rows=1350 loops=1)
+         Index Cond: ((plate ~>=~ '赣A'::text) AND (plate ~<~ '赣B'::text) AND (pay_time >= '2026-10-02 00:00:00'::timestamp without time zone) AND (pay_time < '2026-10-03 00:00:00'::timestamp without time zone))
+         Filter: (plate ~~ '赣A%'::text)
+         Heap Fetches: 0
+         Buffers: shared hit=4 read=38
+ Planning:
+   Buffers: shared hit=169
+ Planning Time: 0.404 ms
+ Execution Time: 0.639 ms
+(11 rows)
+
+                                                                                 QUERY PLAN                                                                                  
+-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ Aggregate (actual time=0.026..0.027 rows=1 loops=1)
+   Buffers: shared hit=6 read=2
+   InitPlan 1 (returns $0)
+     ->  Limit (actual time=0.016..0.016 rows=1 loops=1)
+           Buffers: shared hit=2 read=2
+           ->  Index Only Scan using ix_btree_plate_time on t_btree t_btree_1 (actual time=0.015..0.015 rows=1 loops=1)
+                 Heap Fetches: 0
+                 Buffers: shared hit=2 read=2
+   ->  Index Only Scan using ix_btree_plate_time on t_btree (actual time=0.024..0.025 rows=3 loops=1)
+         Index Cond: ((plate = $0) AND (pay_time >= '2026-10-01 00:00:00'::timestamp without time zone) AND (pay_time < '2026-10-06 00:00:00'::timestamp without time zone))
+         Heap Fetches: 0
+         Buffers: shared hit=6 read=2
+ Planning:
+   Buffers: shared hit=11 read=2
+ Planning Time: 0.098 ms
+ Execution Time: 0.041 ms
+(16 rows)
+
+                                                                       QUERY PLAN                                                                       
+--------------------------------------------------------------------------------------------------------------------------------------------------------
+ Aggregate (actual time=7.316..7.317 rows=1 loops=1)
+   Buffers: shared hit=6698
+   ->  Bitmap Heap Scan on t_trgm_sep (actual time=2.622..7.258 rows=1350 loops=1)
+         Recheck Cond: (plate ~~ '赣A%'::text)
+         Filter: ((pay_time >= '2026-10-02 00:00:00'::timestamp without time zone) AND (pay_time < '2026-10-03 00:00:00'::timestamp without time zone))
+         Rows Removed by Filter: 6462
+         Heap Blocks: exact=6670
+         Buffers: shared hit=6698
+         ->  Bitmap Index Scan on ix_sep_plate (actual time=1.077..1.077 rows=7812 loops=1)
+               Index Cond: (plate ~~ '赣A%'::text)
+               Buffers: shared hit=28
+ Planning:
+   Buffers: shared hit=58
+ Planning Time: 0.357 ms
+ Execution Time: 7.356 ms
+(15 rows)
+
+                                                                                               QUERY PLAN                                                                                                
+---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ Aggregate (actual time=0.210..0.210 rows=1 loops=1)
+   Buffers: shared hit=1 read=45
+   ->  Bitmap Heap Scan on t_btree (actual time=0.034..0.206 rows=43 loops=1)
+         Recheck Cond: (("right"(plate, 4) = '1234'::text) AND (pay_time >= '2026-10-01 00:00:00'::timestamp without time zone) AND (pay_time < '2026-10-06 00:00:00'::timestamp without time zone))
+         Heap Blocks: exact=43
+         Buffers: shared hit=1 read=45
+         ->  Bitmap Index Scan on ix_btree_tail (actual time=0.020..0.020 rows=43 loops=1)
+               Index Cond: (("right"(plate, 4) = '1234'::text) AND (pay_time >= '2026-10-01 00:00:00'::timestamp without time zone) AND (pay_time < '2026-10-06 00:00:00'::timestamp without time zone))
+               Buffers: shared hit=1 read=2
+ Planning:
+   Buffers: shared hit=4
+ Planning Time: 0.060 ms
+ Execution Time: 0.220 ms
+(13 rows)
+
+RESET
+=== E2. 两个中等选择率模糊条件：独立 GIN 的 BitmapAnd vs 单组合 GIN ===
+SET
+                                                                                         QUERY PLAN                                                                                          
+---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ Aggregate (actual time=14.093..14.094 rows=1 loops=1)
+   Buffers: shared hit=4469 read=11
+   ->  Bitmap Heap Scan on t_trgm_sep (actual time=3.130..13.550 rows=13691 loops=1)
+         Recheck Cond: (center_name ~~ '%吉安东%'::text)
+         Filter: ((pay_time >= '2026-10-01 00:00:00'::timestamp without time zone) AND (pay_time < '2026-10-06 00:00:00'::timestamp without time zone) AND (section_name ~~ '%昌九%'::text))
+         Rows Removed by Filter: 48817
+         Heap Blocks: exact=4468
+         Buffers: shared hit=4469 read=11
+         ->  Bitmap Index Scan on ix_sep_center (actual time=2.674..2.674 rows=62508 loops=1)
+               Index Cond: (center_name ~~ '%吉安东%'::text)
+               Buffers: shared hit=1 read=11
+ Planning:
+   Buffers: shared hit=8
+ Planning Time: 0.059 ms
+ Execution Time: 14.123 ms
+(15 rows)
+
+                                                                       QUERY PLAN                                                                       
+--------------------------------------------------------------------------------------------------------------------------------------------------------
+ Aggregate (actual time=28.257..28.257 rows=1 loops=1)
+   Buffers: shared hit=1763 read=150
+   ->  Bitmap Heap Scan on t_combo (actual time=23.976..27.979 rows=6853 loops=1)
+         Recheck Cond: ((section_id = 1) AND (center_id = 1) AND (section_name ~~ '%昌九%'::text) AND (center_name ~~ '%吉安东%'::text))
+         Filter: ((pay_time >= '2026-10-01 00:00:00'::timestamp without time zone) AND (pay_time < '2026-10-06 00:00:00'::timestamp without time zone))
+         Rows Removed by Filter: 1070
+         Heap Blocks: exact=1210
+         Buffers: shared hit=1763 read=150
+         ->  Bitmap Index Scan on ix_combo_gin (actual time=23.861..23.861 rows=7923 loops=1)
+               Index Cond: ((section_id = 1) AND (center_id = 1) AND (section_name ~~ '%昌九%'::text) AND (center_name ~~ '%吉安东%'::text))
+               Buffers: shared hit=698 read=5
+ Planning:
+   Buffers: shared hit=65
+ Planning Time: 0.188 ms
+ Execution Time: 28.305 ms
+(15 rows)
+
+                                                                                   QUERY PLAN                                                                                   
+--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ Limit (actual time=22.037..22.040 rows=21 loops=1)
+   Buffers: shared hit=731
+   ->  Sort (actual time=22.036..22.037 rows=21 loops=1)
+         Sort Key: pay_time DESC
+         Sort Method: quicksort  Memory: 27kB
+         Buffers: shared hit=731
+         ->  Bitmap Heap Scan on t_combo (actual time=22.002..22.023 rows=21 loops=1)
+               Recheck Cond: ((section_id = 1) AND (center_id = 1) AND (plate ~~ '%123%'::text) AND (section_name ~~ '%昌九%'::text) AND (center_name ~~ '%吉安东%'::text))
+               Filter: ((pay_time >= '2026-10-01 00:00:00'::timestamp without time zone) AND (pay_time < '2026-10-06 00:00:00'::timestamp without time zone))
+               Heap Blocks: exact=21
+               Buffers: shared hit=728
+               ->  Bitmap Index Scan on ix_combo_gin (actual time=21.995..21.995 rows=21 loops=1)
+                     Index Cond: ((section_id = 1) AND (center_id = 1) AND (plate ~~ '%123%'::text) AND (section_name ~~ '%昌九%'::text) AND (center_name ~~ '%吉安东%'::text))
+                     Buffers: shared hit=707
+ Planning:
+   Buffers: shared hit=20
+ Planning Time: 0.082 ms
+ Execution Time: 22.072 ms
+(18 rows)
+
+RESET
+=== G. 结果正确性：1/2/3 字模式，强制 GIN 与顺序扫描计数一致 ===
+SET
+   mode    | count 
+-----------+-------
+ seq-3char |   783
+ seq-2char |  7812
+ seq-1char | 62500
+(3 rows)
+
+SET
+   mode    | count 
+-----------+-------
+ gin-3char |   783
+ gin-2char |  7812
+ gin-1char | 62500
+(3 rows)
+
+RESET

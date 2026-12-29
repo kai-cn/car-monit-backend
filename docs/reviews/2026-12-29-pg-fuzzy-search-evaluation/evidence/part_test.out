@@ -1,0 +1,54 @@
+You are now connected to database "toll" as user "postgres".
+Pager usage is off.
+=== H. 分区父表 CONCURRENTLY 限制 ===
+psql:/tmp/pg_exp/part_test.sql:4: NOTICE:  table "t_part" does not exist, skipping
+DROP TABLE
+CREATE TABLE
+CREATE TABLE
+CREATE TABLE
+psql:/tmp/pg_exp/part_test.sql:9: ERROR:  cannot create index on partitioned table "t_part" concurrently
+=== I. 逐分区 CONCURRENTLY 建索引 + 父表 ATTACH ===
+CREATE INDEX
+CREATE INDEX
+CREATE INDEX
+  parent_idx   |    child_idx     | indisvalid 
+---------------+------------------+------------
+ ix_part_fuzzy | ix_p202610_fuzzy | t
+ ix_part_fuzzy | ix_p202611_fuzzy | t
+(2 rows)
+
+=== J. 显式 ALTER INDEX ATTACH PARTITION ===
+DROP INDEX
+psql:/tmp/pg_exp/part_test.sql:26: NOTICE:  index "ix_p202610_fuzzy" does not exist, skipping
+DROP INDEX
+psql:/tmp/pg_exp/part_test.sql:27: NOTICE:  index "ix_p202611_fuzzy" does not exist, skipping
+DROP INDEX
+CREATE INDEX
+CREATE INDEX
+CREATE INDEX
+ALTER INDEX
+ALTER INDEX
+  parent_idx   |    child_idx     | indisvalid 
+---------------+------------------+------------
+ ix_part_fuzzy | ix_p202610_fuzzy | t
+ ix_part_fuzzy | ix_p202611_fuzzy | t
+(2 rows)
+
+=== K. per-index reloption 与修改 ===
+ALTER INDEX
+     relname      |           reloptions            
+------------------+---------------------------------
+ ix_p202610_fuzzy | {gin_pending_list_limit=131072}
+ ix_p202611_fuzzy | {gin_pending_list_limit=65536}
+ ix_part_fuzzy    | {gin_pending_list_limit=65536}
+(3 rows)
+
+=== L. pg_bigm 组合 GIN + btree_gin ===
+psql:/tmp/pg_exp/part_test.sql:46: NOTICE:  index "ix_bigm_combo" does not exist, skipping
+DROP INDEX
+CREATE INDEX
+    relname    |           reloptions           | pg_size_pretty 
+---------------+--------------------------------+----------------
+ ix_bigm_combo | {gin_pending_list_limit=65536} | 9472 kB
+(1 row)
+

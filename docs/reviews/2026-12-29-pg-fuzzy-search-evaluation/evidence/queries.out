@@ -1,0 +1,337 @@
+You are now connected to database "toll" as user "postgres".
+Pager usage is off.
+=== A. show_trgm / 短模式语义 ===
+      show_trgm      |          show_trgm           |             show_trgm              |                     show_trgm                      
+---------------------+------------------------------+------------------------------------+----------------------------------------------------
+ {0x35d690,0x65b8d9} | {0xa0f783,0x33a74b,0x65b8d9} | {0x33a74b,0x52d733,"a1 ",0x65b8d9} | {123,234,0x33a74b,345,"45 ",0x52d733,a12,0x65b8d9}
+(1 row)
+
+=== B. 2 字中文模式：GIN vs 顺序扫描结果对比（正确性） ===
+SET
+                                           QUERY PLAN                                            
+-------------------------------------------------------------------------------------------------
+ Finalize Aggregate (actual time=28.279..28.409 rows=1 loops=1)
+   Buffers: shared hit=6671
+   ->  Gather (actual time=26.856..28.401 rows=3 loops=1)
+         Workers Planned: 2
+         Workers Launched: 2
+         Buffers: shared hit=6671
+         ->  Partial Aggregate (actual time=24.005..24.006 rows=1 loops=3)
+               Buffers: shared hit=6671
+               ->  Parallel Seq Scan on t_trgm_sep (actual time=0.012..23.819 rows=2604 loops=3)
+                     Filter: (plate ~~ '%赣A%'::text)
+                     Rows Removed by Filter: 164063
+                     Buffers: shared hit=6671
+ Planning:
+   Buffers: shared hit=92
+ Planning Time: 0.307 ms
+ Execution Time: 28.447 ms
+(16 rows)
+
+SET
+SET
+SET
+                                            QUERY PLAN                                            
+--------------------------------------------------------------------------------------------------
+ Aggregate (actual time=141.845..141.846 rows=1 loops=1)
+   Buffers: shared hit=8773
+   ->  Bitmap Heap Scan on t_trgm_sep (actual time=102.158..141.495 rows=7812 loops=1)
+         Recheck Cond: (plate ~~ '%赣A%'::text)
+         Rows Removed by Index Recheck: 492188
+         Heap Blocks: exact=6671
+         Buffers: shared hit=8773
+         ->  Bitmap Index Scan on ix_sep_plate (actual time=101.486..101.486 rows=500000 loops=1)
+               Index Cond: (plate ~~ '%赣A%'::text)
+               Buffers: shared hit=2102
+ Planning:
+   Buffers: shared hit=1
+ Planning Time: 0.057 ms
+ Execution Time: 141.920 ms
+(14 rows)
+
+=== C. 1/2/3/4 字符 LIKE 在 trgm 表上的计划与耗时 ===
+SET
+                                            QUERY PLAN                                            
+--------------------------------------------------------------------------------------------------
+ Finalize Aggregate (actual time=27.781..28.727 rows=1 loops=1)
+   Buffers: shared hit=6671
+   ->  Gather (actual time=26.667..28.722 rows=3 loops=1)
+         Workers Planned: 2
+         Workers Launched: 2
+         Buffers: shared hit=6671
+         ->  Partial Aggregate (actual time=24.466..24.466 rows=1 loops=3)
+               Buffers: shared hit=6671
+               ->  Parallel Seq Scan on t_trgm_sep (actual time=0.008..20.716 rows=20833 loops=3)
+                     Filter: (plate ~~ '%赣%'::text)
+                     Rows Removed by Filter: 145833
+                     Buffers: shared hit=6671
+ Planning:
+   Buffers: shared hit=1
+ Planning Time: 0.048 ms
+ Execution Time: 28.741 ms
+(16 rows)
+
+                                        QUERY PLAN                                         
+-------------------------------------------------------------------------------------------
+ Aggregate (actual time=0.533..0.533 rows=1 loops=1)
+   Buffers: shared hit=751
+   ->  Bitmap Heap Scan on t_trgm_sep (actual time=0.122..0.498 rows=783 loops=1)
+         Recheck Cond: (plate ~~ '%赣A1%'::text)
+         Heap Blocks: exact=747
+         Buffers: shared hit=751
+         ->  Bitmap Index Scan on ix_sep_plate (actual time=0.060..0.060 rows=783 loops=1)
+               Index Cond: (plate ~~ '%赣A1%'::text)
+               Buffers: shared hit=4
+ Planning:
+   Buffers: shared hit=1
+ Planning Time: 0.043 ms
+ Execution Time: 0.544 ms
+(13 rows)
+
+                                        QUERY PLAN                                         
+-------------------------------------------------------------------------------------------
+ Aggregate (actual time=0.143..0.144 rows=1 loops=1)
+   Buffers: shared hit=109
+   ->  Bitmap Heap Scan on t_trgm_sep (actual time=0.090..0.138 rows=100 loops=1)
+         Recheck Cond: (plate ~~ '%1234%'::text)
+         Heap Blocks: exact=100
+         Buffers: shared hit=109
+         ->  Bitmap Index Scan on ix_sep_plate (actual time=0.081..0.082 rows=100 loops=1)
+               Index Cond: (plate ~~ '%1234%'::text)
+               Buffers: shared hit=9
+ Planning:
+   Buffers: shared hit=1
+ Planning Time: 0.029 ms
+ Execution Time: 0.151 ms
+(13 rows)
+
+SET
+                                            QUERY PLAN                                            
+--------------------------------------------------------------------------------------------------
+ Aggregate (actual time=141.479..141.480 rows=1 loops=1)
+   Buffers: shared hit=8773
+   ->  Bitmap Heap Scan on t_trgm_sep (actual time=101.135..138.924 rows=62500 loops=1)
+         Recheck Cond: (plate ~~ '%赣%'::text)
+         Rows Removed by Index Recheck: 437500
+         Heap Blocks: exact=6671
+         Buffers: shared hit=8773
+         ->  Bitmap Index Scan on ix_sep_plate (actual time=100.474..100.475 rows=500000 loops=1)
+               Index Cond: (plate ~~ '%赣%'::text)
+               Buffers: shared hit=2102
+ Planning:
+   Buffers: shared hit=1
+ Planning Time: 0.021 ms
+ Execution Time: 141.542 ms
+(14 rows)
+
+                                            QUERY PLAN                                            
+--------------------------------------------------------------------------------------------------
+ Aggregate (actual time=137.749..137.750 rows=1 loops=1)
+   Buffers: shared hit=8773
+   ->  Bitmap Heap Scan on t_trgm_sep (actual time=101.206..137.399 rows=7812 loops=1)
+         Recheck Cond: (plate ~~ '%赣A%'::text)
+         Rows Removed by Index Recheck: 492188
+         Heap Blocks: exact=6671
+         Buffers: shared hit=8773
+         ->  Bitmap Index Scan on ix_sep_plate (actual time=100.532..100.532 rows=500000 loops=1)
+               Index Cond: (plate ~~ '%赣A%'::text)
+               Buffers: shared hit=2102
+ Planning:
+   Buffers: shared hit=1
+ Planning Time: 0.039 ms
+ Execution Time: 137.790 ms
+(14 rows)
+
+                                        QUERY PLAN                                         
+-------------------------------------------------------------------------------------------
+ Aggregate (actual time=0.468..0.469 rows=1 loops=1)
+   Buffers: shared hit=751
+   ->  Bitmap Heap Scan on t_trgm_sep (actual time=0.134..0.434 rows=783 loops=1)
+         Recheck Cond: (plate ~~ '%赣A1%'::text)
+         Heap Blocks: exact=747
+         Buffers: shared hit=751
+         ->  Bitmap Index Scan on ix_sep_plate (actual time=0.069..0.069 rows=783 loops=1)
+               Index Cond: (plate ~~ '%赣A1%'::text)
+               Buffers: shared hit=4
+ Planning:
+   Buffers: shared hit=1
+ Planning Time: 0.040 ms
+ Execution Time: 0.480 ms
+(13 rows)
+
+                                        QUERY PLAN                                         
+-------------------------------------------------------------------------------------------
+ Aggregate (actual time=0.138..0.138 rows=1 loops=1)
+   Buffers: shared hit=109
+   ->  Bitmap Heap Scan on t_trgm_sep (actual time=0.086..0.132 rows=100 loops=1)
+         Recheck Cond: (plate ~~ '%1234%'::text)
+         Heap Blocks: exact=100
+         Buffers: shared hit=109
+         ->  Bitmap Index Scan on ix_sep_plate (actual time=0.077..0.077 rows=100 loops=1)
+               Index Cond: (plate ~~ '%1234%'::text)
+               Buffers: shared hit=9
+ Planning:
+   Buffers: shared hit=1
+ Planning Time: 0.032 ms
+ Execution Time: 0.147 ms
+(13 rows)
+
+RESET
+=== D. 前缀 LIKE 与等值：B-tree vs trgm GIN ===
+SET
+                                                                         QUERY PLAN                                                                         
+------------------------------------------------------------------------------------------------------------------------------------------------------------
+ Aggregate (actual time=0.003..0.003 rows=1 loops=1)
+   Buffers: shared hit=3
+   ->  Index Scan using ix_btree_time on t_btree (actual time=0.002..0.002 rows=0 loops=1)
+         Index Cond: ((pay_time >= '2026-12-01 00:00:00'::timestamp without time zone) AND (pay_time < '2026-12-08 00:00:00'::timestamp without time zone))
+         Filter: (plate ~~ '赣A%'::text)
+         Buffers: shared hit=3
+ Planning:
+   Buffers: shared hit=128
+ Planning Time: 0.238 ms
+ Execution Time: 0.012 ms
+(10 rows)
+
+                                                                                        QUERY PLAN                                                                                         
+-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ Aggregate (actual time=0.028..0.029 rows=1 loops=1)
+   Buffers: shared read=3
+   ->  Index Only Scan using ix_btree_plate_time on t_btree (actual time=0.027..0.028 rows=0 loops=1)
+         Index Cond: ((plate = '赣A12345'::text) AND (pay_time >= '2026-12-01 00:00:00'::timestamp without time zone) AND (pay_time < '2026-12-08 00:00:00'::timestamp without time zone))
+         Heap Fetches: 0
+         Buffers: shared read=3
+ Planning:
+   Buffers: shared hit=17
+ Planning Time: 0.056 ms
+ Execution Time: 0.036 ms
+(10 rows)
+
+                                                                       QUERY PLAN                                                                       
+--------------------------------------------------------------------------------------------------------------------------------------------------------
+ Aggregate (actual time=4.000..4.001 rows=1 loops=1)
+   Buffers: shared hit=6698
+   ->  Bitmap Heap Scan on t_trgm_sep (actual time=3.999..3.999 rows=0 loops=1)
+         Recheck Cond: (plate ~~ '赣A%'::text)
+         Filter: ((pay_time >= '2026-12-01 00:00:00'::timestamp without time zone) AND (pay_time < '2026-12-08 00:00:00'::timestamp without time zone))
+         Rows Removed by Filter: 7812
+         Heap Blocks: exact=6670
+         Buffers: shared hit=6698
+         ->  Bitmap Index Scan on ix_sep_plate (actual time=1.019..1.019 rows=7812 loops=1)
+               Index Cond: (plate ~~ '赣A%'::text)
+               Buffers: shared hit=28
+ Planning:
+   Buffers: shared hit=4
+ Planning Time: 0.042 ms
+ Execution Time: 4.030 ms
+(15 rows)
+
+                                                                                            QUERY PLAN                                                                                             
+---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ Aggregate (actual time=0.016..0.016 rows=1 loops=1)
+   Buffers: shared read=3
+   ->  Index Scan using ix_btree_tail on t_btree (actual time=0.015..0.015 rows=0 loops=1)
+         Index Cond: (("right"(plate, 4) = '2345'::text) AND (pay_time >= '2026-12-01 00:00:00'::timestamp without time zone) AND (pay_time < '2026-12-08 00:00:00'::timestamp without time zone))
+         Buffers: shared read=3
+ Planning:
+   Buffers: shared hit=8
+ Planning Time: 0.053 ms
+ Execution Time: 0.025 ms
+(9 rows)
+
+RESET
+=== E. 多条件模糊：三个独立 GIN（BitmapAnd） vs 单组合 GIN ===
+SET
+                                                                                                               QUERY PLAN                                                                                                                
+-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ Limit (actual time=0.144..0.144 rows=0 loops=1)
+   Buffers: shared hit=112
+   ->  Sort (actual time=0.143..0.143 rows=0 loops=1)
+         Sort Key: pay_time DESC
+         Sort Method: quicksort  Memory: 25kB
+         Buffers: shared hit=112
+         ->  Bitmap Heap Scan on t_trgm_sep (actual time=0.137..0.137 rows=0 loops=1)
+               Recheck Cond: (plate ~~ '%1234%'::text)
+               Filter: ((pay_time >= '2026-12-01 00:00:00'::timestamp without time zone) AND (pay_time < '2026-12-08 00:00:00'::timestamp without time zone) AND (section_name ~~ '%昌九%'::text) AND (center_name ~~ '%吉安东%'::text))
+               Rows Removed by Filter: 100
+               Heap Blocks: exact=100
+               Buffers: shared hit=109
+               ->  Bitmap Index Scan on ix_sep_plate (actual time=0.081..0.081 rows=100 loops=1)
+                     Index Cond: (plate ~~ '%1234%'::text)
+                     Buffers: shared hit=9
+ Planning:
+   Buffers: shared hit=25
+ Planning Time: 0.088 ms
+ Execution Time: 0.153 ms
+(19 rows)
+
+                                                                                   QUERY PLAN                                                                                    
+---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ Limit (actual time=21.825..21.826 rows=0 loops=1)
+   Buffers: shared hit=695 read=4
+   ->  Sort (actual time=21.825..21.825 rows=0 loops=1)
+         Sort Key: pay_time DESC
+         Sort Method: quicksort  Memory: 25kB
+         Buffers: shared hit=695 read=4
+         ->  Bitmap Heap Scan on t_combo (actual time=21.823..21.823 rows=0 loops=1)
+               Recheck Cond: ((section_id = 1) AND (center_id = 1) AND (plate ~~ '%1234%'::text) AND (section_name ~~ '%昌九%'::text) AND (center_name ~~ '%吉安东%'::text))
+               Filter: ((pay_time >= '2026-12-01 00:00:00'::timestamp without time zone) AND (pay_time < '2026-12-08 00:00:00'::timestamp without time zone))
+               Buffers: shared hit=695 read=4
+               ->  Bitmap Index Scan on ix_combo_gin (actual time=21.822..21.822 rows=0 loops=1)
+                     Index Cond: ((section_id = 1) AND (center_id = 1) AND (plate ~~ '%1234%'::text) AND (section_name ~~ '%昌九%'::text) AND (center_name ~~ '%吉安东%'::text))
+                     Buffers: shared hit=695 read=4
+ Planning:
+   Buffers: shared hit=71
+ Planning Time: 0.203 ms
+ Execution Time: 21.874 ms
+(17 rows)
+
+RESET
+=== F. work_mem 与位图 lossy（不是“调大就解决”） ===
+SET
+SET
+                                                QUERY PLAN                                                 
+-----------------------------------------------------------------------------------------------------------
+ Finalize Aggregate (actual time=67.493..67.733 rows=1 loops=1)
+   Buffers: shared hit=8773
+   ->  Gather (actual time=66.113..67.728 rows=3 loops=1)
+         Workers Planned: 2
+         Workers Launched: 2
+         Buffers: shared hit=8773
+         ->  Partial Aggregate (actual time=63.557..63.557 rows=1 loops=3)
+               Buffers: shared hit=8773
+               ->  Parallel Bitmap Heap Scan on t_trgm_sep (actual time=32.268..63.340 rows=2604 loops=3)
+                     Recheck Cond: (plate ~~ '%赣A%'::text)
+                     Rows Removed by Index Recheck: 164063
+                     Heap Blocks: exact=472 lossy=2715
+                     Buffers: shared hit=8773
+                     ->  Bitmap Index Scan on ix_sep_plate (actual time=34.003..34.003 rows=78959 loops=1)
+                           Index Cond: (plate ~~ '%赣A%'::text)
+                           Buffers: shared hit=2102
+ Planning:
+   Buffers: shared hit=1
+ Planning Time: 0.043 ms
+ Execution Time: 67.748 ms
+(20 rows)
+
+SET
+                                           QUERY PLAN                                           
+------------------------------------------------------------------------------------------------
+ Aggregate (actual time=136.544..136.545 rows=1 loops=1)
+   Buffers: shared hit=8773
+   ->  Bitmap Heap Scan on t_trgm_sep (actual time=99.488..136.195 rows=7812 loops=1)
+         Recheck Cond: (plate ~~ '%赣A%'::text)
+         Rows Removed by Index Recheck: 492188
+         Heap Blocks: exact=6671
+         Buffers: shared hit=8773
+         ->  Bitmap Index Scan on ix_sep_plate (actual time=98.825..98.825 rows=500000 loops=1)
+               Index Cond: (plate ~~ '%赣A%'::text)
+               Buffers: shared hit=2102
+ Planning:
+   Buffers: shared hit=1
+ Planning Time: 0.041 ms
+ Execution Time: 136.583 ms
+(14 rows)
+
+RESET
+RESET

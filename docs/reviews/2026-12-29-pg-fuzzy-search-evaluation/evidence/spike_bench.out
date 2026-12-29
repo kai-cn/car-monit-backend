@@ -1,0 +1,4 @@
+w_trgm4: n=20000 wall_s=15.10 p50=0.788 p95=1.186 p99=1.193 p99.9=1.855 max=33.621 >5ms=6 >20ms=4
+  query before clean: 2.125 ms ; after gin_clean_pending_list: 1.532 ms
+w_trgm64: n=20000 wall_s=15.81 p50=0.789 p95=1.187 p99=1.193 p99.9=1.960 max=18.691 >5ms=6 >20ms=0
+  query before clean: 2.392 ms ; after gin_clean_pending_list: 1.698 ms
