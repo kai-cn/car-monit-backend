@@ -1,14 +1,10 @@
 #!/usr/bin/env bash
-# @description 在 WSL 内使用 JDK 21 构建 car-monit-backend（master）完整可执行 jar
+# @description 兼容入口：转调 backend-boot4-jdk21/build-backend-jdk21.sh（在 WSL 本地 ext4 构建并部署）。
 # @author Tencent Hunyuan Hy
-# @date 2026-12-29 10:40:00
+# @date 2026-12-29 13:25:00
 # @usage bash /mnt/d/work/IdeaProjects/car-monit-backend-new/runtime-logs/wsl-prod-ha/build-backend.sh
+# @dependencies JDK 21、Maven、rsync
+# @sideEffect 同 build-backend-jdk21.sh
 set -euo pipefail
-ROOT=/mnt/d/work/IdeaProjects/car-monit-backend-new
-LOG=/mnt/d/work/runtime-logs/wsl-prod-ha/backend-build.log
-export JAVA_HOME="${JAVA_HOME:-/usr/lib/jvm/java-21}"
-export PATH="$JAVA_HOME/bin:$PATH"
-cd "$ROOT"
-{ echo "=== started $(date '+%F %T') ==="; java -version 2>&1; mvn -version 2>&1 | head -3; mvn -B -DskipTests package; echo "=== exit=$? $(date '+%F %T') ==="; } > "$LOG" 2>&1
-tail -n 30 "$LOG"
-ls -la ruoyi-admin/target/ruoyi-admin.jar
+DIR="$(cd "$(dirname "$0")" && pwd)"
+exec bash "$DIR/../backend-boot4-jdk21/build-backend-jdk21.sh" --skip-tests

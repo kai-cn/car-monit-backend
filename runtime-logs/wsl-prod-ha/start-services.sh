@@ -3,13 +3,15 @@
 #              api 使用 docs/unified-lakehouse-v1 分支（Boot 4.1.2 / JDK 21）；
 #              backend 使用 master 分支（Spring Boot 4.1.2 / JDK 21），统一使用 JDK 21 构建与运行；
 #              两侧主数据源均指向 cmt-pg18（127.0.0.1:5433/traffic；backend schema=carmonit）。
+#              源码唯一事实来源为 Windows 仓库（/mnt/d/work/IdeaProjects），但运行期 jar 与日志统一
+#              部署到 WSL ext4 本地 /srv/car-monit/{runtime,logs}，避免 /mnt/d 9p 挂载的随机/小文件 I/O 开销。
 #              凭据不落仓库：从 /srv/compose/wsl-services/.env 与容器运行时读取，运行期密钥写入
 #              /srv/env/wsl-prod.env（权限 600），首次生成后复用。
 # @author Tencent Hunyuan Hy
-# @date 2026-12-29 10:55:00
+# @date 2026-12-29 13:20:00
 # @usage bash start-services.sh [--restart]
 # @dependencies systemd、docker、JDK 21、已构建的 ruoyi-admin.jar / pro-business-api-1.0.jar
-# @sideEffect 创建 /srv/env/wsl-prod.env、/etc/systemd/system/car-monit-{api,backend}.service 并启动服务
+# @sideEffect 创建 /srv/env/wsl-prod.env、部署 jar 到 /srv/car-monit/runtime、创建 systemd 单元并启动服务
 set -euo pipefail
 
 ROOT_B=/mnt/d/work/IdeaProjects/car-monit-backend-new
@@ -18,6 +20,12 @@ ENV_FILE=/srv/env/wsl-prod.env
 COMPOSE_ENV=/srv/compose/wsl-services/.env
 API_JAR="$ROOT_A/pro-business-api/target/pro-business-api-1.0.jar"
 BACKEND_JAR="$ROOT_B/ruoyi-admin/target/ruoyi-admin.jar"
+RUNTIME_ROOT=/srv/car-monit/runtime
+RUNTIME_API_JAR="$RUNTIME_ROOT/api/pro-business-api-1.0.jar"
+RUNTIME_BACKEND_JAR="$RUNTIME_ROOT/backend/ruoyi-admin.jar"
+LOG_ROOT=/srv/car-monit/logs
+API_LOG="$LOG_ROOT/api/api-prod.log"
+BACKEND_LOG="$LOG_ROOT/backend/backend-prod.log"
 API_JAVA="/usr/lib/jvm/java-21/bin/java"
 BACKEND_JAVA="/usr/lib/jvm/java-21/bin/java"
 RESTART=0
@@ -40,8 +48,12 @@ PG18_DB="${PG18_DB:-traffic}"
 MYSQL_ROOT_PASSWORD="${MYSQL_ROOT_PASSWORD:-$(docker inspect mysql8.0 --format '{{range .Config.Env}}{{println .}}{{end}}' 2>/dev/null | sed -n 's/^MYSQL_ROOT_PASSWORD=//p' || true)}"
 MYSQL_DATABASE="${MYSQL_DATABASE:-carmonitdb}"
 
-sudo mkdir -p /srv/env /srv/car-monit/uploadPath
-sudo chown dev:dev /srv/env /srv/car-monit /srv/car-monit/uploadPath
+sudo mkdir -p /srv/env /srv/car-monit/uploadPath \
+  "$RUNTIME_ROOT/api" "$RUNTIME_ROOT/backend" "$LOG_ROOT/api" "$LOG_ROOT/backend" /srv/car-monit/build
+sudo chown -R dev:dev /srv/car-monit/uploadPath "$RUNTIME_ROOT" "$LOG_ROOT" /srv/car-monit/build
+# NOTE: /mnt/d 是 drvfs/9p（小文件写读比 ext4 慢 1~2 个数量级），运行期只从 WSL 本地 ext4 读取 jar/写日志。
+install -m 0644 "$API_JAR" "$RUNTIME_API_JAR"
+install -m 0644 "$BACKEND_JAR" "$RUNTIME_BACKEND_JAR"
 # NOTE: carmonitdb 中 admin.avatar 指向 /profile/avatar/2025/12/04/blob_20251204100516A002.jpeg，
 #       后端将 /profile/** 映射到 ruoyi.profile 根目录（URL 去掉 /profile 前缀），
 #       WSL 上传目录为空会导致前端头像请求 404（控制台报错），这里补齐最小合法 JPEG 占位文件。
@@ -124,18 +136,18 @@ Requires=docker.service
 [Service]
 Type=simple
 User=dev
-WorkingDirectory=$ROOT_A
+WorkingDirectory=/srv/car-monit
 EnvironmentFile=$ENV_FILE
 # NOTE: 以下覆盖均为规避既有调度缺陷，不改业务源码：
 #   sync.full-sync-enabled=false      禁止启动时全量扫描 jl_data01 1 亿行灌 Kafka
 #   sync.incremental-sync-interval=86400000 增量同步首次查询后休眠 24 小时（默认 60s 会反复扫 1 亿行）
 #   detection.interval-minutes=1800   fixedRateString 实际按毫秒拼接，默认 30 会被当成 30s，这里设为 30 分钟
-ExecStart=$API_JAVA -Xms256m -Xmx768m -Dserver.port=9902 -Duser.timezone=Asia/Shanghai -Dsync.full-sync-enabled=false -Dsync.incremental-sync-interval=86400000 -Ddetection.interval-minutes=1800 -jar $API_JAR
+ExecStart=$API_JAVA -Xms256m -Xmx768m -Dserver.port=9902 -Duser.timezone=Asia/Shanghai -DLOG_HOME=$LOG_ROOT/api -Dsync.full-sync-enabled=false -Dsync.incremental-sync-interval=86400000 -Ddetection.interval-minutes=1800 -jar $RUNTIME_API_JAR
 SuccessExitStatus=143
 Restart=on-failure
 RestartSec=5
-StandardOutput=append:$ROOT_A/runtime-logs/api-prod.log
-StandardError=append:$ROOT_A/runtime-logs/api-prod.log
+StandardOutput=append:$API_LOG
+StandardError=append:$API_LOG
 
 [Install]
 WantedBy=multi-user.target
@@ -150,14 +162,14 @@ Requires=docker.service
 [Service]
 Type=simple
 User=dev
-WorkingDirectory=$ROOT_B
+WorkingDirectory=/srv/car-monit
 EnvironmentFile=$ENV_FILE
-ExecStart=$BACKEND_JAVA -Xms256m -Xmx768m -Dserver.port=9989 -Duser.timezone=Asia/Shanghai -Druoyi.profile=/srv/car-monit/uploadPath -jar $BACKEND_JAR
+ExecStart=$BACKEND_JAVA -Xms256m -Xmx768m -Dserver.port=9989 -Duser.timezone=Asia/Shanghai -Druoyi.profile=/srv/car-monit/uploadPath -jar $RUNTIME_BACKEND_JAR
 SuccessExitStatus=143
 Restart=on-failure
 RestartSec=5
-StandardOutput=append:$ROOT_B/runtime-logs/backend-prod.log
-StandardError=append:$ROOT_B/runtime-logs/backend-prod.log
+StandardOutput=append:$BACKEND_LOG
+StandardError=append:$BACKEND_LOG
 
 [Install]
 WantedBy=multi-user.target

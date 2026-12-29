@@ -11,9 +11,13 @@ set -uo pipefail
 
 ROOT_B="/mnt/d/work/IdeaProjects/car-monit-backend-new"
 ROOT_A="/mnt/d/work/IdeaProjects/car-monit-api"
-LOG_DIR="$ROOT_B/runtime-logs"
+RUNTIME_ROOT="/srv/car-monit/runtime"
+LOG_DIR="/srv/car-monit/logs"
 COMPOSE_FILE="/srv/compose/wsl-services/docker-compose.yml"
 JAVA21="/usr/lib/jvm/java-21/bin/java"
+mkdir -p "$RUNTIME_ROOT/api" "$RUNTIME_ROOT/backend" "$LOG_DIR/api" "$LOG_DIR/backend"
+install -m 0644 "$ROOT_A/pro-business-api/target/pro-business-api-1.0.jar" "$RUNTIME_ROOT/api/pro-business-api-1.0.jar"
+install -m 0644 "$ROOT_B/ruoyi-admin/target/ruoyi-admin.jar" "$RUNTIME_ROOT/backend/ruoyi-admin.jar"
 
 # 运行期凭据与数据源统一从受控 env 文件读取，避免硬编码过期口令
 for envf in /srv/compose/wsl-services/.env /srv/env/wsl-prod.env; do
@@ -45,10 +49,10 @@ done
 
 echo "[3/4] api (9902)"
 if ! pgrep -f 'pro-business-api-1.0.jar' >/dev/null; then
-  cd "$ROOT_A"
+  cd /srv/car-monit
   nohup "$JAVA21" -Xms256m -Xmx768m -Dserver.port=9902 \
-    -jar pro-business-api/target/pro-business-api-1.0.jar \
-    > "$ROOT_A/runtime-logs/api-local.log" 2>&1 &
+    -jar "$RUNTIME_ROOT/api/pro-business-api-1.0.jar" \
+    > "$LOG_DIR/api/api-local.log" 2>&1 &
   echo "api STARTED pid=$!"
 else
   echo "api RUNNING"
@@ -56,10 +60,10 @@ fi
 
 echo "[4/4] backend (9989)"
 if ! pgrep -f 'ruoyi-admin.jar' >/dev/null; then
-  cd "$ROOT_B"
+  cd /srv/car-monit
   nohup "$JAVA21" -Xms256m -Xmx768m -Dserver.port=9989 -Druoyi.profile=/srv/car-monit/uploadPath \
-    -jar ruoyi-admin/target/ruoyi-admin.jar \
-    > "$LOG_DIR/backend-local.log" 2>&1 &
+    -jar "$RUNTIME_ROOT/backend/ruoyi-admin.jar" \
+    > "$LOG_DIR/backend/backend-local.log" 2>&1 &
   echo "backend STARTED pid=$!"
 else
   echo "backend RUNNING"

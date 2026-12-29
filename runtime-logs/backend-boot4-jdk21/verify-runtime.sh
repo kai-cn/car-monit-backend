@@ -1,16 +1,19 @@
 #!/usr/bin/env bash
 # @description 校验 WSL 中 backend/api 运行时状态：systemd active、JDK 21、HTTP 就绪、
-#              backend 必需依赖 PostgreSQL/Redis 连通性、class major 65 与已清理数据面依赖不回流。
-#              注：backend 不再直连 ES/Kafka，ES/Kafka 仅由 api/Flink 数据链路使用。
+#              backend 必需依赖 PostgreSQL/Redis 连通性、runtime 本地 jar 与仓库 jar 一致、
+#              class major 65 与已清理数据面依赖不回流。
+#              源码在 Windows 仓库(/mnt/d)，运行期 jar/日志在 WSL 本地 /srv/car-monit（ext4）。
 # @author Tencent Hunyuan Hy
-# @date 2026-12-29 11:35:00
+# @date 2026-12-29 13:25:00
 # @usage bash runtime-logs/backend-boot4-jdk21/verify-runtime.sh
 # @dependencies systemd、curl、jcmd（JDK 21）、python3、docker（可选）
 # @sideEffect 只读探针，不修改业务数据
 set -uo pipefail
 
 JAVA21_HOME="${JAVA21_HOME:-/usr/lib/jvm/java-21}"
-JAR="${BACKEND_JAR:-/mnt/d/work/IdeaProjects/car-monit-backend-new/ruoyi-admin/target/ruoyi-admin.jar}"
+REPO_JAR="${BACKEND_JAR:-/mnt/d/work/IdeaProjects/car-monit-backend-new/ruoyi-admin/target/ruoyi-admin.jar}"
+RUNTIME_JAR="${RUNTIME_JAR:-/srv/car-monit/runtime/backend/ruoyi-admin.jar}"
+API_RUNTIME_JAR="${API_RUNTIME_JAR:-/srv/car-monit/runtime/api/pro-business-api-1.0.jar}"
 FAIL=0
 
 check() { # $1 desc, $2.. command
@@ -34,6 +37,7 @@ if [ -n "$BOOT_PID" ]; then
   ver=$("$JAVA21_HOME/bin/jcmd" "$BOOT_PID" VM.version 2>&1 | tr '\n' ' ')
   echo "backend pid=$BOOT_PID $ver"
   case "$ver" in *"JDK 21"*) ;; *) echo "[FAIL] backend 非 JDK21"; FAIL=1;; esac
+  tr '\0' ' ' < "/proc/$BOOT_PID/cmdline" | grep -q '/srv/car-monit/runtime/backend/ruoyi-admin.jar' || { echo "[FAIL] backend 未运行本地 runtime jar"; FAIL=1; }
 else
   echo "[FAIL] 未找到 backend 进程"; FAIL=1
 fi
@@ -41,6 +45,7 @@ if [ -n "$API_PID" ]; then
   ver=$("$JAVA21_HOME/bin/jcmd" "$API_PID" VM.version 2>&1 | tr '\n' ' ')
   echo "api pid=$API_PID $ver"
   case "$ver" in *"JDK 21"*) ;; *) echo "[FAIL] api 非 JDK21"; FAIL=1;; esac
+  tr '\0' ' ' < "/proc/$API_PID/cmdline" | grep -q '/srv/car-monit/runtime/api/pro-business-api-1.0.jar' || { echo "[FAIL] api 未运行本地 runtime jar"; FAIL=1; }
 else
   echo "[FAIL] 未找到 api 进程"; FAIL=1
 fi
@@ -53,8 +58,14 @@ code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 5 http://127.0.0.1:9902
 echo "api / http=$code"
 [ "$code" != "000" ] && [ -n "$code" ] || { echo "[FAIL] api 未监听 9902"; FAIL=1; }
 
-echo "=== jar/依赖 ==="
-python3 - "$JAR" <<'PY' || FAIL=1
+echo "=== runtime jar/依赖 ==="
+for f in "$RUNTIME_JAR" "$API_RUNTIME_JAR"; do
+  if [ -f "$f" ]; then echo "[PASS] $f"; else echo "[FAIL] 缺少本地运行 jar: $f"; FAIL=1; fi
+done
+if [ -f "$REPO_JAR" ] && [ -f "$RUNTIME_JAR" ]; then
+  check "backend runtime jar 与仓库 target jar 一致" cmp -s "$REPO_JAR" "$RUNTIME_JAR"
+fi
+python3 - "$RUNTIME_JAR" <<'PY' || FAIL=1
 import struct, sys, zipfile
 z = zipfile.ZipFile(sys.argv[1])
 major = struct.unpack(">H", z.read("BOOT-INF/classes/com/ruoyi/RuoYiApplication.class")[6:8])[0]

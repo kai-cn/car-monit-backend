@@ -22,12 +22,21 @@
 | api 工作树 | `/mnt/d/work/IdeaProjects/car-monit-api`（`docs/unified-lakehouse-v1`） |
 | JDK | `/usr/lib/jvm/java-21`（OpenJDK 21.0.13，BiSheng） |
 | Maven | `/usr/share/maven`（Maven 3.6.3，使用 `JAVA_HOME=/usr/lib/jvm/java-21`） |
-| backend 可执行 jar | `/mnt/d/work/IdeaProjects/car-monit-backend-new/ruoyi-admin/target/ruoyi-admin.jar` |
-| api 可执行 jar | `/mnt/d/work/IdeaProjects/car-monit-api/pro-business-api/target/pro-business-api-1.0.jar` |
-| backend 日志 | `runtime-logs/backend-prod.log`（systemd 追加写）；另有 `/home/ruoyi/logs/sys-*.log` |
-| api 日志 | `/mnt/d/work/IdeaProjects/car-monit-api/runtime-logs/api-prod.log` |
+| backend 仓库构建产物 | `/mnt/d/work/IdeaProjects/car-monit-backend-new/ruoyi-admin/target/ruoyi-admin.jar` |
+| api 仓库构建产物 | `/mnt/d/work/IdeaProjects/car-monit-api/pro-business-api/target/pro-business-api-1.0.jar` |
+| backend 运行期 jar | `/srv/car-monit/runtime/backend/ruoyi-admin.jar`（WSL ext4；start-services 从仓库 target 部署） |
+| api 运行期 jar | `/srv/car-monit/runtime/api/pro-business-api-1.0.jar`（WSL ext4） |
+| backend 日志 | `/srv/car-monit/logs/backend/backend-prod.log`（systemd 追加写本地 ext4）；另有 `/home/ruoyi/logs/sys-*.log` |
+| api 日志 | `/srv/car-monit/logs/api/api-prod.log`（本地 ext4） |
+| 构建缓存 | `/srv/car-monit/build/{backend,api}`（rsync 源码后本地 Maven 构建，无 `.git`，非仓库） |
+| runtime-logs（git 管理） | `D:\work\IdeaProjects\car-monit-backend-new\runtime-logs` ↔ `/mnt/d/work/IdeaProjects/car-monit-backend-new/runtime-logs`；`D:\work\runtime-logs` 为指向该目录的 junction |
 | 运行期环境变量 | `/srv/env/wsl-prod.env`（权限 600，禁止提交仓库） |
 
+> **性能约定（`/mnt/d` 9p/drvfs）**：WSL 挂载的 Windows D 盘是 9p/drvfs，实测 64MB `dd` 写约慢 5.7x、读约慢 23x，
+> 300 个小文件创建/读/删分别约慢 32x/142x/103x。因此**源码/文档**只保留在 Windows 仓库经 `/mnt/d` 访问；
+> **构建**先 rsync 到 `/srv/car-monit/build` ext4 再 Maven；**运行期 jar 与日志**放 `/srv/car-monit/{runtime,logs}` ext4，
+> 不要改回直接从 `/mnt/d` 运行 jar 或写运行日志。详细基准与合并规则见 `runtime-logs/README.md`。
+>
 > 说明：systemd 下 `/usr/bin/java` 仍指向系统默认 JDK8；本项目 systemd 单元已显式写死
 > `/usr/lib/jvm/java-21/bin/java`，不要改回裸 `java`。手工命令请先
 > `export JAVA_HOME=/usr/lib/jvm/java-21; export PATH="$JAVA_HOME/bin:$PATH"`。
@@ -42,7 +51,7 @@
 ```bash
 # 查看状态 / 日志
 systemctl status car-monit-backend car-monit-api --no-pager
-tail -f /mnt/d/work/IdeaProjects/car-monit-backend-new/runtime-logs/backend-prod.log
+tail -f /srv/car-monit/logs/backend/backend-prod.log
 
 # 启动 / 重启 / 停止
 sudo systemctl restart car-monit-backend.service car-monit-api.service

@@ -12,8 +12,16 @@
 > 适用主机：Windows 11 26H2 + WSL2 openEuler 24.03 LTS SP4，镜像网络（mirrored）。
 >
 > **单一本地仓库（2026-12-29 起）**：代码仓库只保留 Windows 侧 `D:\work\IdeaProjects\car-monit-backend-new`、
-> `D:\work\IdeaProjects\car-monit-api`；WSL 通过 `/mnt/d/work/IdeaProjects/...` 挂载访问并作为运行环境，
-> systemd、脚本与日志均使用挂载路径；原 WSL 克隆 `/home/dev/IdeaProjects/car-monit-*` 及过时 jar/SQL 备份/日志/构建产物已清理。
+> `D:\work\IdeaProjects\car-monit-api`；WSL 通过 `/mnt/d/work/IdeaProjects/...` 挂载访问并作为运行环境。
+> 原 WSL 克隆 `/home/dev/IdeaProjects/car-monit-*` 及过时 jar/SQL 备份/日志/构建产物已清理。
+>
+> **`/mnt/d` 性能约定**：`/mnt/d` 是 9p/drvfs（实测小文件读/写比 ext4 慢 1~2 个数量级），因此源码与文档保留在
+> Windows 仓库（`/mnt/d` 只用于读写源码/git），**构建在 `/srv/car-monit/build`（rsync 后本地 Maven）、运行期 jar 在
+> `/srv/car-monit/runtime`、运行日志在 `/srv/car-monit/logs`**；systemd 单元已指向本地 ext4 路径。
+>
+> **runtime-logs 统一管理**：唯一 git 管理目录为 `D:\work\IdeaProjects\car-monit-backend-new\runtime-logs`；
+> `D:\work\runtime-logs` 为指向该目录的 Windows junction，API 仓库原 `runtime-logs` 历史文件已迁入 `runtime-logs/api/`；
+> 合并/忽略规则与 I/O 基准见 `runtime-logs/README.md`。
 
 ## 1. 系统与资源
 
