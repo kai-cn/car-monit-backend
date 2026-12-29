@@ -3,7 +3,7 @@
              网络访问规则、运维脚本、故障排查。供 car-monit-backend / car-monit-api 及
              其他项目统一引用，避免各项目重复记录环境信息。
 @author Tencent Hunyuan Hy
-@date 2026-12-04 23:10:00
+@date 2026-12-29 11:05:00
 -->
 
 # WSL 共享开发环境说明
@@ -49,7 +49,7 @@
 
 | 容器 | 镜像 | 端口 | 数据目录 | 凭据 / 备注 |
 |---|---|---|---|---|
-| `mysql8.0`（legacy profile） | mysql:8.0.30 | 3307 | `/srv/mysql_wsl/data` (1.3G) | root/root，库 `carmonitdb`；backend 主库；由 compose 管理，默认不启动 |
+| `mysql8.0`（legacy profile） | mysql:8.0.30 | 3307 | `/srv/mysql_wsl/data` (1.3G) | root/root，库 `carmonitdb`；历史兼容码表（如 api plate_color），**不再是 backend 主库**（backend 已切 cmt-pg18）；默认不启动 |
 | `gauss3.0`（legacy profile） | enmotech/opengauss:3.0.0 | 5432（HA 5433） | `/data/opengauss` (1.4G) | gaussdb/OpenGauss@123，库 `RuoYi`；由 compose 管理，与 `cmt-pg18` 的 5433 冲突，默认不启动 |
 | `oracle11g` | helowin/oracle_11g | 1521 | `/srv/oracle/oradata` (1.6G) | SYSTEM/oracle、RVSYSTEM/oracle；SID/服务名 `helowin`，已瘦身 2.3G→1.6G |
 | `es7` | `docker.1ms.run/library/elasticsearch:9.5.7` | 9200 | `/srv/es/data` | single-node，无认证，cluster=green；7.17 旧数据备份在 `/srv/backups/es-data-7.17.13-20261215` |
@@ -116,10 +116,18 @@
 
 ## 4. Java 服务（项目级，非 Docker）
 
+> 2026-12-29 起 backend 与 api 统一使用 **JDK 21 / Spring Boot 4.1.2**，由 systemd 托管，
+> 主数据源均为 `cmt-pg18`（5433）。backend 详细迁移与环境说明见
+> `docs/jdk-migration/06-backend-springboot4-jdk21-migration.md` 与 `07-backend-wsl-environment.md`。
+
 | 服务 | 端口 | jar | 启动要点 |
 |---|---|---|---|
-| backend | 9989 | `/home/dev/IdeaProjects/car-monit-backend/ruoyi-admin/target/ruoyi-admin.jar` | `-Dspring.main.allow-circular-references=true`，env: `EXPORT_DOWNLOAD_SECRET`、`SPRING_DATASOURCE_DRUID_MASTER_PASSWORD=root` |
-| api | 9902 | `/home/dev/IdeaProjects/car-monit-api/pro-business-api/target/pro-business-api-1.0.jar` | env: `SPRING_DATASOURCE_DYNAMIC_DATASOURCE_MASTER_PASSWORD=OpenGauss@123`；`spring-kafka` 已升 2.8.11 |
+| backend | 9989 | `/home/dev/IdeaProjects/car-monit-backend/ruoyi-admin/target/ruoyi-admin.jar` | `car-monit-backend.service`，JDK21（`/usr/lib/jvm/java-21/bin/java`），`EnvironmentFile=/srv/env/wsl-prod.env`，profile `druid`，PG18 schema `carmonit`；Boot4 已无 `--spring.main.allow-circular-references` |
+| api | 9902 | `/home/dev/IdeaProjects/car-monit-api/pro-business-api/target/pro-business-api-1.0.jar` | `car-monit-api.service`，JDK21，`EnvironmentFile=/srv/env/wsl-prod.env`，PG18 schema `jl_data01`，`spring-kafka 4.1.2` / `kafka-clients 4.4.0` |
+
+启动/构建/校验脚本（全部 JDK21）：`runtime-logs/backend-boot4-jdk21/build-backend-jdk21.sh`、
+`verify-version-alignment.sh`、`restart-backend-systemd.sh`、`verify-runtime.sh`；
+systemd 单元生成：`runtime-logs/wsl-prod-ha/start-services.sh`。
 
 ## 5. 数据备份
 
@@ -151,6 +159,10 @@
 | `/home/dev/IdeaProjects/car-monit-backend/runtime-logs/fix-gh-dns.sh` | 修复 WSL 重启后 GitHub DNS 污染（gh/git TLS 失败） |
 | `/home/dev/IdeaProjects/car-monit-backend/runtime-logs/install-gh-wsl.sh` | 安装配置 GitHub CLI |
 | `/home/dev/IdeaProjects/car-monit-backend/scripts/build-wsl-caged.sh` | systemd-run cgroup 编译 Go/Rust（MemoryMax=10G，防 WSL 重启） |
+| `/home/dev/IdeaProjects/car-monit-backend/runtime-logs/backend-boot4-jdk21/build-backend-jdk21.sh` | JDK21 构建 backend（clean package，支持 `--skip-tests`），输出 class major |
+| `/home/dev/IdeaProjects/car-monit-backend/runtime-logs/backend-boot4-jdk21/verify-version-alignment.sh` | 校验 backend/api POM 与 jar 共用中间件版本一致、class major=65 |
+| `/home/dev/IdeaProjects/car-monit-backend/runtime-logs/backend-boot4-jdk21/restart-backend-systemd.sh` | 修正后端 systemd 单元为 JDK21、移除旧循环依赖参数并重启就绪探测 |
+| `/home/dev/IdeaProjects/car-monit-backend/runtime-logs/backend-boot4-jdk21/verify-runtime.sh` | 校验两端 systemd/JDK21/HTTP/端口/ES 版本与 backend jar 依赖 |
 
 ## 7. 故障排查速查
 
@@ -162,7 +174,7 @@
 | Oracle `ORA-12528` 实例 BLOCKED | 控制文件版本不一致 / listener HOST 空 | 同步控制文件 + `HOST=0.0.0.0` + `alter system register` |
 | Oracle `ORA-28000` 账号锁定 | 密码尝试过多 | `alter user RVSYSTEM account unlock` |
 | WSL 内存突然只剩 3.8G | `/mnt/c/Users/abelz/.wslconfig` 被重置为 4GB | 改回 8GB 后需 `wsl --shutdown`（用户确认再执行） |
-| Java 服务启动缺密钥 | fail-fast 配置 | backend 加 `EXPORT_DOWNLOAD_SECRET`；api 加 GaussDB 密码 |
+| Java 服务启动缺密钥 | fail-fast 配置 | 从 `/srv/env/wsl-prod.env` 注入 `JWT_SECRET`、`EXPORT_DOWNLOAD_SECRET` 等；本地脚本 `wsl-start-all-services.sh` 已自动 source 受控 env |
 | Maven/Gradle 编译失败 | PATH 非登录 shell 未加载 | `source /home/dev/.bashrc` 或显式绝对路径 |
 
 ## 8. 重启 WSL 后的恢复顺序
@@ -279,8 +291,7 @@ WSL 内的 `/home/dev/IdeaProjects/car-monit-backend/runtime-logs/` 是仓库内
 
 ### 12.3 客户端版本核对
 
-- API 模块（Spring Boot 4.1.2 / spring-kafka 4.1.2）：`kafka-clients 4.2.2`，broker 4.4.0 —— Kafka 4.x 内客户端与 broker 跨小版本兼容，
-  项目文档也明确「不要为版本一致强行升 client」，**不需要升级**。
+- API / backend 模块（Spring Boot 4.1.2 / spring-kafka 4.1.2）：已统一 `kafka-clients 4.4.0`，与 broker 4.4.0 同版。
 - Flink 模块：`kafka-clients 4.4.0`（与 broker 同版），`jedis 4.3.2`（RESP2，Redis 8.2 兼容），**不需要升级**。
-- API 模块 Redis：`lettuce-core 7.5.2.RELEASE` + `spring-data-redis 4.1.2` + `jedis 7.4.1`，均新于服务端要求，**不需要升级**。
-- ES 客户端：HLRC 7.17.0 无 9.x 后续版本（Maven 最高 7.17/8-alpha），升级方案待选，见项目工作记忆。
+- API / backend 模块 Redis：`lettuce-core 7.5.2.RELEASE` + `spring-data-redis 4.1.2` + `jedis 7.4.1`，均新于服务端要求，**不需要升级**。
+- ES 客户端：backend 已从 HLRC 7.15.2 迁移到官方 Java API Client + RestClient `9.5.7`（与 api / 服务端一致），不再携带 HLRC 与冲突 JNA。
