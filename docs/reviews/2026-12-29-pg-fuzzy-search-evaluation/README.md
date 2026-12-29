@@ -2,8 +2,9 @@
 
 > 日期：2026-12-29  
 > 评估对象：`car-monit-api` `docs/unified-lakehouse-v1`（`b60ae0b`）、`car-monit-backend` `master`（`d1d1c6c`）、`car-monit-front-new` `master`（`8e58028`）  
-> 目标场景：单日新增约 1 亿行的收费流水表，保留 3 年；核心查询为 `时间范围 + plate/section/管理中心的模糊匹配`，写入压力远大于查询，秒级延迟可接受、写入延迟尖刺不可接受。  
-> 实测环境：PostgreSQL 16.16（本机，PG18 回归代理口径同仓），`pg_trgm 1.6`、`btree_gin 1.3`、`pg_bigm 1.2`（源码编译安装）；500,000 行中文/车牌样本；所有脚本与原始输出见本目录 `scripts/`、`evidence/`。
+> 目标场景：单日新增约 1 亿行的收费流水表，保留 3 年；**按前端当前页面实际条件**：`feerecords`/`snapshotflow` 为“车牌自由文本 + 计费/抓拍时间范围 + 路段/门架编码多选”，轨迹页为“车牌自由文本 + 通行时间范围”；当前页面不传 `section_name/management_center` 名称模糊。写入压力远大于查询，秒级延迟可接受、写入延迟尖刺不可接受。  
+> 实测环境：PostgreSQL 16.16（本机，PG18 回归代理口径同仓），`pg_trgm 1.6`、`btree_gin 1.3`、`pg_bigm 1.2`（源码编译安装）；500,000 行中文/车牌样本；所有脚本与原始输出见本目录 `scripts/`、`evidence/`。  
+> 修订说明（2026-12-29）：已按前端当前 `snapshotflow`、`feerecords`、轨迹页实际查询控件与对应后端 DTO/API/表列重写 §2.5、§3、§5.1、§5.3.1、§5.5；不再把 `section_name/management_center` 当作当前页面查询条件。
 
 ---
 
@@ -111,45 +112,141 @@ LEFT JOIN jl_data01.dim_org dor ON dor.org_id = COALESCE(dt.org_id, dg.org_id)
   - 索引：`ix_trail_v3_cid (cid)`、`ix_trail_v3_extime (extime)`、`ix_trail_v3_plate_extime (plate, extime)`。
   - 关联：`zdata_trail_fitting_patch (cid, version_no, created_at)` 月分区（`created_at`），`zdata_trail_cid_anchor (cid PK, extime_anchor, entime, plate, updated_at)`。
 - 注意：20261228 的 dump 仍是 v1（按 `extime` 分区、`cid bytea`）；20261229 的 70 号报告/71 号交接确认当前验收库已完成 07/08 切读，当前表是 v3（`entime` 月分区、`cid uuid`、`PRIMARY KEY (cid, entime)`）。
-- 查询路径：`ZdataTrailFittingMapper.xml` 仍按 `extime` 过滤/排序（`startTime/endTime` → `t.extime`），**v3 切读后仅按 `extime` 过滤无法裁剪 `entime` 分区**；搜索设计必须同时带 `entime` 范围（或改读路径），否则会扫全部月分区。这是本次结构梳理发现的直接设计约束。
+- 查询路径：当前实际读路径包括 `ZdataTrailFittingMapper.xml`（`startTime/endTime` → `t.extime`）、`ZdataTrailTracksMapper.getHistoryTrail`（`t.plate = carNo` + `t.extime` 范围）、ES `TrafficTable.TRAIL.timeField = extime`、`TrailPointLoader.load`（`extime >= ? AND extime <= ? AND cid IN (...)`）；**v3 切读后仅按 `extime` 过滤无法裁剪 `entime` 分区**；搜索设计必须同时带 `entime` 范围（或改读路径），否则会扫全部月分区。这是本次结构梳理发现的直接设计约束。
 
-### 2.5 场景字段到最新结构的映射
+### 2.5 前端实际查询条件 → 后端字段 → 最新表列
 
-| 场景字段 | fee_records_01 | snapshotflow | trail_fitting v3 |
-|---|---|---|---|
-| `pay_time` | `transtime`（分区键） | `snapshottime`（分区键） | `entime`（v3 分区键）；`extime` 非分区键 |
-| `plate_no` | `plate varchar(16)` | `plate varchar(16)` | `plate varchar(16)` |
-| `section_name` | 无此列；`gantry_id → dim_gantry.section_id → dim_section.section_name` | 无此列；表上有 `section_id`，`dim_section` 取名称 | 无此列；`en_station_id/ex_station_id → dim_toll`（路段需经门架/位置维度） |
-| `management_center` | 无此列；`gantry_id/entry_station_id → dim_toll/dim_gantry.org_id → dim_org.org_name` | 无此列；表上有 `org_id`，`dim_org` 取名称 | 无此列；`en_station_id/ex_station_id → dim_toll.org_id → dim_org.org_name` |
-| 扩展明细 | `fee_ext`（`big_id` 1:1） | 无 | `trailpoints_bin` + patch/anchor |
+以下按**当前前端页面实际绑定的查询控件**（不是理论场景字段）逐项映射。当前三个页面都**没有**“路段名称/管理中心名称”自由文本输入：路段是 `sectionCode` 多选下拉（label=`sectionName`，value=`sectionCode`），门架/站是 `code` 多选下拉（由 `type=2` 与所选路段拉取），管理中心没有查询控件；名称只在结果列展示（来自维表 JOIN）。因此原场景中的 `section_name/management_center` 模糊在当前页面路径上不存在，不能作为事实表建 GIN 的依据。
 
-结论：**当前最新 schema 是“码值事实表 + 万级维表”模型，不是把 section_name/management_center 冗余在亿级流水表上的宽表模型**。这直接决定模糊检索应下推到维表，而不是在事实表上对三个中文列各建 GIN。
+| 页面 | 前端查询字段 | 后端 DTO 字段（backend） | API/领域字段 | 最新表列 / 处理 |
+|---|---|---|---|---|
+| `base/feerecords/index.vue` | `vehicleplate`（自由文本） | `OdsLwzxsfsjFeeRecords01.vehicleplate` | `vehicleplate` | 表列 `t.plate`；legacy SQL 为 **`t.plate = #{vehicleplate}` 精确等值**（L372）；ES V3 完整车牌 `term plate_norm`、部分车牌 `match_phrase plate_norm.ngram`（最少 2 字符） |
+| 同上 | `inApplyTime1` / `inApplyTime2` | `inApplyTime1` / `inApplyTime2` | 同名 | 表列 `t.transtime`（分区键）；`t.transtime >= to_timestamp(inApplyTime1)`、`<= to_timestamp(inApplyTime2)`（L455-456） |
+| 同上 | `sectionCode`（多选数组） | 序列化为 `sectionCodeStr`（逗号串） | `sectionCodeStr` → API 转 `sectionList` | `t.gantry_id IN (SELECT g.gantry_id FROM dim_gantry g WHERE g.section_id IN (SELECT s.section_id FROM dim_section s WHERE s.section_code IN (...)))`（fee 表无 `section_id`，L478-487）；`sectionCode` 数组本身不传后端 |
+| 同上 | `type`（固定 `2`=门架）、`code`（多选数组） | `type`、`code`（逗号串） | `code` → API 转 `codeList` | `t.gantry_id = (SELECT gantry_id FROM dim_gantry WHERE gantry_code = #{codeList[0]})` 或 `IN (...)`（L463-477）；`type` 在当前 mapper 中未参与 SQL |
+| 同上 | `pageNum` / `pageSize`（默认 10） | `pageNum` / `pageSize` | 分页参数 | `ORDER BY t.transtime DESC`（L489）；后端 `TrafficQueryContract` 默认近 7 天、最大 365 天，前端 `doQuery` 另限制 ≤6 个月 |
+| `base/snapshotflow/index.vue` | `platenumber`（自由文本） | `OdsRtSzdnSnapshotFlowAddcode.platenumber` | `platenumber` | 表列 `t.plate`；legacy SQL **`t.plate = #{platenumber}` 精确等值**（L135）；ES V3 同 fee 走完整 term / 部分 ngram |
+| 同上 | `applyTime1` / `applyTime2` | `applyTime1` / `applyTime2` | 同名 | 表列 `t.snapshottime`（分区键）；`>= to_timestamp(applyTime1)`、`<= to_timestamp(applyTime2)`（L151-152） |
+| 同上 | `sectionCode`（多选） | `sectionCodeStr` | `sectionCodeStr` → `sectionList` | `(t.section_id IN (SELECT s.section_id FROM dim_section s WHERE s.section_code IN (...)) OR (t.section_id IS NULL AND dg.section_id IN (...)))`（L167-180，等价于 `COALESCE(t.section_id, dg.section_id)`） |
+| 同上 | `type`（固定 `2`）、`code`（多选） | `type`、`code` | `code` → `codeList` | `t.gantry_id = (SELECT gantry_id FROM dim_gantry WHERE gantry_code=#{codeList[0]})` 或 `IN (...)`（L153-166）；`type` 未参与 SQL |
+| 同上 | `pageNum` / `pageSize` | 同名 | 分页参数 | `ORDER BY t.snapshottime DESC`（L181）；前端 `doQuery` 限制 ≤6 个月 |
+| 轨迹页 `manager/routeinfo/index.vue`（调用 `listByCarByTime`） | `carNo`（自由文本）、`plateKey`（同值冗余） | `ZdataTrailTracks.carNo` / `plateKey` → `CarParaVO.carNo` | `CarParaVO.carNo` / `applyTime1` / `applyTime2` | API `/base/sysutil/carTrackQueryByCarNo`：ES 走 `plate_norm` 完整 `term` / 部分 `match_phrase plate_norm.ngram`（最少 2 字符）；legacy `getHistoryTrail` 为 `t.plate = #{carNo}` 精确等值（`ZdataTrailTracksMapper.xml` L124） |
+| 同上 | `applyTime1` / `applyTime2` | `applyTime1` / `applyTime2` | 同名 | API ES `TrafficTable.TRAIL.timeField = extime`；legacy `t.extime >= / <= to_timestamp(...)`（L125-126）；v3 表分区键是 `entime`，当前查询未带 `entime` |
+| 轨迹页 `manager/cartrackinfo/index-car.vue` | `applyTime1` / `applyTime2`（默认近 3 个月，限制 ≤6 个月）、`isCylx` | `ZdataTrailTracks.applyTime1/2`、`isCylx` | `CarParaVO` 只带 `carNo/applyTime1/applyTime2` | `isCylx` 在后端组装 `CarParaVO` 时未下发；`carNo` 由父组件传入 |
+| 轨迹页 `manager/suspicious/historicalTrajectory.vue` | `applyTime1` / `applyTime2`（限制 ≤31 天）、`carNo`（prop） | `ZdataTrailTracks.applyTime1/2`、`carNo` | 同上 | 同上 |
+| 直查拟合入口 `/base/fitting/list`（当前前端无页面直接调用） | 无前端表单 | `ZdataTrailFitting` | `trailFittingPage` 映射 `envehicleid`、`entime→startTime`、`extime→endTime` | API `selectZdataTrailFittingList`：`t.extime >= startTime`、`<= endTime`；`envehicleid` 完整 7–10 字符精确、否则 `LIKE '%...%'`；站点名 `LIKE`；`ORDER BY t.extime DESC`（`ZdataTrailFittingMapper.xml` L57-100） |
+
+结论：**当前最新 schema 是“码值事实表 + 万级维表”模型，当前前端查询是“车牌自由文本 + 时间范围 + 路段/门架编码多选”**。事实表上唯一需要模糊检索的列是 `plate`；`section_name/management_center` 只在统一查询 API/展示 JOIN 中出现，不应反范式到 100M/日事实表上建名称 GIN。
 
 ---
 
-## 3. 现有代码的查询形态（证据）
+## 3. 前端当前页面实际查询条件与后端字段（逐页证据）
 
-1. **前端收费流水页**（`front/src/views/base/feerecords/index.vue`）：
-   - 车牌 `vehicleplate` 是自由文本输入（L7）；
-   - 计费交易时间 `inApplyTime1/2` 必填提示、默认当天（L11-15、L401-402）；
-   - 路段是下拉多选 `sectionCode`（L25，选项来自 `sectionList`），不是自由文本；
-   - 页面没有“管理中心”查询项（`orgName` 只出现在可疑车/预警等其它页面）。
-2. **API 收费流水列表**（`pro-business-api/.../OdsLwzxsfsjFeeRecords01Mapper.xml`）：
-   - `vehicleplate` 条件为 `t.plate = #{vehicleplate}`（L372，精确匹配）；
-   - 路段通过 `sectionCodeStr` 下推为 `t.gantry_id in (select g.gantry_id from dim_gantry ... where section_id in (select ... where section_code in ...))`（L482-483）；实测该下推把 50M 导出从 277.0s 降到 0.097s（`docs/flink/57` §3.3）；
-   - 时间 `t.transtime >= to_timestamp(#{inApplyTime1}...)`。
-3. **快照/轨迹 Mapper**：快照 `platenumber/sectionname/orgname` 都是等值（`ds.section_name = #{sectionname}` 等）；轨迹完整车牌走 `t.plate = ...`，短片段才 `LIKE '%...%'`，并且排序按 `extime desc`。
-4. **统一模糊查询入口**（`UnifiedQueryService.java`）：
-   - 逻辑字段 `platenumber/sectionname/orgname...` 翻译到物理列；
-   - `shouldRouteToEs`：只要存在任意模糊字段，或时间跨度 > `esForceDays`，或数据源是 `FEE/TRAIL`，就走 ES；
-   - ES 不可用时降级 PG `LIKE '%...%'`，注释明确“依赖月度分区裁剪 + pg_trgm GIN 保证基本可用；MySQL/GaussDB `like '%xxx%'` 8 亿级性能差，仅作兜底”，且降级查询 `LIMIT 1000`；
-   - `QueryValidationService`：完整车牌（7–8 位）算精确、部分车牌（2–6 位）算模糊、名称类字段一律算模糊；时间范围默认上限 365 天。
-5. **项目已有的 trgm 实测**：
-   - `docs/flink/56`：短片段车牌 3 位后缀 `fitting_envehicleid_partial_like_7d_after` 冷态 36.4s 触发 30s 超时、热态 0.459s；
-   - `docs/flink/57` §3.2：`zdata_trail_fitting` 建 `USING gin (plate gin_trgm_ops)` 后 `LIKE '%KEA%'` 从全分区扫描/超时变 Bitmap Index Scan；`65_opt2_25m_postload.sql` 注释“7d 短片段从 39s 超时 → 0.06s”；
-   - `docs/flink/60`：2 亿行 `trail_fitting`（7 分区）堆 94GB / 索引 73GB / 合计 167GB；`ix_opt2_trail_fitting_plate_trgm` 逐分区并发建索引墙钟 382.57s（3 并发 × 512MB，无 OOM；串行 101s→并发 37s 的 20M A/B 中 trgm 提升 2.80×；并发 3 已近上限、4 无额外收益；1GB 预算无额外收益）；
-   - `docs/unified-platform/v1.0/11`：纯 openGauss 7 + GIN 亿级 LIKE 延迟不可控，GIN 放大 0.8–1.5TB，仅作精确短窗兜底。
-6. **目标库约束**：ADR-058 目标库为 openGauss 7 分布式（3CN+3DN），PG 18.7 仅回归代理。`pg_bigm`/`zhparser`/`pg_search` 都是 PostgreSQL 扩展，是否能在 openGauss 7 上编译/加载必须先验证；本报告实测均在 PG16.16 上完成，不能直接等同于 openGauss 行为。
+### 3.1 收费流水页 `base/feerecords/index.vue`
+
+**页面控件与默认值**（`car-monit-front-new/src/views/base/feerecords/index.vue`）：
+
+- 车牌号：`el-input v-model="queryParams.vehicleplate"`，自由文本，placeholder“请输入车牌号”（L7）。
+- 计费交易时间：`inApplyTime1`、`inApplyTime2`，`type=datetime`、`value-format="yyyy-MM-dd HH:mm:ss"`、`clearable=false`（L11-16）；默认 `inApplyTime1 = 当天 00:00:00`、`inApplyTime2 = 当前时间`（L401-402）；`doQuery` 校验 `inApplyTime1 + 6 个月 < inApplyTime2` 时提示“抓拍时间查询范围不能超过半年!”并中止（L517-523）。
+- 路段：`el-select multiple v-model="queryParams.sectionCode"`，选项 `luduanTypeList` 来自 `sectionList({})`，label=`sectionName`、value=`sectionCode`（L25-29）；`@change="getLuduan"` 会重置 `type=2`、`code=[]` 并按 `tollGantryFwqList({type, sectionCode: sectionCode.join(",")})` 重新拉取门架选项（L381-390）。
+- 路段右侧：`type` 下拉，`mapTypeList` 只有 `{id:2,title:"门架"}`；`code` 多选，选项来自 `mapTypeItemList`（label=`name`、value=`code`）（L30-40）。
+- 分页：`pageNum`、`pageSize` 默认 10，由 `fetchList.listQuery` 维护。
+- 页面**没有**管理中心/`orgName`、路段名称文本输入。
+
+**实际请求**（`getList` L408-418 / `exportFn` L491-497）：
+
+```text
+GET /base/feerecords/list
+  ?pageNum=1&pageSize=10
+  &vehicleplate=<用户输入>
+  &inApplyTime1=yyyy-MM-dd HH:mm:ss
+  &inApplyTime2=yyyy-MM-dd HH:mm:ss
+  &type=2
+  &sectionCodeStr=<sectionCode.join(",") 或 null>
+  &code=<code.join(",") 或 null>
+  （query.sectionCode 被显式置 null；queryParams 中其余大量 null 字段在 TrafficApiClient.toQueryMap 中跳过）
+```
+
+**后端字段与链路**：
+
+1. `car-monit-backend` `OdsLwzxsfsjFeeRecords01Controller.list(OdsLwzxsfsjFeeRecords01)`（`/base/feerecords/list`）：
+   - 记录查询日志 `carQueryLogService.queryLog(..., "3", "1")`；
+   - `sectionCodeStr` 去尾逗号，命中 `section_all` 时置空；
+   - `TrafficQueryContract.normalizeDateTimeRange(inApplyTime1, inApplyTime2)`：空值默认最近 7 天，最大 365 天（前端另有 6 个月限制）；
+   - `trafficApiClient.feePage(domain)` → API `/api/v1/internal/base/feerecords/list`。
+2. API `OdsLwzxsfsjFeeRecords01Controller.list`：
+   - 若 `queryEngineService.isEsActive()`：走 `TrafficListFacade.queryFee(q, pageNum, pageSize)`，实际使用字段：`inApplyTime1/inApplyTime2` → 时间范围；`vehicleplate` → `TrafficSearchRequest.plate`（完整 7–8 位 `term plate_norm`，部分 2–6 位 `match_phrase plate_norm.ngram`）；`sectionList/sectionCodeStr/sectioncode` → `sectioncode` terms；`codeList/code/gantryid` → `gantrycode` terms；`sectionname/gantryname/orgname` 等名称字段（当前页面不传）会先经 `DimensionCodeResolver` 解析为编码；排序 `transtime desc, big_id desc`。
+   - 若未启用 ES：`listLegacy` → `selectOdsLwzxsfsjFeeRecords01List`，条件为 `t.plate = #{vehicleplate}`（精确，L372）、`t.transtime >= to_timestamp(inApplyTime1)`/`<= inApplyTime2`（L455-456）、`codeList` → `t.gantry_id` 子查询（L463-477）、`sectionList` → `t.gantry_id IN (SELECT g.gantry_id FROM dim_gantry g WHERE g.section_id IN (SELECT s.section_id FROM dim_section s WHERE s.section_code IN (...)))`（L478-487）、`ORDER BY t.transtime DESC`（L489）。
+   - 列表 SELECT 使用 `selectOdsLwzxsfsjFeeRecords01ListVo`，不取 `fee_ext` 74 列；`opt2From` 仍 `LEFT JOIN fee_ext e` 以保留 `e.*` 过滤，无扩展条件时 PG 可消除该 JOIN（Mapper 注释 L266-270）。
+
+**对 PG 搜索的直接含义**：前端 `vehicleplate` 是自由文本，但 legacy PG SQL 只做精确等值；ES 路径才支持部分车牌（≥2 字符）。若 ES 不可用而降级 PG，用户输入 `赣A`/`1234` 会返回 0 行。PG 模糊设计要补的正是这个缺口：全车牌/前缀走 B-tree，3–6 字符片段走 trgm，1–2 字符前缀/后缀走专用 B-tree 或 pg_bigm。
+
+### 3.2 门架抓拍页 `base/snapshotflow/index.vue`
+
+**页面控件与默认值**（`car-monit-front-new/src/views/base/snapshotflow/index.vue`）：
+
+- 车牌号：`el-input v-model="queryParams.platenumber"`（L8）。
+- 抓拍时间：`applyTime1`、`applyTime2`（L13-18），默认当天 00:00:00 至当前（L316-317），`doQuery` 限制 ≤6 个月（L432-437）。
+- 路段：`sectionCode` 多选（L26-30），选项来自 `sectionList`，label=`sectionName`、value=`sectionCode`；`type` 只有 `2`=门架（L31-34）；`code` 多选（L36-40），由 `tollGantryFwqList({type, sectionCode})` 拉取。
+- 页面**没有** `sectionName`/`orgName` 输入；虽然 `queryParams` 中定义了这些字段（L125-176），但模板未绑定。
+
+**实际请求**（`getList` L323-333）：
+
+```text
+GET /base/snapshotflow/list
+  ?pageNum=1&pageSize=10
+  &platenumber=<用户输入>
+  &applyTime1=yyyy-MM-dd HH:mm:ss
+  &applyTime2=yyyy-MM-dd HH:mm:ss
+  &type=2
+  &sectionCodeStr=<sectionCode.join(",") 或 null>
+  &code=<code.join(",") 或 null>
+```
+
+**后端字段与链路**：
+
+1. `car-monit-backend` `OdsRtSzdnSnapshotFlowAddcodeController.list(OdsRtSzdnSnapshotFlowAddcode)`：
+   - `normalizeSection` 去尾逗号、`section_all` 置空；
+   - `TrafficQueryContract.normalizeDateTimeRange(applyTime1, applyTime2)`；
+   - `trafficApiClient.snapshotPage(domain)` → API `/api/v1/internal/base/snapshotflow/list`。
+2. API `OdsRtSzdnSnapshotFlowAddcodeController.list`：
+   - ES 路径 `TrafficListFacade.querySnapshot(q)`：`platenumber` 完整/部分车牌规则同 fee；`applyTime1/2` → `snapshottime` 范围；`sectionList/sectionCodeStr/sectioncode` → `sectioncode` terms；`codeList/code/gantrycode` → `gantrycode` terms；另有 `roadcode/roadname/tollcode/tollname/orgcode/orgname` 字段可被统一查询传入（当前页面不传）；排序 `snapshottime desc, big_id desc`。
+   - legacy 路径 `listLegacy` → `selectOdsRtSzdnSnapshotFlowAddcodeList`：`t.plate = #{platenumber}`（精确，L135）；`t.snapshottime >= to_timestamp(applyTime1)`/`<= applyTime2`（L151-152）；`codeList` → 单门架 `t.gantry_id = (SELECT gantry_id FROM dim_gantry WHERE gantry_code = #{codeList[0]})`，多门架 `IN`（L153-166）；`sectionList` → `(t.section_id IN (...) OR (t.section_id IS NULL AND dg.section_id IN (...)))`（L167-180）；`ORDER BY t.snapshottime DESC`（L181）。
+
+**对 PG 搜索的直接含义**：与 fee 相同，前端车牌是自由文本、legacy PG 为精确等值；`sectionCodeStr`/`code` 都是编码多选，适合下推为 `section_id`/`gantry_id` 等值集合，不需要名称模糊。快照表本身有 `section_id`、`org_id`、`gantry_id`，路段条件可直接用 `t.section_id`（或 `COALESCE(t.section_id, dg.section_id)`），比 fee 少一层维表。
+
+### 3.3 轨迹/拟合页（trail_fitting）
+
+**先澄清**：当前前端仓库**没有**直接调用 `/base/fitting/list` 的页面；`trail_fitting` 数据通过车辆轨迹页查询，后端/API 的直查拟合入口 `ZdataTrailFittingController`（`/base/fitting/list`）当前无前端页面使用。实际页面有三处：
+
+1. **车辆轨迹页 `manager/routeinfo/index.vue`（主入口，调用 `listByCarByTime`）**：
+   - 控件：车牌号 `el-input v-model="carNoQuery"`（自由文本，L5）；通行时间 `applyTime1`、`applyTime2`（L7-12，无默认值，`clearable`）；分页 `pageNum`、`pageSize=10`。
+   - 时间限制：开始日期 `disabledDate` 为 `> 今天-1天` 或 `< 今天-60天` 时禁用；结束日期在开始时间基础上不超过 31 天、不早于开始时间前 1 天、不晚于昨天（L113-118）。
+   - 请求：`listByCarByTime({ carNo: carNoQuery, plateKey: carNoQuery, applyTime1, applyTime2, pageNum, pageSize: 10 })`（L135-140）。
+   - 后端 `CarTrackInfoController.listByCarByTime(ZdataTrailTracks)`（L261-325）：`carNo` 为空时用 `plateKey` 兜底；`apiFirst()` 为 true 且 `carNo` 为空时直接返回空页；组装 `CarParaVO(carNo, applyTime1, applyTime2)` → `trafficApiClient.trailPage` → API `/api/v1/internal/base/sysutil/carTrackQueryByCarNo`。
+   - API `SysUtilController.carTrackQueryByCarNo`：ES 路径 `TrafficListFacade.queryTrail(carNo, applyTime1, applyTime2, pageNum, pageSize)`；未传时间默认近 180 天；`TrafficTable.TRAIL.timeField = extime`，车牌完整 7–8 位 `term plate_norm`、部分 2–6 位 `match_phrase plate_norm.ngram`（最少 2 字符，配置 `minPlateFuzzyLength`）；按 `extime desc, cid desc` 排序；随后 `TrailPointLoader.load(cids, start, end)` 执行 `SELECT ... FROM jl_data01.zdata_trail_fitting WHERE extime >= ? AND extime <= ? AND cid IN (...)`（`TrailPointLoader.java` L56-59）。
+   - legacy 路径 `carTrackQueryByCarNoLegacy` → `getHistoryTrail`（`ZdataTrailTracksMapper.xml` L97-137）：`FROM jl_data01.zdata_trail_fitting t`，条件 `t.plate = #{carNo}`（精确，L124）、`t.extime >= to_timestamp(applyTime1)`、`t.extime <= to_timestamp(applyTime2)`（L125-126），无 `entime` 条件。
+2. **历史轨迹页 `manager/cartrackinfo/index-car.vue`（调用 `listByCarId`）**：
+   - 控件：通行时间 `applyTime1/2`，默认近 3 个月（L239-240），`doQuery` 限制 ≤6 个月（L433-437）；`isCylx` 下拉（常用路线，未下发 API）；`carNo` 由父组件通过 `paras.carNo` 传入（L340）；分页 `pageNum/pageSize=10`。
+   - 请求 `listByCarId(query)` → 后端 `CarTrackInfoController.listByCarId`：同样组装 `CarParaVO(carNo, applyTime1, applyTime2)` 走 `trailPage`；`isCylx` 不进入 `CarParaVO`，不参与当前 API 查询。
+3. **可疑车历史轨迹页 `manager/suspicious/historicalTrajectory.vue`（调用 `listByCarId`）**：
+   - 控件只有通行时间 `applyTime1/2`（L5-13），`carNo` 为组件 prop（L108-111、L205）；开始时间限制 60 天内且不能选今天，结束时间不超过开始时间 +31 天（L299-303）；`getList` 直接发 `listByCarId(query)`（L330-337）。
+
+**直查拟合入口（当前无前端页面）**：`car-monit-backend` `ZdataTrailFittingController.list(ZdataTrailFitting)`（`/base/fitting/list`）→ `trafficApiClient.trailFittingPage`：只透传 `envehicleid`（trim）、`entime` → `startTime`、`extime` → `endTime`、`pageNum/pageSize`；API `/api/v1/internal/base/fitting/list` → `ZdataTrailFittingMapper.selectZdataTrailFittingList`：`t.extime >= startTime`、`<= endTime`，`envehicleid` 7–10 字符精确、否则 `LIKE '%...%'`，站点名称 `LIKE`，`ORDER BY t.extime DESC`（`ZdataTrailFittingMapper.xml` L57-100）。
+
+**对 PG 搜索的直接含义**：
+
+- 当前轨迹页面只有“车牌自由文本 + 时间范围”，没有路段/管理中心条件；车牌在 ES 路径支持完整/部分（≥2 字符），legacy SQL 为 `t.plate = #{carNo}` 精确。
+- 所有轨迹读路径（ES、legacy、TrailPointLoader、直查 fitting）时间条件都落在 `extime`，而 v3 表分区键是 `entime`。**PG 侧轨迹搜索必须以 `entime` 范围裁剪月分区**；`extime` 仅用于排序/展示范围，否则会扫全部 `entime` 分区（与 2.4 的约束一致）。
+- `ZdataTrailFittingMapper` 的直查入口支持短片段 `LIKE '%...%'`，是当前前端之外但真实存在的 PG 模糊路径；若启用它，需要 `plate` trgm GIN + `extime`/`entime` 过滤，且其 `LIKE` 没有 2 字符下限，1 字符也会打到 trgm（需在入口补最小长度校验）。
+
+### 3.4 与统一模糊入口的边界
+
+`UnifiedQueryService` / `QueryValidationService` 是通用接口（`/api/v1/unified/{ds}/list`），它支持 `sectionname/orgname/platenumber` 等模糊字段，且 ES 不可用时降级 PG `LIKE '%...%'` + `LIMIT 1000`。但当前三个前端页面**没有调用**这个通用接口，也没有传 `sectionname/orgname`；它们调用的是各自的 `/base/feerecords/list`、`/base/snapshotflow/list`、`/manager/cartrackinfo/listByCarByTime|listByCarId`。因此：
+
+- 当前页面的 PG 搜索设计只需覆盖 `plate` 模糊 + `transtime/snapshottime/entime` 范围 + `section_id/gantry_id` 编码集合；
+- `sectionname/orgname` 模糊属于统一接口/未来扩展，走“名称 → 维表编码”或 ES，不建议在事实表建名称 GIN；
+- 当前页面在 legacy PG 路径下部分车牌会返回 0（精确等值），若要求“ES 降级后页面仍能按部分车牌查询”，PG 侧必须补车牌模糊索引与查询改写，这是本设计要解决的实际缺口。
 
 ---
 
@@ -159,12 +256,14 @@ LEFT JOIN jl_data01.dim_org dor ON dor.org_id = COALESCE(dt.org_id, dg.org_id)
 
 样本：8 个省简称 × 8 个字母 × 5 位数字车牌（如 `赣A12345`）、8 个路段名（如 `昌九高速九江段`）、8 个管理中心名（如 `吉安东管理中心`）。原始输出：`evidence/setup.out`、`evidence/queries.out`、`evidence/queries2.out`、`evidence/bigm.out`、`evidence/write_bench.out`、`evidence/spike_bench.out`、`evidence/part_test.out`、`evidence/extra_test.out`。
 
+> 说明：名称列仅用于验证扩展在中文低基数字段上的通用行为（统一查询 API 未来可能传 `sectionname/orgname`）；**当前 `feerecords/snapshotflow/轨迹` 三个页面实际只对 `plate` 做自由文本查询**，路段/管理中心是编码下拉或结果展示，因此下文结论以 `plate` 为主，名称结论仅作扩展评估参考。
+
 | 索引（500k 行） | 体积 |
 |---|---:|
 | `t_trgm_sep` 三个独立 GIN：plate 16MB / section 5.1MB / center 4.2MB | 合计约 25MB（约 0.48× heap） |
 | `t_combo` 5 列组合 GIN（section_id, center_id, plate/section/center trgm） | 30MB |
 | `t_bigm` 三个独立 GIN：plate 8.8MB / section 4.9MB / center 4.1MB | 合计约 17.9MB |
-| B-tree `(plate text_pattern_ops, pay_time)` | 19MB |
+| B-tree `(plate text_pattern_ops, 时间列)`（样本列 `pay_time`，对应真实 `transtime`/`snapshottime`/`entime`） | 19MB |
 
 > 注意：短且重复的中文字段上，trgm GIN 实测约 0.48× heap，并非固定“2–5× heap”；长文本/高唯一值时才会接近 2–5×。不能凭经验公式，必须在生产样本上量。
 
@@ -210,8 +309,8 @@ LEFT JOIN jl_data01.dim_org dor ON dor.org_id = COALESCE(dt.org_id, dg.org_id)
 
 **结论**：
 - pg_trgm **只对 ≥3 字符的包含式模糊有效**；1–2 字符会退化成全索引扫描+recheck，比顺序扫描更慢。必须在前端/网关层限制或路由：1–2 字符走前缀/后缀 B-tree（如 `plate LIKE '赣A%'`、`right(plate,4)`）或 pg_bigm，不能送 trgm。
-- 3–6 字符短车牌片段是现有代码真实存在的查询（`QueryValidationService` 把 2–6 位车牌判为模糊；`UnifiedQueryService` ES 路径 3–6 字符走 ngram）；因此 pg_trgm 对 `plate` 有明确价值，但只应作用在**热分区**，且只保留**一个组合 GIN**（不是每字段一个）。
-- 组合 GIN 的等值前导列必须选**高选择性**列（如 `gantry_id`/`section_id` 如果取值足够多）；实测把 8 个取值的 `section_id/center_id` 放进 GIN，会让 21 行查询读 707 个缓冲页、22ms，比单列 center GIN 的 12 页/14ms 更差。低基数等值条件应留给 B-tree `(section_id, pay_time)` 或部分索引。
+- 3–6 字符短车牌片段是当前页面的真实输入（`vehicleplate`/`platenumber`/`carNo` 是自由文本，ES 路径部分车牌 ≥2 字符走 ngram；`QueryValidationService` 把 2–6 位车牌判为模糊）；因此 pg_trgm 对 `plate` 有明确价值，但只应作用在**热分区**，且当前三页面只需**单列 `plate gin_trgm_ops`**（不是每字段一个；组合 GIN 仅统一查询 API 同时传名称时再评估）。
+- 组合 GIN 的等值前导列必须选**高选择性**列（如 `gantry_id`/`section_id` 如果取值足够多）；实测把 8 个取值的 `section_id/center_id` 放进 GIN，会让 21 行查询读 707 个缓冲页、22ms，比单列 center GIN 的 12 页/14ms 更差。当前页面的 `sectionCodeStr`/`code` 是编码集合，应走 B-tree `(gantry_id, time)`/`(section_id, time)` 或下推，不要放进 GIN。
 - `work_mem` 不是 GIN 短模式的解药：64kB 时出现 `lossy=5693` 页（72.9ms），调到 16MB 后 bitmap 精确（exact=6671）但耗时 139ms；`work_mem` 只影响位图是否 lossy、排序/哈希是否落盘，不能修复 1–2 字符语义退化。
 - `gin_pending_list_limit` 默认 4MB 在 100M/日写入下会频繁 flush；实测 64MB 把 20k 单行写入的 max 从 33.6ms 降到 18.7ms、>20ms 语句从 4 降到 0。应按索引设置 `WITH (gin_pending_list_limit = 65536)`，并监控 pending list 对查询的额外扫描（清理前查询慢 0.4–0.7ms）。
 
@@ -235,7 +334,7 @@ LEFT JOIN jl_data01.dim_org dor ON dor.org_id = COALESCE(dt.org_id, dg.org_id)
 - 可用性：不是 PostgreSQL core contrib，本次在 PG16 源码编译成功；目标 openGauss 7 是否支持需实测确认。
 
 **结论**：
-- 对 `plate` 字段，如果“任意 2 字子串”是高频核心查询，pg_bigm 相对 pg_trgm 的 1–2 字符优势**成立且明显**；但更优先的做法是识别查询形态：车牌 1–2 字大多其实是**前缀**（省简称/省+字母，如 `赣A`）或**后 2 位**，前者用 `(plate text_pattern_ops, pay_time)` B-tree（实测 0.64ms、42 buffers），后者可用生成列/表达式 B-tree；只有“中间任意 2 字”才需要 pg_bigm。
+- 对 `plate` 字段，如果“任意 2 字子串”是高频核心查询，pg_bigm 相对 pg_trgm 的 1–2 字符优势**成立且明显**；但更优先的做法是识别查询形态：车牌 1–2 字大多其实是**前缀**（省简称/省+字母，如 `赣A`）或**后 2 位**，前者用 `(plate text_pattern_ops, transtime/snapshottime/entime)` B-tree（实测 0.64ms、42 buffers），后者可用生成列/表达式 B-tree；只有“中间任意 2 字”才需要 pg_bigm。
 - 若选用 pg_bigm：所有车牌写入统一大写、查询只用 `LIKE`（不用 ILIKE）；它应作为**唯一**的模糊 GIN 取代 pg_trgm，而不是并存；同时确认目标库可安装、可升级、备份/恢复与只读副本都能加载该扩展。
 - 对 `section_name`/`org_name`：中文无大小写问题，但值来自万级维表，模糊应下推维表；在事实表上建 pg_bigm 没有必要。
 
@@ -247,7 +346,7 @@ LEFT JOIN jl_data01.dim_org dor ON dor.org_id = COALESCE(dt.org_id, dg.org_id)
 2. **写入吞吐量级**：给定 SuperScan 数据：306M 行 / 283GB，持续 670 rows/s，BM25 延迟 400ms。场景是 100M/日 = **1,157 rows/s 平均值**（峰值更高），已是 SuperScan 持续写入的 1.7×；而 306M 行只相当于本场景 **3.06 天**数据，3 年保留是 **1,095 亿行**（100M × 365 × 3）。把 BM25 索引放在 100M/日主写路径上，写入余量、WAL、vacuum、索引构建/合并都不可接受。
 3. **分区限制**（ParadeDB 官方文档 `docs/reference/indexing/partition-by.mdx`）：`partition_by` 仍是 Beta；索引分区边界在 `CREATE INDEX/REINDEX` 时建立，**新写入不会自动重平衡**，写入累积后查询性能会下降，需要 `REINDEX` 恢复；跨分区的查询/召回有边界。ParadeDB 的 JOIN pushdown 要求所有参与表都有 pg_search 索引且带 LIMIT，主表 + 维表 + 分区表组合会显著增加约束。跨分区 OR/JOIN 和 key_field 在分区间不唯一会导致匹配串扰；若使用，必须：
    - `key_field` 用全局唯一 ID（本仓 `big_id` 雪花 ID / 轨迹 `cid`），不能只用分区内局部序号；
-   - 查询必须带 `pay_time` 范围裁剪到单分区；跨分区用 `UNION ALL` 按分区合并，避免跨分区 OR/JOIN；
+   - 查询必须带 `transtime`/`snapshottime`/`entime` 范围裁剪到单分区；跨分区用 `UNION ALL` 按分区合并，避免跨分区 OR/JOIN；
    - 或把 pg_search 建在**非分区的只读副本/独立搜索表**上，由 CDC/Outbox 异步同步，不放在主写路径。
 4. **目标库兼容性**：ADR-058 目标库是 openGauss 7 分布式；pg_search 是 PostgreSQL 扩展（Rust 自定义访问方法），在 openGauss 7 上的可移植性未验证，不能作为主库方案。
 
@@ -266,10 +365,10 @@ LEFT JOIN jl_data01.dim_org dor ON dor.org_id = COALESCE(dt.org_id, dg.org_id)
 
 | 扩展 | 结论 | 用于哪个字段/场景 | 关键原因（证据） |
 |---|---|---|---|
-| **pg_trgm** | **用（条件）** | `plate` 的 3–6 字符任意子串；热分区；单个组合 GIN | 3 字符 0.47ms vs 顺序 32ms；1–2 字符退化 137–141ms；写 WAL 4.13×；2 亿 trail GIN 构建 382s |
+| **pg_trgm** | **用（条件）** | 当前页面唯一需要：`vehicleplate`/`platenumber`/`carNo` 的 3–6 字符任意子串；热分区；单列/单组合 GIN | 3 字符 0.47ms vs 顺序 32ms；1–2 字符退化 137–141ms；写 WAL 4.13×；2 亿 trail GIN 构建 382s |
 | **pg_bigm** | **条件使用** | 仅当 1–2 字任意子串是硬需求，且目标库可维护扩展；应替代而非并存 pg_trgm | 2 字符 3.97ms vs trgm 137ms；1 字符 15.6ms vs 141ms；仅 LIKE、102MB 限制、非 core contrib |
 | **pg_search** | **主表不用；只读层条件使用** | 需要 BM25 相关性/复杂全文时，建在只读副本/异步搜索表 | 列表按时间倒序非相关度；SuperScan 670 rows/s < 100M/日 1157 rows/s 均值；分区 Beta/不自动重平衡；openGauss 目标库兼容性未验证 |
-| **zhparser** | **主表不用；小表可选** | 小维表/长中文描述整词检索 | 词级 FTS 非子串；词典覆盖与自定义词典维护；写入 to_tsvector CPU/存储成本；当前名称在万级维表 |
+| **zhparser** | **主表不用；小表可选** | 小维表/长中文描述整词检索 | 词级 FTS 非子串；词典覆盖与自定义词典维护；写入 to_tsvector CPU/存储成本；当前页面路段/管理中心是编码下拉，根本不传名称 |
 
 ---
 
@@ -277,8 +376,8 @@ LEFT JOIN jl_data01.dim_org dor ON dor.org_id = COALESCE(dt.org_id, dg.org_id)
 
 ### 5.1 总体原则
 
-1. **名称模糊下推到万级维表**：`dim_section.section_name`、`dim_org.org_name`、`dim_toll.toll_name`、`dim_road.road_name` 只有万级以下；在这些小表上建 pg_trgm GIN（或直接 `LIKE`）成本可忽略，查询先得 `section_id`/`org_id`/`toll_id`，再在事实表上用**等值码**过滤。
-2. **事实表只保留必要的模糊索引**：`plate` 是唯一值得在 100M/日事实表上建 trgm/pg_bigm 的列；`section_name/management_center` 不在事实表上（见 §2），不要为了“三个字段都能模糊”把两个名称列反范式到 100M/日表上——这会增加每行存储与索引写入，且名称是低基数重复值，GIN 收益极低。
+1. **按当前页面真实条件设计**：三个页面实际只传“车牌自由文本 + 时间范围 + 路段/门架编码多选”，不传 `section_name/management_center`。路段 `sectionCode` 多选在 API 中已转成 `sectionList` 并下推为 `gantry_id`/`section_id` 等值集合（fee 经 `dim_gantry → dim_section`，snapshot 直接 `t.section_id`/`dg.section_id`）；门架 `code` 多选转成 `codeList` 下推为 `gantry_id` 等值。因此当前页面的 PG 侧不需要名称模糊索引，也不需要把名称反范式到事实表。
+2. **事实表只保留必要的模糊索引**：`plate` 是当前页面唯一值得在 100M/日事实表上建 trgm/pg_bigm 的列（前端 `vehicleplate`/`platenumber`/`carNo` 都是自由文本，而 legacy PG SQL 只做精确等值，ES 降级后部分车牌会查不到）。`section_name/management_center` 只存在于统一查询 API/展示 JOIN，若未来要支持名称模糊，走 `dim_section/dim_org/dim_toll/dim_road` 万级维表解析编码（可选小 GIN），不要反范式到事实表。
 3. **热分区建 GIN，冷分区不建**：按项目既有保留/路由口径（ADR-024/030），在线热窗（3–7 天，按业务秒级要求可放宽到 7–30 天）保留 GIN；更早月份保留 BRIN/B-tree，仅支持精确/码值过滤；包含式模糊走异步/离线（StarRocks/Trino/ES）并显式返回 `degrade=true`。3 年保留用月度分区管理，但**不是 36 个月都带 GIN**。
 4. **`fee_ext` 不进入搜索**：搜索主表命中 `big_id` 后按需回查 `fee_ext`；列表/导出不 JOIN 75 列扩展表（现有 Mapper 已如此设计）。
 5. **时间范围强制 + 分区裁剪**：所有查询必须带 `transtime`（fee）/`snapshottime`（snapshot）/`entime`（trail v3）范围；轨迹 v3 不能只带 `extime`，否则 `entime` 月分区无法裁剪。
@@ -297,11 +396,12 @@ LEFT JOIN jl_data01.dim_org dor ON dor.org_id = COALESCE(dt.org_id, dg.org_id)
 
 > 说明：PostgreSQL 16 实测 **分区父表不支持 `CREATE INDEX CONCURRENTLY`**（报错 `cannot create index on partitioned table "t_part" concurrently`）；正确做法是逐 leaf 分区 `CREATE INDEX CONCURRENTLY`，再在父表执行同定义 `CREATE INDEX` 自动挂载（实测 2 个子索引均 `indisvalid=t`）或 `ALTER INDEX parent ATTACH PARTITION child`。`REINDEX INDEX CONCURRENTLY` 在 PG16 分区父索引上实测成功。
 
-#### 5.3.1 维表（万级，一次性/低频）
+#### 5.3.1 维表（可选，仅统一查询 API 传名称时需要；当前三页面走编码下拉，可不建）
 
 ```sql
+-- 当前 feerecords/snapshotflow/轨迹页面只传 sectionCode/code 编码，不传名称；
+-- 以下仅用于 /api/v1/unified/{ds}/list 等传 sectionname/orgname/tollname/roadname 的入口。
 CREATE EXTENSION IF NOT EXISTS pg_trgm;
--- 小表模糊：查询名称 -> 得到编码；GIN 成本可忽略
 CREATE INDEX CONCURRENTLY IF NOT EXISTS ix_dim_section_name_trgm
   ON jl_data01.dim_section USING gin (section_name gin_trgm_ops);
 CREATE INDEX CONCURRENTLY IF NOT EXISTS ix_dim_org_name_trgm
@@ -331,14 +431,14 @@ CREATE INDEX CONCURRENTLY IF NOT EXISTS ix_fee_202612_time_brin
 CREATE UNIQUE INDEX CONCURRENTLY IF NOT EXISTS uq_fee_202612_cid
   ON jl_data01.ods_lwzxsfsj_fee_records_01_p202612 (cid) WHERE cid IS NOT NULL;
 
--- 4) 推荐方案 A：只对 plate 建一个 trgm GIN（section/org 名称走维表码值）
+-- 4) 当前页面方案：只对 plate 建一个 trgm GIN（sectionCode/code 走编码下推，不建名称 GIN）
 CREATE INDEX CONCURRENTLY IF NOT EXISTS ix_fee_202612_plate_trgm
   ON jl_data01.ods_lwzxsfsj_fee_records_01_p202612
   USING gin (plate gin_trgm_ops)
   WITH (gin_pending_list_limit = 65536);
 
--- 5) 若业务坚持“section_name/management_center 也在事实表上直接模糊”，
---    需先把 section_id/org_id（甚至 section_name/org_name）反范式到主表，然后：
+-- 5) 非当前页面路径：仅当未来统一查询 API 要求“名称也在事实表上直接模糊”时才考虑；
+--    需先把 section_name/org_name 反范式到主表，成本与写放大显著增加，当前三页面不触发：
 --    CREATE EXTENSION IF NOT EXISTS btree_gin;
 --    CREATE INDEX CONCURRENTLY IF NOT EXISTS ix_fee_202612_fuzzy_gin
 --      ON jl_data01.ods_lwzxsfsj_fee_records_01_p202612
@@ -378,11 +478,13 @@ CREATE INDEX CONCURRENTLY IF NOT EXISTS ix_snap_202612_org_time
 CREATE INDEX CONCURRENTLY IF NOT EXISTS ix_snap_202612_time_brin
   ON jl_data01.ods_rt_szdn_snapshot_flow_addcode_p202612
   USING brin (snapshottime) WITH (pages_per_range = 32);
+-- 当前页面只需 platenumber 的 plate 模糊；sectionCode/code 走 section_id/gantry_id 下推
 CREATE INDEX CONCURRENTLY IF NOT EXISTS ix_snap_202612_plate_trgm
   ON jl_data01.ods_rt_szdn_snapshot_flow_addcode_p202612
   USING gin (plate gin_trgm_ops)
   WITH (gin_pending_list_limit = 65536);
--- 方案 B（直接三字段模糊时）：
+-- 非当前页面路径（当前页面只有 platenumber 车牌 + sectionCode/code 编码，不传 section_name/org_name）：
+-- 若未来统一查询 API 要求直接名称模糊，再按方案 B 反范式后建：
 -- CREATE INDEX ... USING gin (gantry_id, plate gin_trgm_ops, section_name gin_trgm_ops, org_name gin_trgm_ops) WITH (gin_pending_list_limit = 65536);
 ```
 
@@ -431,99 +533,142 @@ CREATE INDEX CONCURRENTLY IF NOT EXISTS ix_fee_202612_plate_bigm
 | `autovacuum` | 保持开启；按表设置 insert/analyze 阈值；热分区低峰 `VACUUM (ANALYZE)`；旧分区 `VACUUM (FREEZE)` | GIN pending list 需要 VACUUM/`gin_clean_pending_list` 清理；仓库 2 亿表全量 VACUUM 702s 被取消，改用 COPY FREEZE + ANALYZE；不能关 autovacuum。 |
 | `max_parallel_maintenance_workers` | 2–3（与并发构建匹配） | 建索引并行度；仓库实测 GIN 单 worker、3 连接并发最稳。 |
 
-### 5.5 查询模板（必须与索引表达式完全一致）
+### 5.5 查询模板（按前端当前页面字段与后端字段）
 
-> 约定：车牌入库统一大写；若历史数据混合大小写，则索引和查询统一用 `upper(plate)`（`((upper(plate)) text_pattern_ops)` / `gin_trgm_ops`），**不能一边建 `plate` 索引一边查 `upper(plate)`**。用户输入中的 `%`、`_`、`\` 必须转义并 `ESCAPE '\'`（参考 `UnifiedQueryService.likePattern`）。参数绑定建议由应用拼好完整 pattern 传入（如 `$3 = '%123%'`），避免 `LIKE '%' || $3 || '%'` 在 generic plan 下无法提取 trigram。
+> 约定：以下入参名直接对应前端 `queryParams` / 后端 DTO 字段（见 §3）。车牌入库统一大写；若历史数据混合大小写，则索引和查询统一用 `upper(plate)`，不能一边建 `plate` 索引一边查 `upper(plate)`。用户输入中的 `%`、`_`、`\` 必须转义并 `ESCAPE '\'`；参数绑定由应用拼好完整 pattern 传入（如 `$6 = '%123%'`），避免 generic plan 无法提取 trigram。车牌按输入形态分流（**不要用 `plate = $1 OR plate LIKE $2` 的 OR 写法**）：
+> - 完整车牌（7–8 位，如 `赣A12345`）：`t.plate = $plate`；
+> - 前缀（1–2 位省/省+字母，如 `赣A`）：`t.plate LIKE '赣A%'`，走 `(plate text_pattern_ops, time)` B-tree；
+> - 3–6 位任意子串（如 `1234`/`A123`）：`t.plate LIKE '%1234%'`，走热分区 `plate gin_trgm_ops`；
+> - 1–2 位非前缀子串：不送 trgm（实测退化），走后 4 位表达式 B-tree（`right(plate,4)`）或 pg_bigm；仍不满足则在前端提示至少 2/3 位。
 
-#### 模板 1：收费流水（推荐方案 A：名称先查维表，事实表用码值）
+#### 模板 1：收费流水页（`feerecords/index.vue`：`vehicleplate` + `inApplyTime1/2` + `sectionCodeStr` + `code`）
 
 ```sql
--- 1) 名称模糊 -> 编码（万级维表，pg_trgm GIN 或简单 LIKE 均可；limit 防止全表返回）
-SELECT section_id FROM jl_data01.dim_section
-WHERE section_name LIKE $1 ESCAPE '\' LIMIT 200;          -- $1 = '%昌九%'
-SELECT org_id FROM jl_data01.dim_org
-WHERE org_name LIKE $2 ESCAPE '\' LIMIT 200;              -- $2 = '%吉安东%'
-
--- 2) 事实表：时间范围 + 码值下推 + 车牌匹配 + 时间倒序
+-- 前端字段 -> 绑定变量：
+--   vehicleplate  -> $3（完整车牌）/ $6（LIKE pattern，应用按输入长度分流）
+--   inApplyTime1/2 -> $1 / $2（前端默认当天 00:00~now；后端空值默认近7天、最大365天；前端限制≤6个月）
+--   sectionCodeStr -> 拆成 section_code[] -> $4
+--   code          -> 拆成 gantry_code[]  -> $5
+--   pageNum/pageSize -> $7 / $8（TrafficQueryContract: pageSize<=100, pageNum*pageSize<=10000）
 SELECT t.big_id, t.transtime, t.plate, t.gantry_id, t.fee, t.pay_fee
 FROM jl_data01.ods_lwzxsfsj_fee_records_01 t
-WHERE t.transtime >= $3 AND t.transtime < $4                -- 必带，驱动月分区裁剪
-  AND t.gantry_id IN (
+WHERE t.transtime >= $1::timestamp
+  AND t.transtime <= $2::timestamp
+  -- sectionCodeStr 下推：fee 表无 section_id，经 dim_gantry -> dim_section 折成 gantry_id
+  AND (cardinality($4::text[]) = 0 OR t.gantry_id IN (
         SELECT g.gantry_id FROM jl_data01.dim_gantry g
-        WHERE g.section_id = ANY($5)                        -- 上一步得到的 section_id[]
-      )
-  AND EXISTS (
-        SELECT 1 FROM jl_data01.dim_gantry g2
-        JOIN jl_data01.dim_toll dt ON dt.toll_id = COALESCE(t.entry_station_id, g2.toll_id)
-        WHERE g2.gantry_id = t.gantry_id AND COALESCE(dt.org_id, g2.org_id) = ANY($6)
-      )                                                     -- 或预先把 org 条件也折成 gantry_id 集合
-  AND t.plate LIKE $7 ESCAPE '\'                            -- 精确 '赣A12345' / 前缀 '赣A%' / 3–6 子串 '%123%'
+        WHERE g.section_id IN (
+          SELECT s.section_id FROM jl_data01.dim_section s WHERE s.section_code = ANY($4)
+        )))
+  -- code 下推：门架编码多选 -> gantry_id 集合
+  AND (cardinality($5::text[]) = 0 OR t.gantry_id IN (
+        SELECT g.gantry_id FROM jl_data01.dim_gantry g WHERE g.gantry_code = ANY($5)))
+  -- 车牌按输入形态选一条（完整用 =，前缀用 '赣A%'，3–6 子串用 '%...%'）
+  AND t.plate LIKE $6 ESCAPE '\'
 ORDER BY t.transtime DESC
-LIMIT $8;
+LIMIT $7 OFFSET $8;
 ```
 
-简化写法：先把 `section_id[]` 与 `org_id[]` 折成 `gantry_id[]` 集合（`dim_gantry` 是万级表，一次查完），事实表只留一个 `t.gantry_id = ANY($gantry_ids)`，与现有 `sectionCodeStr` 下推一致（实测 277s→0.097s）。
+说明：当前 API `listLegacy` 的 `sectionCodeStr`/`code` 下推与上述等价（fee mapper L463-487）；`type=2` 在当前 SQL 中不参与过滤（`code` 已限定为门架选项）。实测该 `section`/`gantry_id` 下推把 50M 导出从 277.0s 降到 0.097s（`docs/flink/57` §3.3）。
 
-#### 模板 2：收费流水（方案 B：三个中文列直接模糊，仅在反范式后）
-
-```sql
-SELECT t.big_id, t.transtime, t.plate, t.section_name, t.org_name
-FROM jl_data01.ods_lwzxsfsj_fee_records_01 t
-WHERE t.transtime >= $1 AND t.transtime < $2
-  AND t.gantry_id = $3                    -- 与组合 GIN 前导等值列一致
-  AND t.plate LIKE $4 ESCAPE '\'
-  AND t.section_name LIKE $5 ESCAPE '\'
-  AND t.org_name LIKE $6 ESCAPE '\'
-ORDER BY t.transtime DESC
-LIMIT $7;
-```
-
-#### 模板 3：门架抓拍（`section_id/org_id` 已在事实表，无需 join 即可过滤）
+#### 模板 2：门架抓拍页（`snapshotflow/index.vue`：`platenumber` + `applyTime1/2` + `sectionCodeStr` + `code`）
 
 ```sql
-SELECT t.big_id, t.snapshottime, t.plate, t.section_id, t.org_id, t.gantry_id
+-- 前端字段 -> 绑定变量：
+--   platenumber   -> $3（完整车牌）/ $6（LIKE pattern）
+--   applyTime1/2  -> $1 / $2（前端默认当天 00:00~now，限制≤6个月；后端默认近7天、最大365天）
+--   sectionCodeStr -> $4（section_code[]）
+--   code          -> $5（gantry_code[]）
+SELECT t.big_id, t.snapshottime, t.plate, t.section_id, t.gantry_id
 FROM jl_data01.ods_rt_szdn_snapshot_flow_addcode t
-WHERE t.snapshottime >= $1 AND t.snapshottime < $2
-  AND t.section_id = ANY($3)
-  AND t.org_id = ANY($4)
-  AND t.plate LIKE $5 ESCAPE '\'
+LEFT JOIN jl_data01.dim_gantry dg ON dg.gantry_id = t.gantry_id
+WHERE t.snapshottime >= $1::timestamp
+  AND t.snapshottime <= $2::timestamp
+  -- 与 API mapper 等价：COALESCE(t.section_id, dg.section_id) 命中路段
+  AND (cardinality($4::text[]) = 0 OR t.section_id IN (
+        SELECT s.section_id FROM jl_data01.dim_section s WHERE s.section_code = ANY($4))
+       OR (t.section_id IS NULL AND dg.section_id IN (
+        SELECT s.section_id FROM jl_data01.dim_section s WHERE s.section_code = ANY($4))))
+  AND (cardinality($5::text[]) = 0 OR t.gantry_id IN (
+        SELECT g.gantry_id FROM jl_data01.dim_gantry g WHERE g.gantry_code = ANY($5)))
+  AND t.plate LIKE $6 ESCAPE '\'
 ORDER BY t.snapshottime DESC
-LIMIT $6;
+LIMIT $7 OFFSET $8;
 ```
 
-#### 模板 4：轨迹 v3（必须带 `entime` 裁剪分区；`extime` 只做展示排序/过滤）
+说明：当前页面没有 `sectionName/orgName` 条件；若统一查询 API 传 `orgname`，snapshot 表有 `org_id`，解析为 `org_id[]` 后直接 `AND t.org_id = ANY($org_ids)`，无需 JOIN。`type=2` 同样不参与当前 SQL。
+
+#### 模板 3：轨迹页（`routeinfo/index.vue`、`cartrackinfo/index-car.vue`、`suspicious/historicalTrajectory.vue`：`carNo` + `applyTime1/2`）
 
 ```sql
+-- 前端字段 -> 绑定变量：
+--   carNo        -> $3（routeinfo 传 carNo/plateKey；cartrackinfo 由父组件传 carNo；空值 apiFirst 直接返回空页）
+--   applyTime1/2 -> $1 / $2（当前 API 将时间映射到 extime；routeinfo 结束≤开始+31天；cartrackinfo 默认近3个月/≤6个月；historicalTrajectory ≤31天）
+-- v3 分区键是 entime：为了既保留当前“通行时间=extime”语义又裁剪月分区，
+-- 需要把 entime 下界按最大轨迹跨度回退（$1 - max_span，例如 7 天，需业务确认）；
+-- 若业务改为“入口时间”语义，可直接用 $1/$2 作为 entime 范围。
+WITH bounds AS (
+  SELECT $1::timestamp AS t_start,
+         $2::timestamp AS t_end,
+         ($1::timestamp - interval '7 days') AS e_start
+)
+SELECT t.cid, t.entime, t.extime, t.plate, t.en_station_id, t.ex_station_id, t.version_no
+FROM jl_data01.zdata_trail_fitting t, bounds b
+WHERE t.entime >= b.e_start AND t.entime < b.t_end   -- 驱动 v3 entime 月分区裁剪
+  AND t.extime >= b.t_start AND t.extime <= b.t_end  -- 保留当前页面 extime 语义
+  AND t.plate LIKE $3 ESCAPE '\'                     -- 完整/前缀/3–6 子串按长度分流
+ORDER BY t.extime DESC, t.cid DESC
+LIMIT $4 OFFSET $5;
+```
+
+说明：当前 ES 路径 `TrafficTable.TRAIL.timeField = extime`，legacy `getHistoryTrail` 与 `TrailPointLoader` 也都只过滤 `extime`；v3 切读后这些查询无法裁剪 `entime` 分区。上模板是 PG 侧修正：`entime` 范围用于分区裁剪，`extime` 范围用于业务语义；若无法确认最大轨迹跨度，则退化为不裁剪并接受扫描全部月分区，或改读路径/改业务时间为 `entime`。
+
+#### 模板 4：直查拟合入口（`/base/fitting/list`，当前前端无页面调用）
+
+```sql
+-- 后端 ZdataTrailFittingController.list(ZdataTrailFitting) -> TrafficApiClient.trailFittingPage：
+--   envehicleid -> $3；entime -> startTime($1)；extime -> endTime($2)
+-- API selectZdataTrailFittingList 实际把 startTime/endTime 都过滤 t.extime；
+-- envehicleid 7–10 字符精确，否则 LIKE '%...%'
 SELECT t.cid, t.entime, t.extime, t.plate, t.en_station_id, t.ex_station_id, t.version_no
 FROM jl_data01.zdata_trail_fitting t
-WHERE t.entime >= $1 AND t.entime < $2          -- v3 分区键，必带
-  AND t.plate LIKE $3 ESCAPE '\'                -- 完整车牌走 (plate, entime) 精确/前缀
+WHERE t.extime >= $1::timestamp
+  AND t.extime <= $2::timestamp
+  AND (t.plate = $3 OR t.plate LIKE $4 ESCAPE '\')
 ORDER BY t.extime DESC
-LIMIT $4;
+LIMIT $5 OFFSET $6;
 ```
 
-#### 模板 5：车牌前缀/全车牌/后 4 位（不走 trgm 的快速路径）
+风险提示：`trailFittingPage` 把 `entime` 放到 `startTime`、`extime` 放到 `endTime`，API mapper 却拿 `startTime` 和 `endTime` 都去比较 `t.extime`（`ZdataTrailFittingMapper.xml` L96-97）；若调用方按字段名传 `entime` 期望按入口时间过滤，实际会按 `extime` 比较。当前前端未调用该入口；启用前需把契约改为显式 `startTime/endTime` 或分别比较 `entime/extime`。另外该 mapper 的短片段 `LIKE` 无最小长度，1 字符会打到 trgm，需在入口补 ≥2/3 字符校验。
+
+#### 模板 5：车牌前缀/全车牌/后 4 位（三个页面通用快速路径）
 
 ```sql
+-- 以收费流水为例（snapshot 把 transtime 换成 snapshottime，轨迹把 transtime 换成 entime/extime）：
+-- 全车牌：前端 vehicleplate/platenumber/carNo 为完整 7–8 位 -> 等值 + 时间
+SELECT ... FROM jl_data01.ods_lwzxsfsj_fee_records_01
+WHERE transtime >= $1::timestamp AND transtime <= $2::timestamp
+  AND plate = $3
+ORDER BY transtime DESC LIMIT $4 OFFSET $5;
+
 -- 前缀：赣A -> 走 (plate text_pattern_ops, transtime) B-tree；实测 0.64ms / 42 buffers
 SELECT ... FROM jl_data01.ods_lwzxsfsj_fee_records_01
-WHERE transtime >= $1 AND transtime < $2 AND plate LIKE '赣A%'
-ORDER BY transtime DESC LIMIT 50;
-
--- 全车牌：走 (plate, transtime) 等值 + 时间
-SELECT ... FROM jl_data01.ods_lwzxsfsj_fee_records_01
-WHERE transtime >= $1 AND transtime < $2 AND plate = '赣A12345'
-ORDER BY transtime DESC LIMIT 50;
+WHERE transtime >= $1::timestamp AND transtime <= $2::timestamp
+  AND plate LIKE '赣A%'
+ORDER BY transtime DESC LIMIT $4 OFFSET $5;
 
 -- 后 4 位：表达式 B-tree（或加生成列 plate_tail4 并建 (plate_tail4, transtime)）
 SELECT ... FROM jl_data01.ods_lwzxsfsj_fee_records_01
-WHERE transtime >= $1 AND transtime < $2 AND right(plate,4) = '1234'
-ORDER BY transtime DESC LIMIT 50;
+WHERE transtime >= $1::timestamp AND transtime <= $2::timestamp
+  AND right(plate,4) = $3
+ORDER BY transtime DESC LIMIT $4 OFFSET $5;
 ```
 
-#### 模板 6：详情/扩展（搜索命中 `big_id` 后再回查，不参与模糊）
+#### 模板 6：收费流水详情/扩展（列表命中 `big_id` 后再回查，不参与模糊）
 
 ```sql
+-- 列表 SELECT 不取 fee_ext 74 列（API Mapper 的 selectOdsLwzxsfsjFeeRecords01ListVo）；
+-- 详情按 big_id 回查扩展字段（对应后端 /base/feerecords/{bigId}）
 SELECT ... FROM jl_data01.ods_lwzxsfsj_fee_records_01 t
 LEFT JOIN jl_data01.ods_lwzxsfsj_fee_records_01_ext e ON e.big_id = t.big_id
 WHERE t.big_id = $1;
@@ -545,15 +690,15 @@ WHERE t.big_id = $1;
 | `gin_pending_list_limit` 调大 | 写入 p99 尖刺、pending flush 频繁 | 热分区索引从 64MB 调至 128MB（`ALTER INDEX ... SET`） | 查询扫 pending list 变慢；单次 flush 变大；需配合低峰 `gin_clean_pending_list` |
 | 关闭 GIN 批量装载 | 月分区大批导入/回填 | 导入前在目标分区不建 GIN（或先 `DROP INDEX`），用 COPY 装载，再 `CREATE INDEX CONCURRENTLY`（或子分区并发建后 attach） | 导入窗口内该分区模糊查询降级；需业务确认窗口 |
 | 热/冷分层 | 数据超过热窗 | 仅热分区保留 GIN；旧月分区只留 BRIN/B-tree；旧数据模糊走异步/离线 | 旧数据查询返回 `degrade=true`/异步任务；符合 ADR-030 |
-| 按字段收窄 | 写入压力超预算 | 只保留 `plate` 的 GIN；`section_name/org_name` 改用维表码值；若已建三字段 GIN，可先停用/删除后两列 GIN | 名称自由文本模糊退化为码表模糊；`plate` 仍可用 |
+| 按字段收窄 | 写入压力超预算 | 当前页面本来就只需保留 `plate` 的 GIN（`vehicleplate`/`platenumber`/`carNo`）；若统一查询 API 曾为 `section_name/org_name` 建 GIN，可先停用/删除 | 名称自由文本模糊退化为维表码值/ES；当前三页面的 `plate` 查询仍可用 |
 | 禁用 `fastupdate=off` | 不推荐 | 仅在极端“写入延迟必须完全可预测”且能承受 WAL 13× 时评估 | 实测 WAL 9552 B/行，写放大不可接受 |
 | 直接停模糊功能 | 故障兜底 | 应用开关把模糊查询路由到精确/码值查询或异步任务，返回降级标识 | 保住写入与精确查询；需前端提示 |
 
 ### 5.8 验收清单（与交付目标逐条对应）
 
-1. **扩展/字段判定**：pg_trgm 用于 `plate` 3–6 字符子串（热分区）；pg_bigm 仅在 1–2 字任意子串硬需求时替代 pg_trgm；pg_search 只在只读/异步层；zhparser 不在主表。见 §4.6。
+1. **扩展/字段判定**：按当前页面实际字段，pg_trgm 只用于 `plate`（`vehicleplate`/`platenumber`/`carNo`）的 3–6 字符子串（热分区）；pg_bigm 仅在 1–2 字任意子串硬需求时替代 pg_trgm；pg_search 只在只读/异步层；zhparser 不在主表。见 §3、§4.6。
 2. **DDL 可执行**：§5.3 的 `CREATE INDEX CONCURRENTLY` 可在 PG16/目标库执行；分区父表 `CONCURRENTLY` 限制已规避（逐 leaf + attach）。
-3. **查询模板命中索引**：对模板 1–5 执行 `EXPLAIN (ANALYZE, BUFFERS)`，热分区计划出现 `Bitmap Index Scan on ..._plate_trgm` 或 `Index Scan/Index Only Scan on ..._plate_time`，出现分区裁剪，无热分区 `Seq Scan`；1–2 字符查询不得出现 trgm `Bitmap Index Scan` 全量+recheck。
+3. **查询模板命中索引**：按 §5.5 模板 1–5（分别对应 `feerecords` 的 `vehicleplate/inApplyTime1/2/sectionCodeStr/code`、`snapshotflow` 的 `platenumber/applyTime1/2/sectionCodeStr/code`、轨迹页的 `carNo/applyTime1/2`）执行 `EXPLAIN (ANALYZE, BUFFERS)`，热分区计划出现 `Bitmap Index Scan on ..._plate_trgm` 或 `Index Scan/Index Only Scan on ..._plate_time`，出现分区裁剪，无热分区 `Seq Scan`；1–2 字符查询不得出现 trgm `Bitmap Index Scan` 全量+recheck；legacy PG 路径下部分车牌不再因 `plate =` 精确等值返回 0。
 4. **写入优先**：压测 p99/p99.9 写入延迟满足 SLO；pending flush 尖刺可观测；`gin_pending_list_limit=64MB` 生效；批量导入路径可关闭/延后 GIN。
 5. **冷热降级**：旧分区无 GIN；模糊查询旧分区走异步/离线并返回降级标识；`fee_ext` 不参与搜索 JOIN。
 6. **规模与运维**：月度分区预建/归档/DROP 流程演练；REINDEX CONCURRENTLY 演练；索引数量/体积/写放大记录（项目约束每表 ≤6 索引、写放大 ≤1.8× 需要按实测核对）。
@@ -595,7 +740,12 @@ python3 scripts/extra_test.py                                       # fastupdate
 - `car-monit-api/docs/unified-platform/v1.0/{11-架构复核与决策记录,12-v3架构演进与兼容迁移,03-数据库设计}.md`
 - `car-monit-api/docs/flink/{56,57,60,71}-*.md`
 - `car-monit-api/pro-business-api/.../mapper/xml/{OdsLwzxsfsjFeeRecords01Mapper,ZdataTrailFittingMapper,OdsRtSzdnSnapshotFlowAddcodeMapper}.xml`
-- `car-monit-front-new/src/views/base/feerecords/index.vue`
+- `car-monit-front-new/src/views/base/feerecords/index.vue`（车牌 `vehicleplate`、`inApplyTime1/2`、`sectionCode`/`type`/`code`）
+- `car-monit-front-new/src/views/base/snapshotflow/index.vue`（车牌 `platenumber`、`applyTime1/2`、`sectionCode`/`type`/`code`）
+- `car-monit-front-new/src/views/manager/routeinfo/index.vue`、`src/views/manager/cartrackinfo/index-car.vue`、`src/views/manager/suspicious/historicalTrajectory.vue`（轨迹页 `carNo`/`plateKey`、`applyTime1/2`）
+- `car-monit-backend/ruoyi-admin/src/main/java/com/ruoyi/web/controller/base/{OdsLwzxsfsjFeeRecords01Controller,OdsRtSzdnSnapshotFlowAddcodeController,ZdataTrailFittingController}.java`、`.../controller/manager/CarTrackInfoController.java`
+- `car-monit-backend/ruoyi-system/src/main/java/com/ruoyi/integration/api/{TrafficApiClient,TrafficQueryContract}.java`、`.../domain/{OdsLwzxsfsjFeeRecords01,OdsRtSzdnSnapshotFlowAddcode,ZdataTrailFitting,ZdataTrailTracks,CarParaVO}.java`
+- `car-monit-api/pro-business-api/.../service/v3/query/{TrafficListFacade,TrafficSearchService,TrailPointLoader}.java`、`.../service/v3/model/TrafficTable.java`、`.../controller/{InternalTrafficQueryController,SysUtilController}.java`
 - `car-monit-backend/ruoyi-admin/src/main/resources/application-druid.yml`、`docs/pg-migration/01-MySQL8到PostgreSQL18.7迁移实施与踩坑记录.md`
 
 **未实机项**：pg_search（ParadeDB）未在本机安装/压测，其写入/分区结论依据给定 SuperScan 数据与 ParadeDB 官方文档；zhparser 未安装（依据 README 与语义）；openGauss 7 目标库扩展兼容性未实机（本机为 PG16.16）。这些边界已在正文标注，不把推断当作实测。
