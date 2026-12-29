@@ -47,6 +47,16 @@ WSL 挂载 Windows D 盘为 `9p/drvfs`（`trans=fd, cache=0x5`），实测（202
 - **运行日志**：`/srv/car-monit/logs/backend/backend-prod.log`、`/srv/car-monit/logs/api/api-prod.log`（systemd 追加写本地 ext4）；
 - **兼容旧路径**：`D:\work\runtime-logs` 作为指向本目录的 junction，保持旧 Windows 命令可访问，且不再存在无 git 管理的第二份数据。
 
+### 3.1 精简 rsync 与 Flink / Lakehouse 运行路径
+
+- backend/API Maven staging 已改为模块白名单（只同步 Maven 必需文件，`--delete-excluded` 清旧文件，构建后清理 target）：
+  `/srv/car-monit/build/backend` 473MB/9993 files → **7.2MB/932 files**；
+  `/srv/car-monit/build/api` 779MB/25080 files → **3.6MB/438 files**。
+- build 目录只做构建、不运行；Flink/Lakehouse 采用同一分层：
+  - Flink：build `/srv/car-monit/build/flink`（3.6MB/242 files），runtime `/srv/car-monit/runtime/flink`（8 个模块 jar、archive-classes、archive.cp、运维脚本），logs `/srv/car-monit/logs/flink`；`/srv/car-monit/flink-deploy` 已改为指向 runtime/flink 的兼容链接；脚本位于 API 仓库 `car-monit-flink/scripts/wsl/`（`build-flink.sh`/`start-flink-job.sh`/`stop-flink-job.sh`/`run-produce.sh`/`collect-evidence.sh`/`run-iceberg-archive.sh`）。Flink 无 systemd unit，按需脚本启动。
+  - Lakehouse（Iceberg）：build `/srv/car-monit/build/lakehouse`（844KB/59 files），runtime `/srv/car-monit/runtime/lakehouse`（wheel + compose 构建上下文）；脚本 `car-monit-lakehouse/scripts/wsl-build-deploy.sh`（默认只构建部署，可 `--docker` 构建镜像；Docker Compose project `lakehouse`，容器 `lakehouse-kafka/minio/postgres/iceberg-rest/ingest/api`，无 systemd unit）。
+  - 详细单元清单与脚本说明见 API 仓库 `docs/flink/72-WSL本地构建部署改造与单元清单-20261229.md` 及 backend `docs/jdk-migration/09-build-staging-and-flink-lakehouse.md`。
+
 ## 4. 常用入口脚本
 
 - `backend-boot4-jdk21/build-backend-jdk21.sh [--skip-tests]`：本地 ext4 构建 + 回写/部署 jar；

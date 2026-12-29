@@ -22,6 +22,13 @@
 > **runtime-logs 统一管理**：唯一 git 管理目录为 `D:\work\IdeaProjects\car-monit-backend-new\runtime-logs`；
 > `D:\work\runtime-logs` 为指向该目录的 Windows junction，API 仓库原 `runtime-logs` 历史文件已迁入 `runtime-logs/api/`；
 > 合并/忽略规则与 I/O 基准见 `runtime-logs/README.md`。
+>
+> **构建 staging 与 Flink/Iceberg**：`/srv/car-monit/build/{backend,api,flink,lakehouse}` 仅放精简源码用于构建
+> （backend 7.2MB/932 文件、api 3.6MB/438 文件、flink 3.6MB/242 文件、lakehouse 844KB/59 文件），不用于运行；
+> Flink 运行归档在 `/srv/car-monit/runtime/flink`、日志 `/srv/car-monit/logs/flink`，`/srv/car-monit/flink-deploy`
+> 为指向 runtime/flink 的兼容链接；Flink 与 Iceberg/Lakehouse 无 systemd 单元，Flink 为手动脚本管理的
+> `flink-trail-job` MiniCluster 进程，Lakehouse 为 Docker Compose project `lakehouse`（容器 `lakehouse-ingest/api/iceberg-rest/postgres/kafka/minio`）。
+> 详见 `docs/jdk-migration/09-build-staging-and-flink-lakehouse.md` 与 API 仓库 `docs/flink/72-WSL本地构建部署改造与单元清单-20261229.md`。
 
 ## 1. 系统与资源
 

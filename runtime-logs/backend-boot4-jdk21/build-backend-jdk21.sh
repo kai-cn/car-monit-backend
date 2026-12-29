@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
 # @description 使用 JDK 21 构建 car-monit-backend（Spring Boot 4.1.2）完整可执行 jar：
-#              Windows 仓库（/mnt/d）作为唯一源码；先 rsync 到 WSL 本地 ext4 构建目录再 Maven 编译，
-#              避免在 9p/drvfs 上跑 Maven/大量小文件 I/O；产物回写 Windows 仓库 target 并部署到
-#              WSL 本地运行目录 /srv/car-monit/runtime/backend。
+#              Windows 仓库（/mnt/d）作为唯一源码；仅把 Maven 必需模块 rsync 到 WSL 本地 ext4
+#              构建目录再编译（不复制多语言子工程/文档/历史日志），避免 9p I/O 与 build 目录膨胀；
+#              构建只产出 jar，运行由 systemd 从 /srv/car-monit/runtime/backend 读取，不在 build 目录运行。
 # @author Tencent Hunyuan Hy
-# @date 2026-12-29 13:25:00
+# @date 2026-12-29 14:30:00
 # @usage bash runtime-logs/backend-boot4-jdk21/build-backend-jdk21.sh [--skip-tests]
 # @dependencies JDK 21、Maven 3.6.3+、rsync、python3
-# @sideEffect 更新 /srv/car-monit/build/backend 构建缓存、Windows 仓库 target jar 与 /srv/car-monit/runtime/backend jar
+# @sideEffect 更新 /srv/car-monit/build/backend（仅 Maven 源码）、Windows 仓库 target jar 与 /srv/car-monit/runtime/backend jar
 set -euo pipefail
 
 ROOT_B="${ROOT_B:-/mnt/d/work/IdeaProjects/car-monit-backend-new}"
@@ -27,10 +27,14 @@ export JAVA_HOME
 export PATH="$JAVA_HOME/bin:$PATH"
 mkdir -p "$BUILD_ROOT" "$(dirname "$RUNTIME_JAR")" "$(dirname "$LOG")" "$(dirname "$REPO_JAR")"
 
-# 仓库 -> WSL 本地构建缓存（不含 .git/target/runtime-logs/docs，避免 9p 上跑 Maven）
-rsync -a --delete \
-  --exclude='.git' --exclude='target' --exclude='runtime-logs' --exclude='docs' \
-  --exclude='.idea' --exclude='*.iml' \
+# 只同步 Maven reactor 必需模块（pom.xml + ruoyi-* + dws-worker），无关多语言目录/文档/日志不入 staging
+rsync -a --delete --delete-excluded \
+  --exclude='target' --exclude='*.iml' --exclude='.idea' --exclude='logs' --exclude='*.log' \
+  --include='/pom.xml' \
+  --include='/ruoyi-admin/***' --include='/ruoyi-framework/***' --include='/ruoyi-system/***' \
+  --include='/ruoyi-quartz/***' --include='/ruoyi-generator/***' --include='/ruoyi-common/***' \
+  --include='/dws-worker/***' \
+  --exclude='*' \
   "$ROOT_B/" "$BUILD_ROOT/"
 
 cd "$BUILD_ROOT"
@@ -73,4 +77,7 @@ b = z.read("BOOT-INF/classes/com/ruoyi/RuoYiApplication.class")
 print(f"jar={jar} class_major={struct.unpack('>H', b[6:8])[0]}")
 PY
 ls -lh "$REPO_JAR" "$RUNTIME_JAR"
+# 构建成功即清理 staging 产物，build 目录只保留源码镜像（jar 已回写仓库 target 并部署 runtime）
+find "$BUILD_ROOT" -type d -name target -prune -exec rm -rf {} +
+echo "build staging sources: $(du -sh "$BUILD_ROOT" | cut -f1) ($(find "$BUILD_ROOT" -type f | wc -l) files)"
 echo "build log: $LOG"

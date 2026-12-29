@@ -30,6 +30,7 @@
 | [06-backend-springboot4-jdk21-migration.md](06-backend-springboot4-jdk21-migration.md) | **2026-12-29 当前有效**：backend 升级 Spring Boot 4.1.2 + JDK21、共用中间件版本与 api 对齐、验证结果与回滚 |
 | [07-backend-wsl-environment.md](07-backend-wsl-environment.md) | **2026-12-29 当前有效**：backend WSL 运行环境、systemd、PG18/Redis/ES9/Kafka4、启停与验证脚本 |
 | [08-backend-data-link-and-dataplane-cleanup.md](08-backend-data-link-and-dataplane-cleanup.md) | **2026-12-29 当前有效**：api/backend 数据链路与架构历史、backend 数据职责判定、清理 ES/Kafka/CDC/同步/ShardingSphere 与打包瘦身记录 |
+| [09-build-staging-and-flink-lakehouse.md](09-build-staging-and-flink-lakehouse.md) | **2026-12-29 当前有效**：Maven staging 精简白名单（backend/api/flink/lakehouse）与 Flink/Iceberg 本地构建部署、WSL 单元清单 |
 
 证据根目录：`D:\work\runtime-logs`。总闸门记录：
 [`evidence-final-gate.txt`](file:///D:/work/runtime-logs/evidence-final-gate.txt)（`FINAL_GATE_CHECKS=146 FINAL_GATE_FAILS=0 FINAL_GATE_VERDICT=PASS`）。
