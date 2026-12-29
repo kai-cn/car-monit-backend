@@ -10,7 +10,7 @@
 import subprocess
 from pathlib import Path
 
-B = Path('/home/dev/IdeaProjects/car-monit-backend')
+B = Path('/mnt/d/work/IdeaProjects/car-monit-backend-new')
 
 
 def checkout(path, stage):

@@ -69,11 +69,11 @@ print('PATCHED module', p)
 
 PY
 
-mkdir -p /home/dev/IdeaProjects/car-monit-backend-jdk25/ruoyi-admin/src/main/resources/META-INF/native-image/com.ruoyi/v3-native-hints
+mkdir -p /mnt/d/work/IdeaProjects/car-monit-backend-new-jdk25/ruoyi-admin/src/main/resources/META-INF/native-image/com.ruoyi/v3-native-hints
 
-cp -f /home/dev/IdeaProjects/car-monit-backend-jdk21/ruoyi-admin/src/main/resources/META-INF/native-image/com.ruoyi/v3-native-hints/reflect-config.json \
+cp -f /mnt/d/work/IdeaProjects/car-monit-backend-new-jdk21/ruoyi-admin/src/main/resources/META-INF/native-image/com.ruoyi/v3-native-hints/reflect-config.json \
 
-      /home/dev/IdeaProjects/car-monit-backend-jdk25/ruoyi-admin/src/main/resources/META-INF/native-image/com.ruoyi/v3-native-hints/reflect-config.json
+      /mnt/d/work/IdeaProjects/car-monit-backend-new-jdk25/ruoyi-admin/src/main/resources/META-INF/native-image/com.ruoyi/v3-native-hints/reflect-config.json
 
 echo BACKEND25_CONFIG_OK
 

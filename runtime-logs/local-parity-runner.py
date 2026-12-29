@@ -18,7 +18,7 @@ import urllib.error
 import urllib.request
 from pathlib import Path
 
-ROOT = Path('/home/dev/IdeaProjects/car-monit-backend/runtime-logs')
+ROOT = Path('/mnt/d/work/IdeaProjects/car-monit-backend-new/runtime-logs')
 JUNIT = Path('/mnt/d/work/runtime-logs/junit-platform-console-standalone.jar')
 GEN = ROOT / 'generate_junit_suite.py'
 
@@ -77,9 +77,9 @@ def main() -> None:
     out.mkdir(parents=True, exist_ok=True)
     for d in ['logs', 'generated', 'classes', 'contract-reports', 'load-reports']:
         (out / d).mkdir(exist_ok=True)
-    ep = Path('/home/dev/IdeaProjects/car-monit-backend/scripts/v3/ops/parity/endpoints/backend-full.txt')
+    ep = Path('/mnt/d/work/IdeaProjects/car-monit-backend-new/scripts/v3/ops/parity/endpoints/backend-full.txt')
     if a.app == 'api':
-        ep = Path('/home/dev/IdeaProjects/car-monit-api/scripts/v3/ops/parity/endpoints/api-full.txt')
+        ep = Path('/mnt/d/work/IdeaProjects/car-monit-api/scripts/v3/ops/parity/endpoints/api-full.txt')
     if a.endpoints:
         ep = Path(a.endpoints)
     env = os.environ.copy()

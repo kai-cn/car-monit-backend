@@ -10,19 +10,22 @@
 > 本文件聚焦 backend 在本机 WSL 的运行环境；系统全局环境（磁盘、网络、其他项目）以
 > [`docs/WSL-共享开发环境说明.md`](../WSL-共享开发环境说明.md) 为准。
 > 迁移改动与验证细节见 [06-backend-springboot4-jdk21-migration.md](06-backend-springboot4-jdk21-migration.md)。
+> **单一本地仓库说明**：自 2026-12-29 起仓库统一为 Windows 侧 `D:\work\IdeaProjects\car-monit-backend-new`
+> 与 `D:\work\IdeaProjects\car-monit-api`，WSL 通过 `/mnt/d/...` 挂载作为唯一运行环境；原 WSL 克隆
+> `/home/dev/IdeaProjects/car-monit-*` 已删除，systemd 单元与 `start-services.sh` 已同步切换到挂载路径。
 
 ## 1. 路径与工具链
 
 | 项 | 值 |
 | --- | --- |
-| backend 工作树 | `/home/dev/IdeaProjects/car-monit-backend`（master） |
-| api 工作树 | `/home/dev/IdeaProjects/car-monit-api`（`docs/unified-lakehouse-v1`） |
+| backend 工作树 | `/mnt/d/work/IdeaProjects/car-monit-backend-new`（master） |
+| api 工作树 | `/mnt/d/work/IdeaProjects/car-monit-api`（`docs/unified-lakehouse-v1`） |
 | JDK | `/usr/lib/jvm/java-21`（OpenJDK 21.0.13，BiSheng） |
 | Maven | `/usr/share/maven`（Maven 3.6.3，使用 `JAVA_HOME=/usr/lib/jvm/java-21`） |
-| backend 可执行 jar | `/home/dev/IdeaProjects/car-monit-backend/ruoyi-admin/target/ruoyi-admin.jar` |
-| api 可执行 jar | `/home/dev/IdeaProjects/car-monit-api/pro-business-api/target/pro-business-api-1.0.jar` |
+| backend 可执行 jar | `/mnt/d/work/IdeaProjects/car-monit-backend-new/ruoyi-admin/target/ruoyi-admin.jar` |
+| api 可执行 jar | `/mnt/d/work/IdeaProjects/car-monit-api/pro-business-api/target/pro-business-api-1.0.jar` |
 | backend 日志 | `runtime-logs/backend-prod.log`（systemd 追加写）；另有 `/home/ruoyi/logs/sys-*.log` |
-| api 日志 | `/home/dev/IdeaProjects/car-monit-api/runtime-logs/api-prod.log` |
+| api 日志 | `/mnt/d/work/IdeaProjects/car-monit-api/runtime-logs/api-prod.log` |
 | 运行期环境变量 | `/srv/env/wsl-prod.env`（权限 600，禁止提交仓库） |
 
 > 说明：systemd 下 `/usr/bin/java` 仍指向系统默认 JDK8；本项目 systemd 单元已显式写死
@@ -39,7 +42,7 @@
 ```bash
 # 查看状态 / 日志
 systemctl status car-monit-backend car-monit-api --no-pager
-tail -f /home/dev/IdeaProjects/car-monit-backend/runtime-logs/backend-prod.log
+tail -f /mnt/d/work/IdeaProjects/car-monit-backend-new/runtime-logs/backend-prod.log
 
 # 启动 / 重启 / 停止
 sudo systemctl restart car-monit-backend.service car-monit-api.service
@@ -106,19 +109,19 @@ docker ps --format '{{.Names}}\t{{.Status}}'
 
 ```bash
 # 1) 构建（JDK21；含测试）
-bash /home/dev/IdeaProjects/car-monit-backend/runtime-logs/backend-boot4-jdk21/build-backend-jdk21.sh
+bash /mnt/d/work/IdeaProjects/car-monit-backend-new/runtime-logs/backend-boot4-jdk21/build-backend-jdk21.sh
 
 # 2) 版本对齐与产物校验（POM + backend/api jar 共用中间件版本 + class major 65）
-bash /home/dev/IdeaProjects/car-monit-backend/runtime-logs/backend-boot4-jdk21/verify-version-alignment.sh
+bash /mnt/d/work/IdeaProjects/car-monit-backend-new/runtime-logs/backend-boot4-jdk21/verify-version-alignment.sh
 
 # 3) 更新 systemd ExecStart 为 JDK21 并重启（幂等，自动备份原单元到 /tmp）
-bash /home/dev/IdeaProjects/car-monit-backend/runtime-logs/backend-boot4-jdk21/restart-backend-systemd.sh
+bash /mnt/d/work/IdeaProjects/car-monit-backend-new/runtime-logs/backend-boot4-jdk21/restart-backend-systemd.sh
 
 # 4) 运行时就绪与中间件连通性校验
-bash /home/dev/IdeaProjects/car-monit-backend/runtime-logs/backend-boot4-jdk21/verify-runtime.sh
+bash /mnt/d/work/IdeaProjects/car-monit-backend-new/runtime-logs/backend-boot4-jdk21/verify-runtime.sh
 
 # 5) 如需全接口冒烟（会临时改 admin 密码、结束自动还原，并清理测试字典）
-bash /home/dev/IdeaProjects/car-monit-backend/runtime-logs/pg-migration/verify-login.sh
+bash /mnt/d/work/IdeaProjects/car-monit-backend-new/runtime-logs/pg-migration/verify-login.sh
 ```
 
 ## 6. 常见问题

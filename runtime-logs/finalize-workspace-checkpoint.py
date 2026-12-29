@@ -9,8 +9,8 @@
 import json
 from pathlib import Path
 
-B = Path('/home/dev/IdeaProjects/car-monit-backend')
-A = Path('/home/dev/IdeaProjects/car-monit-api')
+B = Path('/mnt/d/work/IdeaProjects/car-monit-backend-new')
+A = Path('/mnt/d/work/IdeaProjects/car-monit-api')
 BASE = B / 'runtime-logs'
 
 DOC = '''# WSL 本地实测检查点（2026-11-23）
@@ -61,8 +61,8 @@ DOC = '''# WSL 本地实测检查点（2026-11-23）
    ```
 4. 网络 git 操作：
    ```bash
-   /home/dev/local-bin/wsl-git -C /home/dev/IdeaProjects/car-monit-backend pull --ff-only origin master
-   /home/dev/local-bin/wsl-git -C /home/dev/IdeaProjects/car-monit-backend push origin master
+   /home/dev/local-bin/wsl-git -C /mnt/d/work/IdeaProjects/car-monit-backend-new pull --ff-only origin master
+   /home/dev/local-bin/wsl-git -C /mnt/d/work/IdeaProjects/car-monit-backend-new push origin master
    ```
 
 ## 5. 脚本索引

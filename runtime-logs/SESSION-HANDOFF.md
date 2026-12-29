@@ -232,7 +232,7 @@
 
 ### 复现步骤
 
-1. WSL 进入 `/home/dev/IdeaProjects/car-monit-backend` 与 `car-monit-api` master。
+1. WSL 进入 `/mnt/d/work/IdeaProjects/car-monit-backend-new` 与 `car-monit-api` master。
 2. 启动 `mysql_wsl`/`redis_wsl`，运行 `python3 runtime-logs/wsl-local-retest-final.py`。
 3. 云端派发：`python D:\work\runtime-logs\dispatch-java-junit-matrix.py`、`dispatch-crosslang-full.py`。
 4. 收集：`collect-java-junit-runs.py`、`collect-crosslang-full.py`、`collect-crosslang-evidence.py`。

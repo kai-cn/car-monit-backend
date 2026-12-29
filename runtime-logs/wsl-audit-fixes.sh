@@ -5,8 +5,8 @@
 # @usage bash runtime-logs/wsl-audit-fixes.sh
 # @dependencies WSL master clones。
 set -uo pipefail
-B=/home/dev/IdeaProjects/car-monit-backend
-A=/home/dev/IdeaProjects/car-monit-api
+B=/mnt/d/work/IdeaProjects/car-monit-backend-new
+A=/mnt/d/work/IdeaProjects/car-monit-api
 echo "=== geometry_copy1 ==="
 grep -R -n 'geometry_copy1' "$B" --include='*.go' --include='*.py' --include='*.rs' --include='*.xml' --include='*.cpp' --include='*.hpp' 2>/dev/null | head -30 || true
 echo "=== workflow env ==="

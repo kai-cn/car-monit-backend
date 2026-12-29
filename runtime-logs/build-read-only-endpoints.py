@@ -9,7 +9,7 @@
 import re
 from pathlib import Path
 
-BASE = Path('/home/dev/IdeaProjects/car-monit-backend/runtime-logs/real-key-endpoints')
+BASE = Path('/mnt/d/work/IdeaProjects/car-monit-backend-new/runtime-logs/real-key-endpoints')
 
 # 导出、下载、同步、状态、写操作不是“读取类接口”结构比较范围。
 EXCLUDE = (

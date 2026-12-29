@@ -8,7 +8,7 @@
 """
 from pathlib import Path
 
-R = Path('/home/dev/IdeaProjects/car-monit-backend/car-monit-rust')
+R = Path('/mnt/d/work/IdeaProjects/car-monit-backend-new/car-monit-rust')
 
 
 def replace(path: Path, old: str, new: str, label: str, count: int = 1) -> None:

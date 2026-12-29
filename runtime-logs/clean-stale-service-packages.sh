@@ -7,8 +7,8 @@
 # NOTE: 默认只删除已知可执行产物；--all 会清理 Maven/Cargo/CMake 产物目录，耗时更长但最彻底。
 set -uo pipefail
 
-B=/home/dev/IdeaProjects/car-monit-backend
-A=/home/dev/IdeaProjects/car-monit-api
+B=/mnt/d/work/IdeaProjects/car-monit-backend-new
+A=/mnt/d/work/IdeaProjects/car-monit-api
 OUT=/home/dev/local-package/current-master
 ALL=0
 [ "${1:-}" = "--all" ] && ALL=1

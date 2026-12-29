@@ -166,7 +166,7 @@ p6spy 相关依赖与 `spy.properties` 暂留（`ShardingSphereConfig` 里的 `r
 
 - 本地仓库里 `CdcSyncService` 的 `@Service` 曾被注释掉，切库后启动直接 `cdcController` 缺 bean 失败 → 恢复 `@Service`。
 - 在 `wsl bash script` 里用 `nohup java -jar &` 启动，WSL 会话结束进程就被杀（日志为空）→ 必须走 systemd（`deploy-backend-pg.sh`）。
-- 服务实例：`/home/dev/IdeaProjects/car-monit-backend`，日志 `runtime-logs/backend-prod.log`，`systemctl is-enabled` 仍是 disabled（沿用原状），需要开机自启要另行 `systemctl enable`。
+- 服务实例：`/mnt/d/work/IdeaProjects/car-monit-backend-new`，日志 `runtime-logs/backend-prod.log`，`systemctl is-enabled` 仍是 disabled（沿用原状），需要开机自启要另行 `systemctl enable`。
 
 ## 4. 验证
 

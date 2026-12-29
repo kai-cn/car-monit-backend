@@ -8,7 +8,7 @@
 # @dependencies mysql8.0 与 mysql97 容器均运行；all-db-list.txt 已生成
 # @sideEffect 生成 mysql-dumps/*.sql 与 mysql-all-migrate-result.tsv；覆盖目标同名库
 set -uo pipefail
-DIR="/home/dev/IdeaProjects/car-monit-backend/runtime-logs"
+DIR="/mnt/d/work/IdeaProjects/car-monit-backend-new/runtime-logs"
 LIST="$DIR/all-db-list.txt"
 DUMP_DIR="$DIR/mysql-dumps"
 RESULT="$DIR/mysql-all-migrate-result.tsv"

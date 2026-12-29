@@ -5,8 +5,8 @@
 # @usage bash runtime-logs/build-local-java-baselines.sh
 # @dependencies JDK8、Maven、两仓库 master 工作树。
 set -uo pipefail
-B=/home/dev/IdeaProjects/car-monit-backend
-A=/home/dev/IdeaProjects/car-monit-api
+B=/mnt/d/work/IdeaProjects/car-monit-backend-new
+A=/mnt/d/work/IdeaProjects/car-monit-api
 OUT=/home/dev/local-package/current-master
 mkdir -p "$OUT/backend" "$OUT/api"
 

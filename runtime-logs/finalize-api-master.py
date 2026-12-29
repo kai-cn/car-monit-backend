@@ -12,7 +12,7 @@ import re
 import subprocess
 from pathlib import Path
 
-A = Path('/home/dev/IdeaProjects/car-monit-api')
+A = Path('/mnt/d/work/IdeaProjects/car-monit-api')
 env = dict(os.environ)
 env['GIT_ASKPASS'] = '/home/dev/tools/git-askpass.sh'
 env['GIT_TERMINAL_PROMPT'] = '0'

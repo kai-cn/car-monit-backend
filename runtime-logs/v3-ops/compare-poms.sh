@@ -11,7 +11,7 @@
 
 # Risk: may call GitHub API or modify local/remote files; inspect before running.
 
-for p in /home/dev/IdeaProjects/car-monit-api-jdk21/pro-business-api/pom.xml /mnt/d/work/IdeaProjects/car-monit-api-jdk21/pro-business-api/pom.xml; do
+for p in /mnt/d/work/IdeaProjects/car-monit-api-jdk21/pro-business-api/pom.xml /mnt/d/work/IdeaProjects/car-monit-api-jdk21/pro-business-api/pom.xml; do
 
   echo "=== $p ==="
 

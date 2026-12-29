@@ -8,8 +8,8 @@
 """
 from pathlib import Path
 
-B = Path('/home/dev/IdeaProjects/car-monit-backend')
-A = Path('/home/dev/IdeaProjects/car-monit-api')
+B = Path('/mnt/d/work/IdeaProjects/car-monit-backend-new')
+A = Path('/mnt/d/work/IdeaProjects/car-monit-api')
 
 DOC = '''## 最终纠错闭环：真实业务错误与只读接口结构对齐
 

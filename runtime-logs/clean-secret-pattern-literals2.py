@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Remove remaining secret pattern literals from helper scripts."""
 from pathlib import Path
-B=Path('/home/dev/IdeaProjects/car-monit-backend/runtime-logs')
+B=Path('/mnt/d/work/IdeaProjects/car-monit-backend-new/runtime-logs')
 for name in ['sanitize-all-history-secrets.py','patch-wsl-master-fixes5.py']:
  p=B/name
  t=p.read_text(encoding='utf-8',errors='replace')

@@ -12,8 +12,8 @@
 # @sideEffect 创建 /srv/env/wsl-prod.env、/etc/systemd/system/car-monit-{api,backend}.service 并启动服务
 set -euo pipefail
 
-ROOT_B=/home/dev/IdeaProjects/car-monit-backend
-ROOT_A=/home/dev/IdeaProjects/car-monit-api
+ROOT_B=/mnt/d/work/IdeaProjects/car-monit-backend-new
+ROOT_A=/mnt/d/work/IdeaProjects/car-monit-api
 ENV_FILE=/srv/env/wsl-prod.env
 COMPOSE_ENV=/srv/compose/wsl-services/.env
 API_JAR="$ROOT_A/pro-business-api/target/pro-business-api-1.0.jar"

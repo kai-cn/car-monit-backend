@@ -9,7 +9,7 @@
 """
 from pathlib import Path
 
-A = Path('/home/dev/IdeaProjects/car-monit-api')
+A = Path('/mnt/d/work/IdeaProjects/car-monit-api')
 paths = [
     A / 'pro-business-api/src/main/java/com/ruoyi/base/mapper/xml/ZdataTrailTracksMapper.xml',
     A / 'car-monit-api-python/pro-business-api/src/main/resources/com/ruoyi/base/mapper/xml/ZdataTrailTracksMapper.xml',

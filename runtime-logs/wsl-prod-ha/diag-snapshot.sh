@@ -7,4 +7,4 @@ curl -sS -m 45 -H "X-Internal-Token: $TOKEN" -w '\nHTTP=%{http_code} time=%{time
 wc -c /tmp/snap.out
 head -c 800 /tmp/snap.out; echo
 echo "=== backend log around user error ==="
-grep -a -n -E '数据服务暂不可用|UNAUTHORIZED|/base/snapshotflow/list|/base/feerecords/list' /home/dev/IdeaProjects/car-monit-backend/runtime-logs/backend-prod.log | tail -30 | cut -c1-260
+grep -a -n -E '数据服务暂不可用|UNAUTHORIZED|/base/snapshotflow/list|/base/feerecords/list' /mnt/d/work/IdeaProjects/car-monit-backend-new/runtime-logs/backend-prod.log | tail -30 | cut -c1-260

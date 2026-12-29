@@ -8,7 +8,7 @@
 """
 from pathlib import Path
 
-REPO = Path('/home/dev/IdeaProjects/car-monit-api')
+REPO = Path('/mnt/d/work/IdeaProjects/car-monit-api')
 WEIGHT = 'OdsSzdnProvinceBorderVehicleWeightNewstructureMapper.xml'
 FWQ = 'DwdLcztFwqjcxxMapper.xml'
 PATHS = [

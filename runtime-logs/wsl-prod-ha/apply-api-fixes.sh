@@ -49,6 +49,6 @@ TOKEN="$(sed -n 's/^TRAFFIC_INTERNAL_TOKEN=//p' "$ENV_FILE")"
 curl -sS -m 8 -H "X-Internal-Token: $TOKEN" -w '\nHTTP=%{http_code}\n' http://127.0.0.1:9902/api/v3/export/capabilities | head -c 800; echo
 sleep 5
 echo "recent plate_color errors:"
-grep -a 'plate_color 字典加载失败' /home/dev/IdeaProjects/car-monit-api/runtime-logs/api-prod.log | tail -3 | cut -c1-200 || true
+grep -a 'plate_color 字典加载失败' /mnt/d/work/IdeaProjects/car-monit-api/runtime-logs/api-prod.log | tail -3 | cut -c1-200 || true
 echo "recent kafka_message_record errors:"
-grep -a 'kafka_message_record' /home/dev/IdeaProjects/car-monit-api/runtime-logs/api-prod.log | tail -3 | cut -c1-200 || true
+grep -a 'kafka_message_record' /mnt/d/work/IdeaProjects/car-monit-api/runtime-logs/api-prod.log | tail -3 | cut -c1-200 || true

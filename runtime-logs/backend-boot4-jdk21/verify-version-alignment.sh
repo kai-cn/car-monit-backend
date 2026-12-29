@@ -11,8 +11,8 @@
 # @sideEffect 只读校验，不修改任何文件
 set -euo pipefail
 
-ROOT_B="${ROOT_B:-/home/dev/IdeaProjects/car-monit-backend}"
-ROOT_A="${ROOT_A:-/home/dev/IdeaProjects/car-monit-api}"
+ROOT_B="${ROOT_B:-/mnt/d/work/IdeaProjects/car-monit-backend-new}"
+ROOT_A="${ROOT_A:-/mnt/d/work/IdeaProjects/car-monit-api}"
 
 python3 - "$ROOT_B" "$ROOT_A" <<'PY'
 import re

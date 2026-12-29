@@ -15,7 +15,7 @@ python3 - <<'PY'
 
 from pathlib import Path
 
-p = Path('/home/dev/IdeaProjects/car-monit-backend-jdk25/ruoyi-admin/pom.xml')
+p = Path('/mnt/d/work/IdeaProjects/car-monit-backend-new-jdk25/ruoyi-admin/pom.xml')
 
 t = p.read_text(encoding='utf-8')
 

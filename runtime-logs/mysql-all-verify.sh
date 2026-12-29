@@ -6,7 +6,7 @@
 # @dependencies mysql8.0 与 mysql97 均运行；all-db-list.txt
 # @sideEffect 生成 runtime-logs/all-verify-result.txt 与 all-rowcount-diff.txt
 set -uo pipefail
-DIR="/home/dev/IdeaProjects/car-monit-backend/runtime-logs"
+DIR="/mnt/d/work/IdeaProjects/car-monit-backend-new/runtime-logs"
 LIST="$DIR/all-db-list.txt"
 SQL="$DIR/mysql-all-list-dbs.sql"
 RESULT="$DIR/all-verify-result.txt"

@@ -47,7 +47,7 @@
 
 ## 3. api 数据链路（当前最新）
 
-代码根：`/home/dev/IdeaProjects/car-monit-api`
+代码根：`/mnt/d/work/IdeaProjects/car-monit-api`
 
 ```
 采集/模拟(IoTDA/Simulator/Flume)
@@ -84,7 +84,7 @@ PG18 WAL
 
 ## 4. backend 数据链路（清理前 As-Is）
 
-代码根：`/home/dev/IdeaProjects/car-monit-backend`
+代码根：`/mnt/d/work/IdeaProjects/car-monit-backend-new`
 
 1. **外部读取（保留）**
    - `ruoyi-system/src/main/java/com/ruoyi/integration/api/`：`TrafficApiHttpClient`（RestClient +

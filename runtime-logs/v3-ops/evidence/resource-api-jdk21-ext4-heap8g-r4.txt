@@ -1,5 +1,5 @@
 Command exited with non-zero status 1
-	Command being timed: "env MANDREL_HOME=/home/dev/tools/mandrel-25 MVN=/home/dev/.cache/ci-toolchain/apache-maven-3.9.9/bin/mvn MAVEN_REPO=/home/dev/.m2/repository bash /home/dev/IdeaProjects/car-monit-api-java-V3/scripts/v3/ops/v3-native-build-linux.sh api 21 /home/dev/IdeaProjects/car-monit-api-jdk21 api-jdk21-ext4-heap8g-r4"
+	Command being timed: "env MANDREL_HOME=/home/dev/tools/mandrel-25 MVN=/home/dev/.cache/ci-toolchain/apache-maven-3.9.9/bin/mvn MAVEN_REPO=/home/dev/.m2/repository bash /mnt/d/work/IdeaProjects/car-monit-api-java-V3/scripts/v3/ops/v3-native-build-linux.sh api 21 /mnt/d/work/IdeaProjects/car-monit-api-jdk21 api-jdk21-ext4-heap8g-r4"
 	User time (seconds): 5589.05
 	System time (seconds): 171.24
 	Percent of CPU this job got: 494%

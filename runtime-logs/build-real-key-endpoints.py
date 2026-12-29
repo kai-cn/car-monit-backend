@@ -10,7 +10,7 @@ import json
 import subprocess
 from pathlib import Path
 
-OUT = Path('/home/dev/IdeaProjects/car-monit-backend/runtime-logs/real-key-endpoints')
+OUT = Path('/mnt/d/work/IdeaProjects/car-monit-backend-new/runtime-logs/real-key-endpoints')
 OUT.mkdir(parents=True, exist_ok=True)
 
 # endpoint -> (db, table, key column)
@@ -137,7 +137,7 @@ def build(name: str, mapping: dict) -> None:
     """按映射替换端点中的占位主键，并保存映射证据。"""
     src = Path(f'/home/dev/IdeaProjects/car-monit-{name}/scripts/v3/ops/parity/endpoints/{name}-full.txt')
     if name == 'api':
-        src = Path('/home/dev/IdeaProjects/car-monit-api/scripts/v3/ops/parity/endpoints/api-full.txt')
+        src = Path('/mnt/d/work/IdeaProjects/car-monit-api/scripts/v3/ops/parity/endpoints/api-full.txt')
     rows = []
     used = {}
     query_overrides = {

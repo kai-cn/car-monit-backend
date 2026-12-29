@@ -16,9 +16,9 @@ from pathlib import Path
 ROOT = Path('/mnt/d/work/runtime-logs')
 OUT = ROOT / 'wsl-final-retest-with-downstream'
 BACKEND_JAR = Path('/home/dev/local-package/backend-master/ruoyi-admin/target/ruoyi-admin.jar')
-API_JAR = Path('/home/dev/IdeaProjects/car-monit-api/pro-business-api/target/pro-business-api-1.0.jar')
+API_JAR = Path('/mnt/d/work/IdeaProjects/car-monit-api/pro-business-api/target/pro-business-api-1.0.jar')
 JUNIT = ROOT / 'junit-platform-console-standalone.jar'
-EP = Path('/home/dev/IdeaProjects/car-monit-backend/scripts/v3/ops/parity/endpoints/backend-full.txt')
+EP = Path('/mnt/d/work/IdeaProjects/car-monit-backend-new/scripts/v3/ops/parity/endpoints/backend-full.txt')
 OUT.mkdir(parents=True, exist_ok=True)
 for d in ['logs', 'generated', 'classes', 'contract-reports', 'load-reports']:
     (OUT / d).mkdir(exist_ok=True)
@@ -105,7 +105,7 @@ if not env.get('ENDPOINT_HEADERS'):
     password = env.get('CARMONIT_ADMIN_PASSWORD', '')
     if not user or not password:
         raise SystemExit('NO_ADMIN_CREDENTIALS')
-    token_helper = Path('/home/dev/IdeaProjects/car-monit-backend/runtime-logs/junit-auth-token.py')
+    token_helper = Path('/mnt/d/work/IdeaProjects/car-monit-backend-new/runtime-logs/junit-auth-token.py')
     if not token_helper.exists():
         token_helper = ROOT / 'junit-auth-token.py'
     token = run(['python3', str(token_helper),

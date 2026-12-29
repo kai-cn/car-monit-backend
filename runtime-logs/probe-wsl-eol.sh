@@ -13,7 +13,7 @@
 
 # Diagnose WSL line-ending drift: compares worktree/index/HEAD blob hashes for one file.
 
-cd /home/dev/IdeaProjects/car-monit-api-jdk25
+cd /mnt/d/work/IdeaProjects/car-monit-api-jdk25
 
 git config --list --show-origin | grep -E 'autocrlf|eol|safecrlf' || true
 

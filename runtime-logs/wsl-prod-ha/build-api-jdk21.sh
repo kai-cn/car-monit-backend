@@ -7,7 +7,7 @@
 set -euo pipefail
 export JAVA_HOME="${JAVA_HOME:-/usr/lib/jvm/java-21}"
 export PATH="$JAVA_HOME/bin:$PATH"
-ROOT=/home/dev/IdeaProjects/car-monit-api
+ROOT=/mnt/d/work/IdeaProjects/car-monit-api
 LOG=/mnt/d/work/runtime-logs/wsl-prod-ha/api-build-lakehouse.log
 cd "$ROOT"
 {

@@ -6,8 +6,8 @@
 # @dependencies Python3、Go、Rust、CMake、本地 PostgreSQL/Redis/ES。
 # NOTE: 比较器以 Java 基准 code 与 JSON 结构为准，业务错误也必须与原 Java 一致。
 set -uo pipefail
-B=/home/dev/IdeaProjects/car-monit-backend
-A=/home/dev/IdeaProjects/car-monit-api
+B=/mnt/d/work/IdeaProjects/car-monit-backend-new
+A=/mnt/d/work/IdeaProjects/car-monit-api
 L="$B/runtime-logs"
 EP="$L/real-key-endpoints/api-read-realkey.txt"
 BASE="$L/local-parity-matrix/api/java-correct-realkey/junit-contract.json"
@@ -32,12 +32,12 @@ run_one() {
   echo "=== api/$lang ==="
   fuser -k 19903/tcp 2>/dev/null || true
   pkill -f 'local-parity-runner.py' 2>/dev/null || true
-  pkill -f '/home/dev/IdeaProjects/car-monit-backend/car-monit-go/bin/car-monit-go' 2>/dev/null || true
-  pkill -f '/home/dev/IdeaProjects/car-monit-backend/car-monit-rust/target/release/car-monit-rust' 2>/dev/null || true
-  pkill -f '/home/dev/IdeaProjects/car-monit-backend/car-monit-cpp/build-local/car-monit-cpp' 2>/dev/null || true
-  pkill -f '/home/dev/IdeaProjects/car-monit-api/car-monit-api-go/bin/car-monit-api' 2>/dev/null || true
-  pkill -f '/home/dev/IdeaProjects/car-monit-api/car-monit-api-rust/target/release/car-monit-api-rust' 2>/dev/null || true
-  pkill -f '/home/dev/IdeaProjects/car-monit-api/car-monit-api-cpp/build-linux-kafka/car-monit-api' 2>/dev/null || true
+  pkill -f '/mnt/d/work/IdeaProjects/car-monit-backend-new/car-monit-go/bin/car-monit-go' 2>/dev/null || true
+  pkill -f '/mnt/d/work/IdeaProjects/car-monit-backend-new/car-monit-rust/target/release/car-monit-rust' 2>/dev/null || true
+  pkill -f '/mnt/d/work/IdeaProjects/car-monit-backend-new/car-monit-cpp/build-local/car-monit-cpp' 2>/dev/null || true
+  pkill -f '/mnt/d/work/IdeaProjects/car-monit-api/car-monit-api-go/bin/car-monit-api' 2>/dev/null || true
+  pkill -f '/mnt/d/work/IdeaProjects/car-monit-api/car-monit-api-rust/target/release/car-monit-api-rust' 2>/dev/null || true
+  pkill -f '/mnt/d/work/IdeaProjects/car-monit-api/car-monit-api-cpp/build-linux-kafka/car-monit-api' 2>/dev/null || true
   sleep 2
   rm -rf "$out"
   python3 "$L/local-parity-runner.py" --app api --lang "$lang" --endpoints "$EP" --out "$out" --start "$start" > "$out.runner.log" 2>&1

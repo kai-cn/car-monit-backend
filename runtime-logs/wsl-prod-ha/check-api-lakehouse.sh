@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 set -uo pipefail
-LOG=/home/dev/IdeaProjects/car-monit-api/runtime-logs/api-prod.log
+LOG=/mnt/d/work/IdeaProjects/car-monit-api/runtime-logs/api-prod.log
 echo "--- started/port ---"
 grep -a -n -E 'Tomcat started|Started Ec|Application .* running|APPLICATION FAILED|ERROR' "$LOG" | head -20 | sed 's/\x1b\[[0-9;]*m//g' | cut -c1-220
 echo "--- port ---"

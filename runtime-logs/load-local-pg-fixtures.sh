@@ -5,7 +5,7 @@
 # @usage bash runtime-logs/load-local-pg-fixtures.sh
 # @dependencies docker、api scripts/v3/ops/parity/sql。
 set -uo pipefail
-A=/home/dev/IdeaProjects/car-monit-api/scripts/v3/ops/parity/sql
+A=/mnt/d/work/IdeaProjects/car-monit-api/scripts/v3/ops/parity/sql
 docker exec -i pg_wsl psql -U postgres -d RuoYi -v ON_ERROR_STOP=0 < "$A/schema_jl_data01.sql" > /mnt/d/work/runtime-logs/load-local-pg-schema.log 2>&1
 echo SCHEMA_RC=$?
 if [ -f "$A/seed_jl_data01.sql.gz" ]; then

@@ -5,7 +5,7 @@
 # @usage bash runtime-logs/rebuild-current-backend-master.sh
 # @dependencies WSL master、JDK8、Maven。
 set -euo pipefail
-SRC=/home/dev/IdeaProjects/car-monit-backend
+SRC=/mnt/d/work/IdeaProjects/car-monit-backend-new
 DST=/home/dev/local-package/backend-master
 LOG=/mnt/d/work/runtime-logs/rebuild-current-backend-master.log
 rm -rf "$DST"

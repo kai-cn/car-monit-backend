@@ -33,7 +33,7 @@ T0=$(date +%s)
 
   bash /mnt/d/work/runtime-logs/v3-ops/v3-native-build-fast.sh \
 
-  api 21 /home/dev/IdeaProjects/car-monit-api-jdk21 "$LABEL"
+  api 21 /mnt/d/work/IdeaProjects/car-monit-api-jdk21 "$LABEL"
 
 T1=$(date +%s)
 

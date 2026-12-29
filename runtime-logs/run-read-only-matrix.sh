@@ -6,8 +6,8 @@
 # @dependencies 本地数据服务、9902 Java 下游、已构建各语言服务包。
 # NOTE: 只读端点仅含列表、分页、主键详情；比较器以 Java 基准 code 与 JSON 结构为准，键顺序无关。
 set -uo pipefail
-B=/home/dev/IdeaProjects/car-monit-backend
-A=/home/dev/IdeaProjects/car-monit-api
+B=/mnt/d/work/IdeaProjects/car-monit-backend-new
+A=/mnt/d/work/IdeaProjects/car-monit-api
 L="$B/runtime-logs"
 EPB="$L/real-key-endpoints/backend-read-only.txt"
 EPA="$L/real-key-endpoints/api-read-only.txt"

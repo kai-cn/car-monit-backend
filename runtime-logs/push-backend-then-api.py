@@ -4,8 +4,8 @@ import os
 import subprocess
 from pathlib import Path
 env=dict(os.environ); env['GIT_ASKPASS']='/home/dev/tools/git-askpass.sh'; env['GIT_TERMINAL_PROMPT']='0'
-B=Path('/home/dev/IdeaProjects/car-monit-backend')
-A=Path('/home/dev/IdeaProjects/car-monit-api')
+B=Path('/mnt/d/work/IdeaProjects/car-monit-backend-new')
+A=Path('/mnt/d/work/IdeaProjects/car-monit-api')
 subprocess.run(['git','-C',str(B),'push','origin','HEAD:master'],check=True,env=env)
 print('PUSHED_BACKEND',subprocess.check_output(['git','-C',str(B),'rev-parse','--short','HEAD'],text=True).strip())
 

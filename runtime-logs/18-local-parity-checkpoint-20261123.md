@@ -48,8 +48,8 @@
    ```
 4. 网络 git 操作：
    ```bash
-   /home/dev/local-bin/wsl-git -C /home/dev/IdeaProjects/car-monit-backend pull --ff-only origin master
-   /home/dev/local-bin/wsl-git -C /home/dev/IdeaProjects/car-monit-backend push origin master
+   /home/dev/local-bin/wsl-git -C /mnt/d/work/IdeaProjects/car-monit-backend-new pull --ff-only origin master
+   /home/dev/local-bin/wsl-git -C /mnt/d/work/IdeaProjects/car-monit-backend-new push origin master
    ```
 
 ## 5. 脚本索引

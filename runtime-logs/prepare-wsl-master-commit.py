@@ -11,8 +11,8 @@ import shutil
 from pathlib import Path
 
 SRC = Path('/mnt/d/work/IdeaProjects/car-monit-backend-new/runtime-logs')
-B = Path('/home/dev/IdeaProjects/car-monit-backend')
-A = Path('/home/dev/IdeaProjects/car-monit-api')
+B = Path('/mnt/d/work/IdeaProjects/car-monit-backend-new')
+A = Path('/mnt/d/work/IdeaProjects/car-monit-api')
 
 for repo in [B, A]:
     for p in repo.iterdir():

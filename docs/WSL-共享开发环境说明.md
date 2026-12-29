@@ -10,6 +10,10 @@
 
 > 本文件是**环境的唯一事实来源**（Single Source of Truth）。各项目文档只引用本文件，不再重复记录版本号、端口、路径。
 > 适用主机：Windows 11 26H2 + WSL2 openEuler 24.03 LTS SP4，镜像网络（mirrored）。
+>
+> **单一本地仓库（2026-12-29 起）**：代码仓库只保留 Windows 侧 `D:\work\IdeaProjects\car-monit-backend-new`、
+> `D:\work\IdeaProjects\car-monit-api`；WSL 通过 `/mnt/d/work/IdeaProjects/...` 挂载访问并作为运行环境，
+> systemd、脚本与日志均使用挂载路径；原 WSL 克隆 `/home/dev/IdeaProjects/car-monit-*` 及过时 jar/SQL 备份/日志/构建产物已清理。
 
 ## 1. 系统与资源
 
@@ -41,7 +45,7 @@
 | Java | OpenJDK 21（BiSheng 21.0.13） | Maven 3.6.3 |
 | Docker | 系统服务 | `docker.service` 开机自启 |
 
-**注意**：WSL 重启后 GitHub DNS 会被污染为 `127.0.0.1`，导致 gh/git TLS 失败。执行 `sudo bash /home/dev/IdeaProjects/car-monit-backend/runtime-logs/fix-gh-dns.sh` 修复（见 §6）。
+**注意**：WSL 重启后 GitHub DNS 会被污染为 `127.0.0.1`，导致 gh/git TLS 失败。执行 `sudo bash /mnt/d/work/IdeaProjects/car-monit-backend-new/runtime-logs/fix-gh-dns.sh` 修复（见 §6）。
 
 ## 3. Docker 容器（有状态服务）
 
@@ -67,13 +71,13 @@
   （配置 `/srv/redis/etc/redis-cluster-%i.conf`，数据 `/srv/redis/data/cluster/`）
 - 当前状态：7000–7005 全部 closed；`redis-cluster@multi-user.service` 处于 failed
   （历史误用 unit 名，正常应按端口启动 `redis-cluster@7000` … `@7005`）
-- 与单节点互斥（都用 6379 之外的端口，但脚本 `/home/dev/IdeaProjects/car-monit-backend/runtime-logs/switch-redis-mode.sh` 会停/启对应模式）：
+- 与单节点互斥（都用 6379 之外的端口，但脚本 `/mnt/d/work/IdeaProjects/car-monit-backend-new/runtime-logs/switch-redis-mode.sh` 会停/启对应模式）：
 
   ```bash
-  bash /home/dev/IdeaProjects/car-monit-backend/runtime-logs/start-redis-cluster.sh       # 启动 6 节点
-  bash /home/dev/IdeaProjects/car-monit-backend/runtime-logs/stop-redis-cluster-default.sh # 停止
-  bash /home/dev/IdeaProjects/car-monit-backend/runtime-logs/switch-redis-mode.sh cluster  # 切到 cluster（会停 single/6379）
-  bash /home/dev/IdeaProjects/car-monit-backend/runtime-logs/switch-redis-mode.sh single   # 切回 single（当前模式）
+  bash /mnt/d/work/IdeaProjects/car-monit-backend-new/runtime-logs/start-redis-cluster.sh       # 启动 6 节点
+  bash /mnt/d/work/IdeaProjects/car-monit-backend-new/runtime-logs/stop-redis-cluster-default.sh # 停止
+  bash /mnt/d/work/IdeaProjects/car-monit-backend-new/runtime-logs/switch-redis-mode.sh cluster  # 切到 cluster（会停 single/6379）
+  bash /mnt/d/work/IdeaProjects/car-monit-backend-new/runtime-logs/switch-redis-mode.sh single   # 切回 single（当前模式）
   ```
 
 ### 3.3 停止的容器（保留数据，按需启动）
@@ -122,8 +126,8 @@
 
 | 服务 | 端口 | jar | 启动要点 |
 |---|---|---|---|
-| backend | 9989 | `/home/dev/IdeaProjects/car-monit-backend/ruoyi-admin/target/ruoyi-admin.jar` | `car-monit-backend.service`，JDK21（`/usr/lib/jvm/java-21/bin/java`），`EnvironmentFile=/srv/env/wsl-prod.env`，profile `druid`，PG18 schema `carmonit`；Boot4 已无 `--spring.main.allow-circular-references` |
-| api | 9902 | `/home/dev/IdeaProjects/car-monit-api/pro-business-api/target/pro-business-api-1.0.jar` | `car-monit-api.service`，JDK21，`EnvironmentFile=/srv/env/wsl-prod.env`，PG18 schema `jl_data01`，`spring-kafka 4.1.2` / `kafka-clients 4.4.0` |
+| backend | 9989 | `/mnt/d/work/IdeaProjects/car-monit-backend-new/ruoyi-admin/target/ruoyi-admin.jar` | `car-monit-backend.service`，JDK21（`/usr/lib/jvm/java-21/bin/java`），`EnvironmentFile=/srv/env/wsl-prod.env`，profile `druid`，PG18 schema `carmonit`；Boot4 已无 `--spring.main.allow-circular-references` |
+| api | 9902 | `/mnt/d/work/IdeaProjects/car-monit-api/pro-business-api/target/pro-business-api-1.0.jar` | `car-monit-api.service`，JDK21，`EnvironmentFile=/srv/env/wsl-prod.env`，PG18 schema `jl_data01`，`spring-kafka 4.1.2` / `kafka-clients 4.4.0` |
 
 启动/构建/校验脚本（全部 JDK21）：`runtime-logs/backend-boot4-jdk21/build-backend-jdk21.sh`、
 `verify-version-alignment.sh`、`restart-backend-systemd.sh`、`verify-runtime.sh`；
@@ -140,36 +144,36 @@ systemd 单元生成：`runtime-logs/wsl-prod-ha/start-services.sh`。
 | `redis/` | AOF 目录 tar（11M） |
 | `oracle/` | RVSYSTEM dmp（1.8M）+ DDL SQL（1.2M）+ 导出日志 |
 
-脚本：`/home/dev/IdeaProjects/car-monit-backend/runtime-logs/wsl-backup-stateful.sh`
+脚本：`/mnt/d/work/IdeaProjects/car-monit-backend-new/runtime-logs/wsl-backup-stateful.sh`
 
-## 6. 运维脚本索引（均在 `/home/dev/IdeaProjects/car-monit-backend/runtime-logs/`）
+## 6. 运维脚本索引（均在 `/mnt/d/work/IdeaProjects/car-monit-backend-new/runtime-logs/`）
 
 | 脚本 | 用途 |
 |---|---|
-| `/home/dev/IdeaProjects/car-monit-backend/runtime-logs/wsl-start-all-services.sh` | 后台启动所有容器 + Java 服务（快速返回，避免长命令触发 WSL 会话终止） |
-| `/home/dev/IdeaProjects/car-monit-backend/runtime-logs/wsl-quick-check.sh` | 短超时检查服务状态 |
-| `/home/dev/IdeaProjects/car-monit-backend/runtime-logs/wsl-smoke-services.sh` | 端点冒烟测试 |
-| `/home/dev/IdeaProjects/car-monit-backend/runtime-logs/wsl-expose-ports-to-windows.sh` | socat 转发 bridge 容器端口到 Windows（host 网络容器不需要） |
-| `/home/dev/IdeaProjects/car-monit-backend/runtime-logs/wsl-recreate-db-hostnet.sh` | MySQL/GaussDB 重建为 host 网络 |
-| `/home/dev/IdeaProjects/car-monit-backend/runtime-logs/wsl-recreate-es-hostnet.sh` | ES 重建为 host 网络 + 数据卷 |
-| `/home/dev/IdeaProjects/car-monit-backend/runtime-logs/wsl-recreate-kafka-hostnet.sh` | Kafka 重建为 host 网络 + advertised 修复 |
-| `/home/dev/IdeaProjects/car-monit-backend/runtime-logs/wsl-recreate-oracle-hostnet.sh` | Oracle 重建为 host 网络（保留数据） |
-| `/home/dev/IdeaProjects/car-monit-backend/runtime-logs/shrink-oracle-tablespaces.sh` | Oracle 表空间瘦身（2.3G→1.6G） |
-| `/home/dev/IdeaProjects/car-monit-backend/runtime-logs/export-oracle-rvsystem.sh` | Oracle RVSYSTEM schema 导出（dmp + DDL） |
-| `/home/dev/IdeaProjects/car-monit-backend/runtime-logs/fix-gh-dns.sh` | 修复 WSL 重启后 GitHub DNS 污染（gh/git TLS 失败） |
-| `/home/dev/IdeaProjects/car-monit-backend/runtime-logs/install-gh-wsl.sh` | 安装配置 GitHub CLI |
-| `/home/dev/IdeaProjects/car-monit-backend/scripts/build-wsl-caged.sh` | systemd-run cgroup 编译 Go/Rust（MemoryMax=10G，防 WSL 重启） |
-| `/home/dev/IdeaProjects/car-monit-backend/runtime-logs/backend-boot4-jdk21/build-backend-jdk21.sh` | JDK21 构建 backend（clean package，支持 `--skip-tests`），输出 class major |
-| `/home/dev/IdeaProjects/car-monit-backend/runtime-logs/backend-boot4-jdk21/verify-version-alignment.sh` | 校验 backend/api POM 与 jar 共用中间件版本一致、class major=65 |
-| `/home/dev/IdeaProjects/car-monit-backend/runtime-logs/backend-boot4-jdk21/restart-backend-systemd.sh` | 修正后端 systemd 单元为 JDK21、移除旧循环依赖参数并重启就绪探测 |
-| `/home/dev/IdeaProjects/car-monit-backend/runtime-logs/backend-boot4-jdk21/verify-runtime.sh` | 校验两端 systemd/JDK21/HTTP/端口/ES 版本与 backend jar 依赖 |
+| `/mnt/d/work/IdeaProjects/car-monit-backend-new/runtime-logs/wsl-start-all-services.sh` | 后台启动所有容器 + Java 服务（快速返回，避免长命令触发 WSL 会话终止） |
+| `/mnt/d/work/IdeaProjects/car-monit-backend-new/runtime-logs/wsl-quick-check.sh` | 短超时检查服务状态 |
+| `/mnt/d/work/IdeaProjects/car-monit-backend-new/runtime-logs/wsl-smoke-services.sh` | 端点冒烟测试 |
+| `/mnt/d/work/IdeaProjects/car-monit-backend-new/runtime-logs/wsl-expose-ports-to-windows.sh` | socat 转发 bridge 容器端口到 Windows（host 网络容器不需要） |
+| `/mnt/d/work/IdeaProjects/car-monit-backend-new/runtime-logs/wsl-recreate-db-hostnet.sh` | MySQL/GaussDB 重建为 host 网络 |
+| `/mnt/d/work/IdeaProjects/car-monit-backend-new/runtime-logs/wsl-recreate-es-hostnet.sh` | ES 重建为 host 网络 + 数据卷 |
+| `/mnt/d/work/IdeaProjects/car-monit-backend-new/runtime-logs/wsl-recreate-kafka-hostnet.sh` | Kafka 重建为 host 网络 + advertised 修复 |
+| `/mnt/d/work/IdeaProjects/car-monit-backend-new/runtime-logs/wsl-recreate-oracle-hostnet.sh` | Oracle 重建为 host 网络（保留数据） |
+| `/mnt/d/work/IdeaProjects/car-monit-backend-new/runtime-logs/shrink-oracle-tablespaces.sh` | Oracle 表空间瘦身（2.3G→1.6G） |
+| `/mnt/d/work/IdeaProjects/car-monit-backend-new/runtime-logs/export-oracle-rvsystem.sh` | Oracle RVSYSTEM schema 导出（dmp + DDL） |
+| `/mnt/d/work/IdeaProjects/car-monit-backend-new/runtime-logs/fix-gh-dns.sh` | 修复 WSL 重启后 GitHub DNS 污染（gh/git TLS 失败） |
+| `/mnt/d/work/IdeaProjects/car-monit-backend-new/runtime-logs/install-gh-wsl.sh` | 安装配置 GitHub CLI |
+| `/mnt/d/work/IdeaProjects/car-monit-backend-new/scripts/build-wsl-caged.sh` | systemd-run cgroup 编译 Go/Rust（MemoryMax=10G，防 WSL 重启） |
+| `/mnt/d/work/IdeaProjects/car-monit-backend-new/runtime-logs/backend-boot4-jdk21/build-backend-jdk21.sh` | JDK21 构建 backend（clean package，支持 `--skip-tests`），输出 class major |
+| `/mnt/d/work/IdeaProjects/car-monit-backend-new/runtime-logs/backend-boot4-jdk21/verify-version-alignment.sh` | 校验 backend/api POM 与 jar 共用中间件版本一致、class major=65 |
+| `/mnt/d/work/IdeaProjects/car-monit-backend-new/runtime-logs/backend-boot4-jdk21/restart-backend-systemd.sh` | 修正后端 systemd 单元为 JDK21、移除旧循环依赖参数并重启就绪探测 |
+| `/mnt/d/work/IdeaProjects/car-monit-backend-new/runtime-logs/backend-boot4-jdk21/verify-runtime.sh` | 校验两端 systemd/JDK21/HTTP/端口/ES 版本与 backend jar 依赖 |
 
 ## 7. 故障排查速查
 
 | 现象 | 原因 | 处理 |
 |---|---|---|
-| 一编译 WSL 就退出 | 编译进程不受资源约束 | `bash /home/dev/IdeaProjects/car-monit-backend/scripts/build-wsl-caged.sh go\|rust` |
-| gh/git 报 `x509: certificate signed by unknown authority` | DNS 污染为 127.0.0.1 | `sudo bash /home/dev/IdeaProjects/car-monit-backend/runtime-logs/fix-gh-dns.sh` |
+| 一编译 WSL 就退出 | 编译进程不受资源约束 | `bash /mnt/d/work/IdeaProjects/car-monit-backend-new/scripts/build-wsl-caged.sh go\|rust` |
+| gh/git 报 `x509: certificate signed by unknown authority` | DNS 污染为 127.0.0.1 | `sudo bash /mnt/d/work/IdeaProjects/car-monit-backend-new/runtime-logs/fix-gh-dns.sh` |
 | Windows 连不上某端口 | Docker bridge 端口不镜像 | 容器改 `--network host` 或 socat 转发 |
 | Oracle `ORA-12528` 实例 BLOCKED | 控制文件版本不一致 / listener HOST 空 | 同步控制文件 + `HOST=0.0.0.0` + `alter system register` |
 | Oracle `ORA-28000` 账号锁定 | 密码尝试过多 | `alter user RVSYSTEM account unlock` |
@@ -181,22 +185,22 @@ systemd 单元生成：`runtime-logs/wsl-prod-ha/start-services.sh`。
 
 ```bash
 # 1. 修复 GitHub DNS（如需访问 GitHub）
-sudo bash /home/dev/IdeaProjects/car-monit-backend/runtime-logs/fix-gh-dns.sh
+sudo bash /mnt/d/work/IdeaProjects/car-monit-backend-new/runtime-logs/fix-gh-dns.sh
 
 # 2. 启动所有服务
-bash /home/dev/IdeaProjects/car-monit-backend/runtime-logs/wsl-start-all-services.sh
+bash /mnt/d/work/IdeaProjects/car-monit-backend-new/runtime-logs/wsl-start-all-services.sh
 
 # 3. 如需 Windows 访问 bridge 容器（现已全部 host 网络，通常不需要）
-bash /home/dev/IdeaProjects/car-monit-backend/runtime-logs/wsl-expose-ports-to-windows.sh
+bash /mnt/d/work/IdeaProjects/car-monit-backend-new/runtime-logs/wsl-expose-ports-to-windows.sh
 
 # 4. 验证
-bash /home/dev/IdeaProjects/car-monit-backend/runtime-logs/wsl-quick-check.sh
-bash /home/dev/IdeaProjects/car-monit-backend/runtime-logs/wsl-smoke-services.sh
+bash /mnt/d/work/IdeaProjects/car-monit-backend-new/runtime-logs/wsl-quick-check.sh
+bash /mnt/d/work/IdeaProjects/car-monit-backend-new/runtime-logs/wsl-smoke-services.sh
 ```
 
 ## 9. Windows 侧 runtime-logs（历史运维资料）
 
-WSL 内的 `/home/dev/IdeaProjects/car-monit-backend/runtime-logs/` 是仓库内的脚本/日志目录；**Windows 侧另有一套独立的历史运维资料**：
+WSL 内的 `/mnt/d/work/IdeaProjects/car-monit-backend-new/runtime-logs/` 是仓库内的脚本/日志目录；**Windows 侧另有一套独立的历史运维资料**：
 
 | 项 | 值 |
 |---|---|
@@ -204,11 +208,11 @@ WSL 内的 `/home/dev/IdeaProjects/car-monit-backend/runtime-logs/` 是仓库内
 | 规模 | 474 个文件，约 222 MB |
 | 用途 | 早期 CI/CD、native/CICD 验证、parity 对比、Windows 侧推送脚本、token/凭据缓存、备份等 |
 | 典型内容 | `*-parity-compare.py`、`wsl-git-askpass.sh`、`wsl-commit-push-clean.sh`、`backend-ddl/`、`cicd-artifacts/`、`backup/`、`v3-*-token.txt` 等 |
-| 凭据 | 早期脚本引用 `D:\work\runtime-logs\gh_cred.py` / `.gh_token_cache`，但当前这些文件已不存在；**WSL 侧的凭据以 `/home/dev/IdeaProjects/car-monit-backend/runtime-logs/gh_cred.py` 与 `/home/dev/.config/gh/hosts.yml` 为准** |
+| 凭据 | 早期脚本引用 `D:\work\runtime-logs\gh_cred.py` / `.gh_token_cache`，但当前这些文件已不存在；**WSL 侧的凭据以 `/mnt/d/work/IdeaProjects/car-monit-backend-new/runtime-logs/gh_cred.py` 与 `/home/dev/.config/gh/hosts.yml` 为准** |
 
-**使用原则**：Windows 侧 runtime-logs 是历史归档，只读参考即可；新脚本统一放 WSL 仓库的 `/home/dev/IdeaProjects/car-monit-backend/runtime-logs/`，避免两套路径漂移。如需复用 Windows 侧脚本，先确认其引用的路径与凭据是否仍有效。
+**使用原则**：Windows 侧 runtime-logs 是历史归档，只读参考即可；新脚本统一放 WSL 仓库的 `/mnt/d/work/IdeaProjects/car-monit-backend-new/runtime-logs/`，避免两套路径漂移。如需复用 Windows 侧脚本，先确认其引用的路径与凭据是否仍有效。
 
-更详细的历史排障记录见 `/home/dev/IdeaProjects/car-monit-backend/.workbuddy/memory/2026-11-30.md` 与各专题文档（`/home/dev/IdeaProjects/car-monit-backend/docs/wsl-stateful-services-optimization.md`、`/home/dev/IdeaProjects/car-monit-backend/docs/wsl-oracle-k3d.md` 等）。
+更详细的历史排障记录见 `/mnt/d/work/IdeaProjects/car-monit-backend-new/.workbuddy/memory/2026-11-30.md` 与各专题文档（`/mnt/d/work/IdeaProjects/car-monit-backend-new/docs/wsl-stateful-services-optimization.md`、`/mnt/d/work/IdeaProjects/car-monit-backend-new/docs/wsl-oracle-k3d.md` 等）。
 
 
 ---

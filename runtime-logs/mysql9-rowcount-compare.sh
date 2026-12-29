@@ -7,7 +7,7 @@
 # @dependencies mysql8.0 与 mysql97 容器均运行中且含 carmonitdb
 # @sideEffect 在 runtime-logs 生成 rowcount-mysql8.txt / rowcount-mysql9.txt / rowcount-diff.txt
 set -uo pipefail
-DIR="/home/dev/IdeaProjects/car-monit-backend/runtime-logs"
+DIR="/mnt/d/work/IdeaProjects/car-monit-backend-new/runtime-logs"
 SRC="$DIR/rowcount-mysql8.txt"
 DST="$DIR/rowcount-mysql9.txt"
 DIFF="$DIR/rowcount-diff.txt"

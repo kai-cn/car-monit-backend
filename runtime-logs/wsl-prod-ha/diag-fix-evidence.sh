@@ -3,7 +3,7 @@ set -uo pipefail
 echo "=== now ==="
 date '+%F %T'
 echo "=== backend recent list requests ==="
-grep -a -n -E 'Path=/base/(snapshotflow|feerecords)/list|\[门架流水\]|\[收费流水\]|\[api\] 非 2xx' /home/dev/IdeaProjects/car-monit-backend/runtime-logs/backend-prod.log | tail -15 | cut -c1-240
+grep -a -n -E 'Path=/base/(snapshotflow|feerecords)/list|\[门架流水\]|\[收费流水\]|\[api\] 非 2xx' /mnt/d/work/IdeaProjects/car-monit-backend-new/runtime-logs/backend-prod.log | tail -15 | cut -c1-240
 echo "=== direct api timings ==="
 TOKEN="$(sed -n 's/^TRAFFIC_INTERNAL_TOKEN=//p' /srv/env/wsl-prod.env)"
 for u in \

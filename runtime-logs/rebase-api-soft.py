@@ -9,7 +9,7 @@
 """
 import subprocess
 from pathlib import Path
-A=Path('/home/dev/IdeaProjects/car-monit-api')
+A=Path('/mnt/d/work/IdeaProjects/car-monit-api')
 subprocess.run(['git','-C',str(A),'reset','--soft','origin/master'],check=True)
 subprocess.run(['git','-C',str(A),'reset'],check=True)
 print('HEAD',subprocess.check_output(['git','-C',str(A),'rev-parse','--short','HEAD'],text=True).strip())

@@ -9,7 +9,7 @@
 # @sideEffect 临时启动并关闭 backend(9989)；结果写入 runtime-logs/mysql9-e2e-result.txt
 set -uo pipefail
 
-ROOT_B="/home/dev/IdeaProjects/car-monit-backend"
+ROOT_B="/mnt/d/work/IdeaProjects/car-monit-backend-new"
 LOG_DIR="$ROOT_B/runtime-logs"
 JAR="$ROOT_B/ruoyi-admin/target/ruoyi-admin.jar"
 RUN_LOG="$LOG_DIR/backend-mysql9-e2e.log"

@@ -7,7 +7,7 @@
 
 > 记录时间：2026-12-22（WSL 内实际执行时间约 10:00–10:35）
 > 主机环境：Windows 11 + WSL2 openEuler 24.03 LTS SP4（6 vCPU / 7.8Gi 内存 / 4Gi swap，`networkingMode=mirrored`）
-> 代码仓库：`/mnt/d/work/IdeaProjects/car-monit-front-new`（front-new，master）、`/home/dev/IdeaProjects/car-monit-backend`（master）、`/home/dev/IdeaProjects/car-monit-api`（master）
+> 代码仓库：`/mnt/d/work/IdeaProjects/car-monit-front-new`（front-new，master）、`/mnt/d/work/IdeaProjects/car-monit-backend-new`（master）、`/mnt/d/work/IdeaProjects/car-monit-api`（master）
 
 ## 1. 最终交付物与访问入口
 

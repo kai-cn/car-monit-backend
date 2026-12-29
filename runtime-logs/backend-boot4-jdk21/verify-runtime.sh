@@ -10,7 +10,7 @@
 set -uo pipefail
 
 JAVA21_HOME="${JAVA21_HOME:-/usr/lib/jvm/java-21}"
-JAR="${BACKEND_JAR:-/home/dev/IdeaProjects/car-monit-backend/ruoyi-admin/target/ruoyi-admin.jar}"
+JAR="${BACKEND_JAR:-/mnt/d/work/IdeaProjects/car-monit-backend-new/ruoyi-admin/target/ruoyi-admin.jar}"
 FAIL=0
 
 check() { # $1 desc, $2.. command

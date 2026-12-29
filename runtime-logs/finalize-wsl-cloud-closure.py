@@ -26,7 +26,7 @@ SECTION = '''## 2026-11-23 WSL 非 200 修复最终闭环
 
 ### 复现步骤
 
-1. WSL 进入 `/home/dev/IdeaProjects/car-monit-backend` 与 `car-monit-api` master。
+1. WSL 进入 `/mnt/d/work/IdeaProjects/car-monit-backend-new` 与 `car-monit-api` master。
 2. 启动 `mysql_wsl`/`redis_wsl`，运行 `python3 runtime-logs/wsl-local-retest-final.py`。
 3. 云端派发：`python D:\\work\\runtime-logs\\dispatch-java-junit-matrix.py`、`dispatch-crosslang-full.py`。
 4. 收集：`collect-java-junit-runs.py`、`collect-crosslang-full.py`、`collect-crosslang-evidence.py`。
@@ -40,12 +40,12 @@ SECTION = '''## 2026-11-23 WSL 非 200 修复最终闭环
 '''
 
 FILES = [
-    Path('/home/dev/IdeaProjects/car-monit-backend/runtime-logs/SESSION-HANDOFF.md'),
-    Path('/home/dev/IdeaProjects/car-monit-backend/runtime-logs/公开仓库安全加固-任务清单.md'),
-    Path('/home/dev/IdeaProjects/car-monit-backend/runtime-logs/公开仓库安全加固-脚本与证据索引.md'),
-    Path('/home/dev/IdeaProjects/car-monit-backend/docs/v3/review/17-wsl-cloud-final-closure-20261123.md'),
-    Path('/home/dev/IdeaProjects/car-monit-api/docs/v3/review/17-wsl-cloud-final-closure-20261123.md'),
-    Path('/home/dev/IdeaProjects/car-monit-api/.workbuddy/memory/2026-11-23.md'),
+    Path('/mnt/d/work/IdeaProjects/car-monit-backend-new/runtime-logs/SESSION-HANDOFF.md'),
+    Path('/mnt/d/work/IdeaProjects/car-monit-backend-new/runtime-logs/公开仓库安全加固-任务清单.md'),
+    Path('/mnt/d/work/IdeaProjects/car-monit-backend-new/runtime-logs/公开仓库安全加固-脚本与证据索引.md'),
+    Path('/mnt/d/work/IdeaProjects/car-monit-backend-new/docs/v3/review/17-wsl-cloud-final-closure-20261123.md'),
+    Path('/mnt/d/work/IdeaProjects/car-monit-api/docs/v3/review/17-wsl-cloud-final-closure-20261123.md'),
+    Path('/mnt/d/work/IdeaProjects/car-monit-api/.workbuddy/memory/2026-11-23.md'),
 ]
 for p in FILES:
     old = p.read_text(encoding='utf-8') if p.exists() else '# Handover\n\n'

@@ -5,7 +5,7 @@
 # @usage bash runtime-logs/wsl-git-bridge-test.sh
 # @dependencies /home/dev/local-bin/wsl-git、Windows git 凭据栈。
 set -euo pipefail
-for d in /home/dev/IdeaProjects/car-monit-backend /home/dev/IdeaProjects/car-monit-api; do
+for d in /mnt/d/work/IdeaProjects/car-monit-backend-new /mnt/d/work/IdeaProjects/car-monit-api; do
   echo "=== $d ==="
   /home/dev/local-bin/wsl-git -C "$d" fetch origin master
   /home/dev/local-bin/wsl-git -C "$d" ls-remote --heads origin master

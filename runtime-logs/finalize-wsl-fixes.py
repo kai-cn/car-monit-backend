@@ -9,8 +9,8 @@
 """
 from pathlib import Path
 
-B = Path('/home/dev/IdeaProjects/car-monit-backend')
-A = Path('/home/dev/IdeaProjects/car-monit-api')
+B = Path('/mnt/d/work/IdeaProjects/car-monit-backend-new')
+A = Path('/mnt/d/work/IdeaProjects/car-monit-api')
 
 # Fix duplicate import in api Go selftest.
 p = A / 'car-monit-api-go/internal/handler/selftest.go'
@@ -78,7 +78,7 @@ DOC = '''<!--
 ## 基线
 
 - 仅使用 `master`；api/backend 的 Java V3 已合并，不再同步 V3 分支。
-- WSL 工作树：`/home/dev/IdeaProjects/car-monit-backend`、`/home/dev/IdeaProjects/car-monit-api`。
+- WSL 工作树：`/mnt/d/work/IdeaProjects/car-monit-backend-new`、`/mnt/d/work/IdeaProjects/car-monit-api`。
 - 成功判据：`body.code == 200`；无 `code` 为待定；非 200 单独记录并复查。
 
 ## 已确认并修复的代码问题

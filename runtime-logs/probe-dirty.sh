@@ -13,7 +13,7 @@
 
 # Show the first dirty path and its index/worktree attributes (diagnostic only).
 
-cd /home/dev/IdeaProjects/car-monit-api-jdk25 || exit 1
+cd /mnt/d/work/IdeaProjects/car-monit-api-jdk25 || exit 1
 
 f=$(git status --porcelain | head -1 | sed 's/^...//')
 

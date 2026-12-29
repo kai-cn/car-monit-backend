@@ -11,5 +11,5 @@
 
 # Risk: may call GitHub API or modify local/remote files; inspect before running.
 
-grep -n -A 12 'native-maven-plugin' /home/dev/IdeaProjects/car-monit-backend-jdk25/ruoyi-admin/pom.xml | head -30
+grep -n -A 12 'native-maven-plugin' /mnt/d/work/IdeaProjects/car-monit-backend-new-jdk25/ruoyi-admin/pom.xml | head -30
 

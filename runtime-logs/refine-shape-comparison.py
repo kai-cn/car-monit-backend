@@ -8,7 +8,7 @@
 """
 from pathlib import Path
 
-p = Path('/home/dev/IdeaProjects/car-monit-backend/runtime-logs/compare-json-structure.py')
+p = Path('/mnt/d/work/IdeaProjects/car-monit-backend-new/runtime-logs/compare-json-structure.py')
 t = p.read_text(encoding='utf-8')
 anchor = '''def body_of(row):'''
 helper = '''def compatible(a, b):

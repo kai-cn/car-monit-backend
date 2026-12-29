@@ -6,7 +6,7 @@ for i in range(13024,13075):
     line=log[i]
     if any(k in line for k in ['Caused by','Error creating bean','Unsatisfied','NoSuchBean','No qualifying','field','parameter','constructor']):
         print(i+1,line[:500])
-B=Path('/home/dev/IdeaProjects/car-monit-backend')
+B=Path('/mnt/d/work/IdeaProjects/car-monit-backend-new')
 for p in B.rglob('GenController.java'):
     print('FILE',p)
     for i,line in enumerate(p.read_text(encoding='utf-8',errors='replace').splitlines(),1):

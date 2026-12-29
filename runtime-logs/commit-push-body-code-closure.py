@@ -11,8 +11,8 @@ import os
 import subprocess
 from pathlib import Path
 
-REPOS = [Path('/home/dev/IdeaProjects/car-monit-backend'),
-         Path('/home/dev/IdeaProjects/car-monit-api')]
+REPOS = [Path('/mnt/d/work/IdeaProjects/car-monit-backend-new'),
+         Path('/mnt/d/work/IdeaProjects/car-monit-api')]
 MSG = 'fix(parity): finalize endpoint body.code review and documentation'
 env = dict(os.environ)
 env['GIT_ASKPASS'] = '/home/dev/tools/git-askpass.sh'

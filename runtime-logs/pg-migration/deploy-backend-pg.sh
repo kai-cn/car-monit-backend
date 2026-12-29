@@ -2,10 +2,10 @@
 # @description 把 backend 切到 PG（traffic.carmonit）：更新运行期环境文件 + 替换 jar + 重启 systemd 服务
 #              MySQL 原库保持只读不动；首次执行会把旧环境文件备份为 /srv/env/wsl-prod.env.mysql.bak（600）
 # @usage bash /mnt/d/work/IdeaProjects/car-monit-backend-new/runtime-logs/pg-migration/deploy-backend-pg.sh
-# @sideEffect 修改 /srv/env/wsl-prod.env、覆盖 /home/dev/IdeaProjects/car-monit-backend/ruoyi-admin/target/ruoyi-admin.jar、重启 car-monit-backend
+# @sideEffect 修改 /srv/env/wsl-prod.env、覆盖 /mnt/d/work/IdeaProjects/car-monit-backend-new/ruoyi-admin/target/ruoyi-admin.jar、重启 car-monit-backend
 set -euo pipefail
 SRC_JAR=/mnt/d/work/IdeaProjects/car-monit-backend-new/ruoyi-admin/target/ruoyi-admin.jar
-DEPLOY_ROOT=/home/dev/IdeaProjects/car-monit-backend
+DEPLOY_ROOT=/mnt/d/work/IdeaProjects/car-monit-backend-new
 DST_JAR=$DEPLOY_ROOT/ruoyi-admin/target/ruoyi-admin.jar
 ENV_FILE=/srv/env/wsl-prod.env
 BACKUP=$ENV_FILE.mysql.bak

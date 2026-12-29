@@ -1,4 +1,4 @@
-	Command being timed: "env MANDREL_HOME=/home/dev/tools/mandrel-25 MVN=/home/dev/.cache/ci-toolchain/apache-maven-3.9.9/bin/mvn MAVEN_REPO=/home/dev/.m2/repository bash /home/dev/IdeaProjects/car-monit-api-java-V3/scripts/v3/ops/v3-native-build-linux.sh backend 25 /home/dev/IdeaProjects/car-monit-backend-jdk25 backend-jdk25-ext4-linuxmvn-r7"
+	Command being timed: "env MANDREL_HOME=/home/dev/tools/mandrel-25 MVN=/home/dev/.cache/ci-toolchain/apache-maven-3.9.9/bin/mvn MAVEN_REPO=/home/dev/.m2/repository bash /mnt/d/work/IdeaProjects/car-monit-api-java-V3/scripts/v3/ops/v3-native-build-linux.sh backend 25 /mnt/d/work/IdeaProjects/car-monit-backend-new-jdk25 backend-jdk25-ext4-linuxmvn-r7"
 	User time (seconds): 1691.16
 	System time (seconds): 50.56
 	Percent of CPU this job got: 464%

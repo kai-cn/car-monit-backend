@@ -10,7 +10,7 @@
 import subprocess
 from pathlib import Path
 
-B = Path('/home/dev/IdeaProjects/car-monit-backend')
+B = Path('/mnt/d/work/IdeaProjects/car-monit-backend-new')
 GEN = B / 'ruoyi-generator/src/main/java/com/ruoyi/generator/service/GenTableServiceImpl.java'
 FLOW = B / 'ruoyi-admin/src/main/java/com/ruoyi/web/controller/flow/FlowMessageInfoController.java'
 SUS = B / 'ruoyi-admin/src/main/java/com/ruoyi/web/controller/manager/CarSuspiciousController.java'

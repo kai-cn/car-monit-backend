@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
 set -uo pipefail
 echo "=== git branches ==="
-printf 'backend: %s @ %s\n' "$(cd /home/dev/IdeaProjects/car-monit-backend && git branch --show-current)" "$(cd /home/dev/IdeaProjects/car-monit-backend && git rev-parse --short HEAD)"
-printf 'api: %s @ %s\n' "$(cd /home/dev/IdeaProjects/car-monit-api && git branch --show-current)" "$(cd /home/dev/IdeaProjects/car-monit-api && git rev-parse --short HEAD)"
+printf 'backend: %s @ %s\n' "$(cd /mnt/d/work/IdeaProjects/car-monit-backend-new && git branch --show-current)" "$(cd /mnt/d/work/IdeaProjects/car-monit-backend-new && git rev-parse --short HEAD)"
+printf 'api: %s @ %s\n' "$(cd /mnt/d/work/IdeaProjects/car-monit-api && git branch --show-current)" "$(cd /mnt/d/work/IdeaProjects/car-monit-api && git rev-parse --short HEAD)"
 echo "=== api process/jdk ==="
 ps -eo pid,args | grep pro-business-api | grep -v grep | head -1 | cut -c1-200
 echo "=== api jar ==="
-ls -lh /home/dev/IdeaProjects/car-monit-api/pro-business-api/target/pro-business-api-1.0.jar
+ls -lh /mnt/d/work/IdeaProjects/car-monit-api/pro-business-api/target/pro-business-api-1.0.jar
 echo "=== services ==="
 systemctl is-active car-monit-api car-monit-backend front-new-ha-vip-proxy
 echo "=== ports ==="
@@ -20,5 +20,5 @@ docker exec cmt-pg18 psql -U postgres -d traffic -Atc "select application_name, 
 echo "=== new branch tables ==="
 docker exec cmt-pg18 psql -U postgres -d traffic -Atc "select 'dim_plate_color', count(*) from jl_data01.dim_plate_color union all select 'ctl.leader_epoch', count(*) from ctl.leader_epoch"
 echo "=== api recent errors (log size) ==="
-wc -c /home/dev/IdeaProjects/car-monit-api/runtime-logs/api-prod.log
-grep -a -c 'ERROR' /home/dev/IdeaProjects/car-monit-api/runtime-logs/api-prod.log || true
+wc -c /mnt/d/work/IdeaProjects/car-monit-api/runtime-logs/api-prod.log
+grep -a -c 'ERROR' /mnt/d/work/IdeaProjects/car-monit-api/runtime-logs/api-prod.log || true

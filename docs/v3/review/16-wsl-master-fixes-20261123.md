@@ -9,7 +9,7 @@
 ## 基线与成功判据
 
 - 基线：backend/api 的 `master`；Java V3 已合并，不再同步 V3。
-- WSL 工作树：`/home/dev/IdeaProjects/car-monit-backend`、`/home/dev/IdeaProjects/car-monit-api`。
+- WSL 工作树：`/mnt/d/work/IdeaProjects/car-monit-backend-new`、`/mnt/d/work/IdeaProjects/car-monit-api`。
 - 成功判据：`body.code == 200`；无 `code` 字段为待定；`body.code != 200` 单独记录。
 - 凭据只通过环境变量/GitHub Secrets 注入，仓库只保留占位符。
 

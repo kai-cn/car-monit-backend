@@ -17,7 +17,7 @@ ROOT = Path('/mnt/d/work/runtime-logs')
 OUT = ROOT / 'wsl-final-retest'
 JUNIT = ROOT / 'junit-platform-console-standalone.jar'
 JAR = Path('/home/dev/local-package/backend-master/ruoyi-admin/target/ruoyi-admin.jar')
-EP = Path('/home/dev/IdeaProjects/car-monit-backend/scripts/v3/ops/parity/endpoints/backend-full.txt')
+EP = Path('/mnt/d/work/IdeaProjects/car-monit-backend-new/scripts/v3/ops/parity/endpoints/backend-full.txt')
 OUT.mkdir(parents=True, exist_ok=True)
 for d in ['logs', 'generated', 'classes', 'contract-reports', 'load-reports']:
     (OUT / d).mkdir(exist_ok=True)

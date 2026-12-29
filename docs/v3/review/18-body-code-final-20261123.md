@@ -14,7 +14,7 @@
 
 ## 过程
 
-1. 以 WSL `/home/dev/IdeaProjects/car-monit-backend`、`car-monit-api` 的 `master` 为唯一基线。
+1. 以 WSL `/mnt/d/work/IdeaProjects/car-monit-backend-new`、`car-monit-api` 的 `master` 为唯一基线。
 2. 分析 `junit-contract.json` 中每个 endpoint 的 `body.code`，分类 success / pending_no_code / non_200。
 3. 对照 `app.log`、`api.log` 定位非 200 根因，逐项修复源码、SQL fixture、环境变量和本机依赖。
 4. 重新编译 backend/api master jar，启动 MySQL、Redis、PostgreSQL、ES 与 api 下游服务。
@@ -62,7 +62,7 @@
 
 ## 复现步骤
 
-1. 在 WSL 进入 `/home/dev/IdeaProjects/car-monit-backend` 与 `car-monit-api` master。
+1. 在 WSL 进入 `/mnt/d/work/IdeaProjects/car-monit-backend-new` 与 `car-monit-api` master。
 2. 启动 MySQL/Redis/PostgreSQL/ES，并导入 `scripts/v3/ops/parity/sql` 下对应 schema/seed。
 3. 重新编译 backend master `ruoyi-admin` 与 api master `pro-business-api`。
 4. 执行 `runtime-logs/wsl-local-retest-with-downstream.py`，通过环境变量提供管理员凭据和导出签名密钥。

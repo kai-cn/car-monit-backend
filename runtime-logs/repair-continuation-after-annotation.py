@@ -8,7 +8,7 @@
 """
 from pathlib import Path
 
-ROOTS = [Path('/home/dev/IdeaProjects/car-monit-backend'), Path('/home/dev/IdeaProjects/car-monit-api')]
+ROOTS = [Path('/mnt/d/work/IdeaProjects/car-monit-backend-new'), Path('/mnt/d/work/IdeaProjects/car-monit-api')]
 changed = []
 
 for repo in ROOTS:

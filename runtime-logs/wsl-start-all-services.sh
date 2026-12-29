@@ -9,8 +9,8 @@
 # @sideEffect 启动容器与后台 Java 进程；日志写入 runtime-logs/*-local.log
 set -uo pipefail
 
-ROOT_B="/home/dev/IdeaProjects/car-monit-backend"
-ROOT_A="/home/dev/IdeaProjects/car-monit-api"
+ROOT_B="/mnt/d/work/IdeaProjects/car-monit-backend-new"
+ROOT_A="/mnt/d/work/IdeaProjects/car-monit-api"
 LOG_DIR="$ROOT_B/runtime-logs"
 COMPOSE_FILE="/srv/compose/wsl-services/docker-compose.yml"
 JAVA21="/usr/lib/jvm/java-21/bin/java"

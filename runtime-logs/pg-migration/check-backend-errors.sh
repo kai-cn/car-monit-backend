@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # @description 打印 backend 生产日志中指定时间点之后的 ERROR 上下文（默认 17:51 之后）
 set -uo pipefail
-LOG=/home/dev/IdeaProjects/car-monit-backend/runtime-logs/backend-prod.log
+LOG=/mnt/d/work/IdeaProjects/car-monit-backend-new/runtime-logs/backend-prod.log
 SINCE=${1:-17:51}
 awk -v since="$SINCE" '
   {

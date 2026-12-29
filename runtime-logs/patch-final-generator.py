@@ -9,7 +9,7 @@
 """
 from pathlib import Path
 
-B = Path('/home/dev/IdeaProjects/car-monit-backend')
+B = Path('/mnt/d/work/IdeaProjects/car-monit-backend-new')
 GEN = B / 'ruoyi-generator/src/main/java/com/ruoyi/generator/service/GenTableServiceImpl.java'
 CTRL = B / 'ruoyi-generator/src/main/java/com/ruoyi/generator/controller/GenController.java'
 TABLE = B / 'ruoyi-common/src/main/java/com/ruoyi/common/core/page/TableDataInfo.java'

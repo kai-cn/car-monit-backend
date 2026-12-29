@@ -11,7 +11,7 @@ set -euo pipefail
 UNIT="${UNIT:-/etc/systemd/system/car-monit-backend.service}"
 SERVICE="${SERVICE:-car-monit-backend.service}"
 JAVA_BIN="${JAVA_BIN:-/usr/lib/jvm/java-21/bin/java}"
-BACKEND_JAR="${BACKEND_JAR:-/home/dev/IdeaProjects/car-monit-backend/ruoyi-admin/target/ruoyi-admin.jar}"
+BACKEND_JAR="${BACKEND_JAR:-/mnt/d/work/IdeaProjects/car-monit-backend-new/ruoyi-admin/target/ruoyi-admin.jar}"
 PORT="${PORT:-9989}"
 
 [ -x "$JAVA_BIN" ] || { echo "缺少 JDK 21: $JAVA_BIN" >&2; exit 1; }

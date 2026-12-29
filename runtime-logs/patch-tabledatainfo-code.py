@@ -9,7 +9,7 @@
 """
 from pathlib import Path
 
-p = Path('/home/dev/IdeaProjects/car-monit-backend/ruoyi-common/src/main/java/com/ruoyi/common/core/page/TableDataInfo.java')
+p = Path('/mnt/d/work/IdeaProjects/car-monit-backend-new/ruoyi-common/src/main/java/com/ruoyi/common/core/page/TableDataInfo.java')
 raw = p.read_bytes()
 crlf = b'\r\n' in raw
 t = raw.decode('utf-8', errors='replace')

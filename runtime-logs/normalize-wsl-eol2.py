@@ -10,7 +10,7 @@
 import subprocess
 from pathlib import Path
 
-REPOS = [Path('/home/dev/IdeaProjects/car-monit-backend'), Path('/home/dev/IdeaProjects/car-monit-api')]
+REPOS = [Path('/mnt/d/work/IdeaProjects/car-monit-backend-new'), Path('/mnt/d/work/IdeaProjects/car-monit-api')]
 
 for repo in REPOS:
     out = subprocess.check_output(['git', '-C', str(repo), 'status', '--porcelain'], text=True)

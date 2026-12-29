@@ -6,7 +6,7 @@
 # @dependencies mysql8.0 容器运行中
 # @sideEffect 生成 runtime-logs/all-db-list.txt
 set -uo pipefail
-DIR="/home/dev/IdeaProjects/car-monit-backend/runtime-logs"
+DIR="/mnt/d/work/IdeaProjects/car-monit-backend-new/runtime-logs"
 LIST="$DIR/all-db-list.txt"
 # NOTE: information_schema/mysql/performance_schema/sys 为系统库，不迁移；认证账号在目标实例重建。
 docker exec -i mysql8.0 mysql -uroot -proot -N -e \

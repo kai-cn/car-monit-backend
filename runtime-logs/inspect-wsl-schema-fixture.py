@@ -9,7 +9,7 @@
 """
 from pathlib import Path
 
-p = Path('/home/dev/IdeaProjects/car-monit-backend/scripts/v3/ops/parity/sql/schema_carmonitdb.sql')
+p = Path('/mnt/d/work/IdeaProjects/car-monit-backend-new/scripts/v3/ops/parity/sql/schema_carmonitdb.sql')
 t = p.read_text(encoding='utf-8', errors='replace')
 idx = t.find('sys_upgrade_info')
 print('INDEX', idx)

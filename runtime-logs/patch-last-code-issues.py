@@ -9,8 +9,8 @@
 """
 from pathlib import Path
 
-B = Path('/home/dev/IdeaProjects/car-monit-backend')
-A = Path('/home/dev/IdeaProjects/car-monit-api')
+B = Path('/mnt/d/work/IdeaProjects/car-monit-backend-new')
+A = Path('/mnt/d/work/IdeaProjects/car-monit-api')
 CTRL = B / 'ruoyi-generator/src/main/java/com/ruoyi/generator/controller/GenController.java'
 
 

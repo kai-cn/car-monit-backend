@@ -5,7 +5,7 @@
 # @usage bash runtime-logs/wsl-gen-controller-check.sh
 # @dependencies WSL backend master clone。
 set -uo pipefail
-grep -n 'column' /home/dev/IdeaProjects/car-monit-backend/ruoyi-generator/src/main/java/com/ruoyi/generator/controller/GenController.java | head -10
+grep -n 'column' /mnt/d/work/IdeaProjects/car-monit-backend-new/ruoyi-generator/src/main/java/com/ruoyi/generator/controller/GenController.java | head -10
 echo STATUS
-git -C /home/dev/IdeaProjects/car-monit-backend diff --stat
-git -C /home/dev/IdeaProjects/car-monit-api diff --stat
+git -C /mnt/d/work/IdeaProjects/car-monit-backend-new diff --stat
+git -C /mnt/d/work/IdeaProjects/car-monit-api diff --stat

@@ -8,7 +8,7 @@
 # @sideEffect 清理并重写各模块 target/；日志写入 /tmp/backend-boot4-build.log
 set -euo pipefail
 
-ROOT_B="${ROOT_B:-/home/dev/IdeaProjects/car-monit-backend}"
+ROOT_B="${ROOT_B:-/mnt/d/work/IdeaProjects/car-monit-backend-new}"
 JAVA_HOME="${JAVA_HOME:-/usr/lib/jvm/java-21}"
 LOG="${BUILD_LOG:-/tmp/backend-boot4-build.log}"
 SKIP_TESTS=0

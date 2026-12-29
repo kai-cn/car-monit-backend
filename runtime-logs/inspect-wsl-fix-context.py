@@ -9,8 +9,8 @@
 """
 from pathlib import Path
 
-B = Path('/home/dev/IdeaProjects/car-monit-backend')
-A = Path('/home/dev/IdeaProjects/car-monit-api')
+B = Path('/mnt/d/work/IdeaProjects/car-monit-backend-new')
+A = Path('/mnt/d/work/IdeaProjects/car-monit-api')
 for label, p, needles in [
     ('backend-go-config', B / 'car-monit-go/internal/config/config.go', ['VehicleMonitor', 'BaseURL']),
     ('api-go-selftest', A / 'car-monit-api-go/internal/handler/selftest.go', ['import', 'slog']),

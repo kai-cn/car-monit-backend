@@ -9,8 +9,8 @@
 from pathlib import Path
 
 FILES = [
-    Path('/home/dev/IdeaProjects/car-monit-backend/.github/workflows/crosslang-full-parity-cloud.yml'),
-    Path('/home/dev/IdeaProjects/car-monit-api/.github/workflows/crosslang-full-parity-cloud.yml'),
+    Path('/mnt/d/work/IdeaProjects/car-monit-backend-new/.github/workflows/crosslang-full-parity-cloud.yml'),
+    Path('/mnt/d/work/IdeaProjects/car-monit-api/.github/workflows/crosslang-full-parity-cloud.yml'),
 ]
 OLD_PY = """          TOKEN__SECRET: junit-cloud-secret-deterministic-0123456789abcdef
           VEHICLE_MONITOR_BASE_URL: \"http://127.0.0.1:9902\""" 

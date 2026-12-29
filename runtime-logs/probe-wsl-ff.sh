@@ -13,7 +13,7 @@
 
 # Diagnose why a WSL fast-forward failed (ahead/behind counts + git error).
 
-d=/home/dev/IdeaProjects/car-monit-api-jdk21
+d=/mnt/d/work/IdeaProjects/car-monit-api-jdk21
 
 br=$(git -C "$d" rev-parse --abbrev-ref HEAD)
 

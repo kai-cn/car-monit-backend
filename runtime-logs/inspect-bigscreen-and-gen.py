@@ -21,7 +21,7 @@ for needle in ["Error creating bean with name 'bigScreenExportController'", "请
         if any(k in line for k in ['Caused by', 'NoSuchBean', 'No qualifying', 'Unsatisfied', 'NullPointerException', 'GenController', 'BigScreen', 'field ', 'parameter ', 'constructor']):
             print(i + 1, line[:400])
 
-B = Path('/home/dev/IdeaProjects/car-monit-backend')
+B = Path('/mnt/d/work/IdeaProjects/car-monit-backend-new')
 for rel in ['ruoyi-admin/src/main/java/com/ruoyi/web/controller/tool/GenController.java',
             'ruoyi-admin/src/main/java/com/ruoyi/web/controller/manager/bigscreen/BigScreenExportController.java']:
     p = B / rel

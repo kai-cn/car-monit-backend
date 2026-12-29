@@ -11,5 +11,5 @@
 
 # Risk: may call GitHub API or modify local/remote files; inspect before running.
 
-sed -n '148,190p' /home/dev/IdeaProjects/car-monit-api-jdk21/pro-business-api/pom.xml
+sed -n '148,190p' /mnt/d/work/IdeaProjects/car-monit-api-jdk21/pro-business-api/pom.xml
 

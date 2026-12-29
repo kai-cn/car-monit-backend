@@ -11,7 +11,7 @@
 
 # Risk: may call GitHub API or modify local/remote files; inspect before running.
 
-cd /home/dev/IdeaProjects/car-monit-backend-jdk25
+cd /mnt/d/work/IdeaProjects/car-monit-backend-new-jdk25
 
 /home/dev/.cache/ci-toolchain/apache-maven-3.9.9/bin/mvn -B -ntp -Dmaven.repo.local=/home/dev/.m2/repository \
 

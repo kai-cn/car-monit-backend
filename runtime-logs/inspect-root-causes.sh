@@ -5,7 +5,7 @@
 # @usage bash runtime-logs/inspect-root-causes.sh
 # @dependencies WSL master 与日志。
 set -uo pipefail
-B=/home/dev/IdeaProjects/car-monit-backend
+B=/mnt/d/work/IdeaProjects/car-monit-backend-new
 L=/mnt/d/work/runtime-logs/wsl-final-retest-with-downstream
 echo '=== proxy env ==='
 env | grep -iE '^(http|https|all|no)_proxy=' || true

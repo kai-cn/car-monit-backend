@@ -11,7 +11,7 @@
 
 # Risk: may call GitHub API or modify local/remote files; inspect before running.
 
-cd /home/dev/IdeaProjects/car-monit-backend-jdk25/ruoyi-admin/target
+cd /mnt/d/work/IdeaProjects/car-monit-backend-new-jdk25/ruoyi-admin/target
 
 export EXPORT_DOWNLOAD_SECRET=local-verify-backend25-secret-key
 

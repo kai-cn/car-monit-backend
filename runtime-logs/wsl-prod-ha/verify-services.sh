@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -uo pipefail
-ROOT_A=/home/dev/IdeaProjects/car-monit-api
-ROOT_B=/home/dev/IdeaProjects/car-monit-backend
+ROOT_A=/mnt/d/work/IdeaProjects/car-monit-api
+ROOT_B=/mnt/d/work/IdeaProjects/car-monit-backend-new
 echo "=== api Started ==="
 grep -a -E 'Started EcBusinessApiApplication|Tomcat started|inited|dataSource-1' "$ROOT_A/runtime-logs/api-prod.log" | head -10
 echo "=== api log size ==="

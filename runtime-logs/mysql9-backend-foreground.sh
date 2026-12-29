@@ -8,7 +8,7 @@
 # @sideEffect 输出到 stdout；不修改源码配置
 set -uo pipefail
 
-ROOT_B="/home/dev/IdeaProjects/car-monit-backend"
+ROOT_B="/mnt/d/work/IdeaProjects/car-monit-backend-new"
 JAR="$ROOT_B/ruoyi-admin/target/ruoyi-admin.jar"
 BASE='jdbc:p6spy:mysql://127.0.0.1:3308/carmonitdb?useUnicode=true&characterEncoding=utf8&zeroDateTimeBehavior=convertToNull&useSSL=true&serverTimezone=GMT%2B8&allowMultiQueries=true'
 FIXED="${BASE}&allowPublicKeyRetrieval=true"

@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Inspect fitting route and PostgreSQL SQL compatibility candidates."""
 from pathlib import Path
-B=Path('/home/dev/IdeaProjects/car-monit-backend')
-A=Path('/home/dev/IdeaProjects/car-monit-api')
+B=Path('/mnt/d/work/IdeaProjects/car-monit-backend-new')
+A=Path('/mnt/d/work/IdeaProjects/car-monit-api')
 for root, needles in [(B,['/fitting/list','fitting/list']),(A,['/fitting/list','trailfitting/list'])]:
  print('===',root, '===')
  for p in root.rglob('*.java'):

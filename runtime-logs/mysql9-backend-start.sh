@@ -9,7 +9,7 @@
 # @sideEffect 后台启动 java 进程；日志写入 runtime-logs/backend-mysql9-local.log
 set -uo pipefail
 
-ROOT_B="/home/dev/IdeaProjects/car-monit-backend"
+ROOT_B="/mnt/d/work/IdeaProjects/car-monit-backend-new"
 LOG_DIR="$ROOT_B/runtime-logs"
 JAR="$ROOT_B/ruoyi-admin/target/ruoyi-admin.jar"
 LOG="$LOG_DIR/backend-mysql9-local.log"

@@ -5,13 +5,13 @@ systemctl is-active car-monit-api car-monit-backend front-new-ha-vip-proxy
 echo "=== containers ==="
 docker ps --format '{{.Names}}\t{{.Status}}\t{{.Ports}}' | head -20
 echo "=== log sizes ==="
-ls -lh /home/dev/IdeaProjects/car-monit-api/runtime-logs/api-prod.log /home/dev/IdeaProjects/car-monit-backend/runtime-logs/backend-prod.log
+ls -lh /mnt/d/work/IdeaProjects/car-monit-api/runtime-logs/api-prod.log /mnt/d/work/IdeaProjects/car-monit-backend-new/runtime-logs/backend-prod.log
 echo "=== api errors count (last 2000 lines) ==="
-tail -n 2000 /home/dev/IdeaProjects/car-monit-api/runtime-logs/api-prod.log | grep -a -c 'ERROR' || true
+tail -n 2000 /mnt/d/work/IdeaProjects/car-monit-api/runtime-logs/api-prod.log | grep -a -c 'ERROR' || true
 echo "=== backend errors count (last 2000 lines) ==="
-tail -n 2000 /home/dev/IdeaProjects/car-monit-backend/runtime-logs/backend-prod.log | grep -a -c 'ERROR' || true
+tail -n 2000 /mnt/d/work/IdeaProjects/car-monit-backend-new/runtime-logs/backend-prod.log | grep -a -c 'ERROR' || true
 echo "=== api recent distinct ERROR lines ==="
-grep -a 'ERROR' /home/dev/IdeaProjects/car-monit-api/runtime-logs/api-prod.log | sed 's/\x1b\[[0-9;]*m//g' | cut -c1-180 | sort | uniq -c | sort -rn | head -8
+grep -a 'ERROR' /mnt/d/work/IdeaProjects/car-monit-api/runtime-logs/api-prod.log | sed 's/\x1b\[[0-9;]*m//g' | cut -c1-180 | sort | uniq -c | sort -rn | head -8
 echo "=== pg18 activity ==="
 docker exec cmt-pg18 psql -U postgres -d traffic -Atc "select application_name, state, count(*) from pg_stat_activity where datname='traffic' group by 1,2 order by 3 desc" 2>&1
 echo "=== kafka lag ==="
@@ -20,4 +20,4 @@ echo "=== memory ==="
 free -h
 ps -eo pid,pcpu,rss,comm --sort=-pcpu | head -8
 echo "=== api mappings ==="
-grep -rn -E '@(Get|Post|Request)Mapping' /home/dev/IdeaProjects/car-monit-api/pro-business-api/src/main/java/com/ruoyi/base/controller | grep -E 'health|test|v3|api/v1' | head -20
+grep -rn -E '@(Get|Post|Request)Mapping' /mnt/d/work/IdeaProjects/car-monit-api/pro-business-api/src/main/java/com/ruoyi/base/controller | grep -E 'health|test|v3|api/v1' | head -20
