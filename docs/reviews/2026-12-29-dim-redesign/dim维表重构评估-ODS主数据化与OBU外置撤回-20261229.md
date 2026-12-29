@@ -28,7 +28,7 @@
 
 ### 2.1 ODS 基础表：行数少、主键为纯数值、可直接做窄外键
 
-来自 `docs/jl_data01-26-11-30.sql` 逐行解析（脚本 `scripts/analyze_legacy_dim.py`）：
+来自 `docs/jl_data01-26-11-30.sql` 逐行解析（脚本 `deploy/sql/legacy/opt2/analyze_ods_dim_relation.py`）：
 
 | 基础表 | 行数 | 主键 | 主键范围 | 是否纯数值 |
 |---|---:|---|---|---|
@@ -275,7 +275,7 @@ GROUP BY plate HAVING count(DISTINCT obu_sn) > 1;
 
 | 证据 | 位置 |
 |---|---|
-| ODS 行数/主键范围、OBU-车牌关系、service code 重复 | 本目录 `scripts/analyze_legacy_dim.py` 运行输出 |
+| ODS 行数/主键范围、OBU-车牌关系、service code 重复 | `deploy/sql/legacy/opt2/analyze_ods_dim_relation.py` 运行输出 |
 | dim seed 来源与优先级 | `car-monit-api/deploy/sql/legacy/opt2/002_dict_seed.sql` |
 | dim 手工增量同步与 ID 不可重发原因 | `car-monit-api/deploy/sql/legacy/opt2/008_seed_merge_newmodel_sync.sql`、同目录 `README.md` |
 | dim 行数（912/1551/2298） | `car-monit-api/docs/flink/evidence/20261226-opt2-fullchain/validation_report.json` |
@@ -291,7 +291,7 @@ GROUP BY plate HAVING count(DISTINCT obu_sn) > 1;
 ```bash
 git clone --depth=40 -b docs/unified-lakehouse-v1 https://github.com/kai-cn/car-monit-api.git
 cd car-monit-api
-python3 /path/to/docs/reviews/2026-12-29-dim-redesign/scripts/analyze_legacy_dim.py docs/jl_data01-26-11-30.sql
+python3 deploy/sql/legacy/opt2/analyze_ods_dim_relation.py docs/jl_data01-26-11-30.sql
 ```
 
 ### 未实测/待确认
