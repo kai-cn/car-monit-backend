@@ -1,14 +1,14 @@
 #!/usr/bin/env bash
 # @description 在 WSL 内以 systemd 服务方式启动 car-monit-api(9902) 与 car-monit-backend(9989)。
-#              api 使用 docs/unified-lakehouse-v1 分支（Boot 4.1.2 / JDK 21，必须用 JDK 21 运行），
-#              主数据源固定指向 cmt-pg18（127.0.0.1:5433/traffic，schema=jl_data01）；
-#              backend 使用 master 分支（JDK 8），主库复用既有 MySQL 8.0（127.0.0.1:3307/carmonitdb）。
+#              api 使用 docs/unified-lakehouse-v1 分支（Boot 4.1.2 / JDK 21）；
+#              backend 使用 master 分支（Spring Boot 4.1.2 / JDK 21），统一使用 JDK 21 构建与运行；
+#              两侧主数据源均指向 cmt-pg18（127.0.0.1:5433/traffic；backend schema=carmonit）。
 #              凭据不落仓库：从 /srv/compose/wsl-services/.env 与容器运行时读取，运行期密钥写入
 #              /srv/env/wsl-prod.env（权限 600），首次生成后复用。
 # @author Tencent Hunyuan Hy
-# @date 2026-12-22 10:40:00
+# @date 2026-12-29 10:55:00
 # @usage bash start-services.sh [--restart]
-# @dependencies systemd、docker、java8、已构建的 ruoyi-admin.jar / pro-business-api-1.0.jar
+# @dependencies systemd、docker、JDK 21、已构建的 ruoyi-admin.jar / pro-business-api-1.0.jar
 # @sideEffect 创建 /srv/env/wsl-prod.env、/etc/systemd/system/car-monit-{api,backend}.service 并启动服务
 set -euo pipefail
 
@@ -19,13 +19,15 @@ COMPOSE_ENV=/srv/compose/wsl-services/.env
 API_JAR="$ROOT_A/pro-business-api/target/pro-business-api-1.0.jar"
 BACKEND_JAR="$ROOT_B/ruoyi-admin/target/ruoyi-admin.jar"
 API_JAVA="/usr/lib/jvm/java-21/bin/java"
+BACKEND_JAVA="/usr/lib/jvm/java-21/bin/java"
 RESTART=0
 [ "${1:-}" = "--restart" ] && RESTART=1
 
 [ -f "$API_JAR" ] || { echo "缺少 api jar: $API_JAR" >&2; exit 1; }
 [ -f "$BACKEND_JAR" ] || { echo "缺少 backend jar: $BACKEND_JAR" >&2; exit 1; }
 docker ps --format '{{.Names}}' | grep -qx 'cmt-pg18' || { echo "cmt-pg18 未运行" >&2; exit 1; }
-docker ps --format '{{.Names}}' | grep -qx 'mysql8.0' || { echo "mysql8.0 未运行" >&2; exit 1; }
+# NOTE: backend 已随 master 切到 PG18，不再要求 MySQL 8.0 运行；仅兼容旧 carmonitdb 码表的 env 生成需要其容器元数据。
+command -v "$BACKEND_JAVA" >/dev/null 2>&1 || { echo "缺少 JDK 21: $BACKEND_JAVA" >&2; exit 1; }
 
 # 从既有受控环境文件/容器元数据中解析依赖库密码，避免把口令写入仓库脚本或文档
 set -a
@@ -35,7 +37,7 @@ set +a
 PG18_PASSWORD="${PG18_PASSWORD:-}"
 PG18_DB="${PG18_DB:-traffic}"
 [ -n "$PG18_PASSWORD" ] || { echo "无法从 $COMPOSE_ENV 读取 PG18_PASSWORD" >&2; exit 1; }
-MYSQL_ROOT_PASSWORD="${MYSQL_ROOT_PASSWORD:-$(docker inspect mysql8.0 --format '{{range .Config.Env}}{{println .}}{{end}}' | sed -n 's/^MYSQL_ROOT_PASSWORD=//p')}"
+MYSQL_ROOT_PASSWORD="${MYSQL_ROOT_PASSWORD:-$(docker inspect mysql8.0 --format '{{range .Config.Env}}{{println .}}{{end}}' 2>/dev/null | sed -n 's/^MYSQL_ROOT_PASSWORD=//p' || true)}"
 MYSQL_DATABASE="${MYSQL_DATABASE:-carmonitdb}"
 
 sudo mkdir -p /srv/env /srv/car-monit/uploadPath
@@ -63,9 +65,9 @@ EXPORT_DOWNLOAD_SECRET=$EXPORT_DOWNLOAD_SECRET
 SUSPICIOUS_SYNC_SECRET=$SUSPICIOUS_SYNC_SECRET
 TRAFFIC_INTERNAL_TOKEN=$INTERNAL_TOKEN
 TRAFFIC_API_INTERNAL_TOKEN=$INTERNAL_TOKEN
-SPRING_DATASOURCE_DRUID_MASTER_URL=jdbc:p6spy:mysql://127.0.0.1:3307/${MYSQL_DATABASE}?useUnicode=true&characterEncoding=utf8&zeroDateTimeBehavior=convertToNull&useSSL=false&serverTimezone=GMT%2B8&allowMultiQueries=true
-SPRING_DATASOURCE_DRUID_MASTER_USERNAME=root
-SPRING_DATASOURCE_DRUID_MASTER_PASSWORD=${MYSQL_ROOT_PASSWORD}
+SPRING_DATASOURCE_DRUID_MASTER_URL=jdbc:postgresql://127.0.0.1:5433/${PG18_DB}?currentSchema=carmonit&stringtype=unspecified&ApplicationName=carmonit-backend
+SPRING_DATASOURCE_DRUID_MASTER_USERNAME=postgres
+SPRING_DATASOURCE_DRUID_MASTER_PASSWORD=${PG18_PASSWORD}
 SPRING_DATASOURCE_DYNAMIC_DATASOURCE_MASTER_URL=jdbc:postgresql://127.0.0.1:5433/${PG18_DB}?currentSchema=jl_data01&characterEncoding=UTF-8&useUnicode=true&useSSL=false&serverTimezone=Asia/Shanghai
 SPRING_DATASOURCE_DYNAMIC_DATASOURCE_MASTER_USERNAME=postgres
 SPRING_DATASOURCE_DYNAMIC_DATASOURCE_MASTER_PASSWORD=${PG18_PASSWORD}
@@ -150,7 +152,7 @@ Type=simple
 User=dev
 WorkingDirectory=$ROOT_B
 EnvironmentFile=$ENV_FILE
-ExecStart=/usr/bin/java -Xms256m -Xmx768m -Dserver.port=9989 -Duser.timezone=Asia/Shanghai -Dspring.main.allow-circular-references=true -Druoyi.profile=/srv/car-monit/uploadPath -jar $BACKEND_JAR
+ExecStart=$BACKEND_JAVA -Xms256m -Xmx768m -Dserver.port=9989 -Duser.timezone=Asia/Shanghai -Druoyi.profile=/srv/car-monit/uploadPath -jar $BACKEND_JAR
 SuccessExitStatus=143
 Restart=on-failure
 RestartSec=5

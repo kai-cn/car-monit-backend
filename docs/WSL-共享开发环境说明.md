@@ -38,7 +38,7 @@
 | Rust | stable 1.100.0 | `CARGO_HOME=/home/dev/.cargo`、`RUSTUP_HOME=/home/dev/.rustup`；root 的 Rust 已删除 |
 | Python | 3.15.2（uv 管理） | `uv` 在 `/home/dev/.local/bin`，解释器 `/home/dev/.local/share/uv/python/cpython-3.15.2-linux-x86_64-gnu/bin/python3.15` |
 | GitHub CLI | 2.106.0 | `/usr/local/bin/gh`，认证在 `/home/dev/.config/gh/hosts.yml`（scopes: gist/repo/workflow） |
-| Java | OpenJDK 8（BiSheng 1.8.0_502） | Maven 3.6.3 |
+| Java | OpenJDK 21（BiSheng 21.0.13） | Maven 3.6.3 |
 | Docker | 系统服务 | `docker.service` 开机自启 |
 
 **注意**：WSL 重启后 GitHub DNS 会被污染为 `127.0.0.1`，导致 gh/git TLS 失败。执行 `sudo bash /home/dev/IdeaProjects/car-monit-backend/runtime-logs/fix-gh-dns.sh` 修复（见 §6）。
@@ -49,17 +49,17 @@
 
 | 容器 | 镜像 | 端口 | 数据目录 | 凭据 / 备注 |
 |---|---|---|---|---|
-| `mysql8.0` | mysql:8.0.30 | 3307 | `/srv/mysql_wsl/data` (1.6G) | root/root，库 `carmonitdb`；backend 主库 |
-| `gauss3.0` | enmotech/opengauss:3.0.0 | 5432 | `/data/opengauss` (1.4G) | gaussdb/OpenGauss@123，库 `RuoYi`；api 主库。计划迁移到 openGauss 7.0 |
+| `mysql8.0`（legacy profile） | mysql:8.0.30 | 3307 | `/srv/mysql_wsl/data` (1.3G) | root/root，库 `carmonitdb`；backend 主库；由 compose 管理，默认不启动 |
+| `gauss3.0`（legacy profile） | enmotech/opengauss:3.0.0 | 5432（HA 5433） | `/data/opengauss` (1.4G) | gaussdb/OpenGauss@123，库 `RuoYi`；由 compose 管理，与 `cmt-pg18` 的 5433 冲突，默认不启动 |
 | `oracle11g` | helowin/oracle_11g | 1521 | `/srv/oracle/oradata` (1.6G) | SYSTEM/oracle、RVSYSTEM/oracle；SID/服务名 `helowin`，已瘦身 2.3G→1.6G |
-| `es7` | elasticsearch:7.17.13 | 9200 | `/srv/es/data` (33M) | single-node，无认证，cluster=green |
-| `kafka4.0` | apache/kafka:4.0.0 | 9092 | named volume | advertised=127.0.0.1:9092，KRaft 单节点 |
+| `es7` | `docker.1ms.run/library/elasticsearch:9.5.7` | 9200 | `/srv/es/data` | single-node，无认证，cluster=green；7.17 旧数据备份在 `/srv/backups/es-data-7.17.13-20261215` |
+| `kafka4.0` | `docker.1ms.run/apache/kafka:4.4.0` | 9092 | `/srv/kafka/data` (bind) | advertised=127.0.0.1:9092，KRaft 单节点；topic 数据已从容器可写层迁出 |
 
 ### 3.2 原生服务（systemd）
 
 | 服务 | 端口 | 配置 | 数据 |
 |---|---|---|---|
-| `redis-single.service` | 6379 | `/srv/redis/etc/redis-single.conf`，`maxmemory 256mb`、`volatile-lru`、AOF everysec | `/srv/redis/data/single` (69M) |
+| `redis-single`（compose 容器） | 6379 | `/srv/redis/etc/redis-single.conf`，`maxmemory 256mb`、`volatile-lru`、AOF everysec | `/srv/redis/data/single` | 镜像 `docker.1ms.run/redis:8.2`；原生 `redis-single.service` 已停用 |
 
 **Redis Cluster（备用，当前未运行）**：
 
@@ -197,3 +197,90 @@ WSL 内的 `/home/dev/IdeaProjects/car-monit-backend/runtime-logs/` 是仓库内
 **使用原则**：Windows 侧 runtime-logs 是历史归档，只读参考即可；新脚本统一放 WSL 仓库的 `/home/dev/IdeaProjects/car-monit-backend/runtime-logs/`，避免两套路径漂移。如需复用 Windows 侧脚本，先确认其引用的路径与凭据是否仍有效。
 
 更详细的历史排障记录见 `/home/dev/IdeaProjects/car-monit-backend/.workbuddy/memory/2026-11-30.md` 与各专题文档（`/home/dev/IdeaProjects/car-monit-backend/docs/wsl-stateful-services-optimization.md`、`/home/dev/IdeaProjects/car-monit-backend/docs/wsl-oracle-k3d.md` 等）。
+
+
+---
+
+## 10. 2026-12-15 镜像固化与 compose 接管
+
+### 10.1 统一编排
+
+- 编排文件：`/srv/compose/wsl-services/docker-compose.yml`，敏感变量在同级 `.env`（600）。
+- 项目名 `wsl-services`；日常操作：`cd /srv/compose/wsl-services && docker compose up -d / ps / logs <svc> / stop <svc>`。
+- 默认服务：`og7`、`kafka4.0`、`es7`、`cmt-pg18`、`cmt-mosquitto`、`redis-single`。
+  `mysql8.0` 与 `gauss3.0` 在 `legacy` profile（`docker compose --profile legacy ...`），默认不启动。
+- 容器名保持历史标识，镜像 tag 以 `image:` 字段为准；`wsl-start-all-services.sh` 已改为调用 compose，
+  `wsl-quick-check.sh` 增加 5433/9200/15432/1883 端口检查。
+
+### 10.2 镜像固化与数据持久化
+
+| 服务 | 镜像 | 数据位置 | 说明 |
+|---|---|---|---|
+| `og7` | `docker.1ms.run/apecloud/opengauss:7.0.0` | `/srv/opengauss7/data`（bind） | 原 `og7-data` named volume 880M 与可写层 630M 程序文件均已迁出；`rvsystem` 库 204 表 / 1911 行迁移前后一致；通信端口 15432；旧卷已删除 |
+| `kafka4.0` | `docker.1ms.run/apache/kafka:4.4.0` | `/srv/kafka/data`（bind） | 原数据实际在可写层 `/tmp/kafka-logs`，已迁出并设 `KAFKA_LOG_DIRS`；4 个 topic 与消费组保留 |
+| `es7` | `docker.1ms.run/library/elasticsearch:9.5.7` | `/srv/es/data`（bind） | 7.17 数据目录备份至 `/srv/backups/es-data-7.17.13-20261215`；新版重新建索引 |
+| `redis-single` | `docker.1ms.run/redis:8.2` | `/srv/redis/data/single`（bind） | 原生 8.10.3 服务已停用；其 AOF 为 RDB v15，8.2 无法读取，旧缓存备份至 `/srv/backups/redis-single-8.10.3-20261215`，新版从空缓存启动 |
+| `cmt-pg18` | `car-monit/pg18-citus:14.2` | `/srv/pg18/data`（bind） | PG 18.7 + Citus 14.2，5433，`jl_data01` schema 31 表完好 |
+| `cmt-mosquitto` | `docker.1ms.run/library/eclipse-mosquitto:2.0` | `cmt-mosquitto-data` external volume | 配置仍从 Windows 仓库 bind mount |
+
+### 10.3 已知约束
+
+- `gauss3.0` 除 5432 外还会监听 HA 端口 5433；`cmt-pg18` 占用 5433，因此二者不能同时运行。
+  需要 api 旧主库时先 `docker compose -f /srv/compose/wsl-services/docker-compose.yml stop cmt-pg18`，
+  再 `docker compose --profile legacy start gauss3`。
+- `k3d-v3-*`、`sys-edge-*`、`user-nginx` 分别由 k3d / IoTDA 边缘守护进程管理，不纳入本 compose。
+- DaoCloud `docker.m.daocloud.io` 作为 `docker.1ms.run` 拉取卡住时的回退源；镜像拉取后统一 `docker tag` 回
+  `docker.1ms.run/...` 固化名称，不改变 `deploy/images.env` 口径。
+
+
+---
+
+## 11. jl_data01 从 openGauss 3.0 迁移到 openGauss 7（2026-12-15）
+
+- 源：`gauss3.0` 容器 `RuoYi` 库的 `jl_data01` schema（56 表 / 20,344 行 / 库 64 MB；**不是** cmt-pg18 里 1.7 亿行那份）。
+- 目标：`og7` 容器（15432）新建 `RuoYi` 库，角色 `gaussdb`，**必须 `DBCOMPATIBILITY='PG'`**：
+  Oracle 兼容模式（`sql_compatibility=A`）下 `''` 被当成 NULL、`date` 映射为 `timestamp(0)`，导入会失败。
+- 方法：gauss3 自带 `gs_dump`（需先 `export LD_LIBRARY_PATH=/usr/local/opengauss/lib`，否则报缺 `libcjson.so.1`）
+  导出 plain SQL；把 56 个 text COPY 数据块转换为 INSERT（openGauss 7 的 COPY 把空字段一律当 NULL，
+  3.0 的空字段是空字符串，直接 COPY 会触发 NOT NULL 失败）；再以 PG 兼容库导入。
+- 校验：56/56 表逐表 `count(*)` 一致、合计 20,344 行；空字符串保留（4 行空 org_id、0 行 NULL）；
+  目标库 38 MB，`sql_compatibility=PG`。
+- 备份：`/srv/backups/gauss/jl_data01-20261215.sql`（原始 dump）、`jl_data01-20261215-insert.sql`（转换后）。
+- 迁移期间临时停 `cmt-pg18` 以释放 gauss3.0 的 HA 端口 5433，结束后已恢复 `cmt-pg18`（`jl_data01` 31 表完好），
+  `gauss3.0` 保持停止（legacy profile）。
+- 镜像重复说明：DaoCloud 拉取后 `docker tag` 回 `docker.1ms.run/...`，同一 IMAGE ID 两个仓库名，
+  不重复占空间；可删的是 DaoCloud tag 本身。
+
+
+---
+
+## 12. 镜像清理与 docker.1ms.run 稳定性（2026-12-15/16）
+
+### 12.1 已清理的过时镜像
+
+- 删除容器 `redis-rv`（Exited）、`redis7`（Created）；删除镜像 `redis:7-alpine`(39.6MB)、
+  `apache/kafka:4.0.0`(425MB)、`docker.elastic.co/elasticsearch/elasticsearch:7.17.13`(623MB)。
+- 删除 3 个 DaoCloud 重复 tag（`redis:8.2`/`kafka:4.4.0`/`elasticsearch:9.5.7`）——与 `docker.1ms.run/...` 是同一 IMAGE ID，
+  释放 0 字节，仅消除重名；固化 tag 保留。
+- 保留：`docker.1ms.run/library/mysql:9.7.4.1`(923MB)、mongo 9.0.8、k3d 镜像（按需再清）；
+  `e196166926b0` 是 `car-monit/pg18-citus:14.2` 的父镜像，不能 prune。
+
+### 12.2 docker.1ms.run/redis:8.2 拉取卡死原因
+
+- Registry API：`https://docker.1ms.run/v2/redis/manifests/8.2` 正常（200，1.18s，10 轮全 200，平均 1.15s），
+  返回多架构 manifest；amd64 的 7 层 blob URL 会 **307 重定向到 `cloudfront-docker-cf.mrs.1ms.run/...`**。
+- 直接用 Python urllib 跟随跳转到 CDN 被 Cloudflare 拒绝：`error code: 1010`（指纹/机器人拦截）。
+- 用 curl 跟随跳转、20 轮 Range 抽样：1ms 的 3 个样本层分别有 **2/20、0/20、1/20 返回 307（无数据）**，
+  平均 3.3~4.9s、最大 12.6s；DaoCloud 同 digest 同层 **20/20 返回 206**，平均 1.4~1.6s、最大 2.9s。
+- 多镜像低频抽样进一步触发 `HTTP 429 TOOMANYREQUESTS / 上游限流`（postgres:18.7、kafka:4.4.0、opengauss:7.0.0）。
+- **结论**：卡死不在 Docker 客户端或本地网络，而在 1ms 的 CDN 重定向链路：Cloudflare 1010 拦截 +
+  偶发 307 不给数据 + 上游限流 429。该镜像站的 manifest 可用，但 blob 下载不稳定；
+  可用 `docker.m.daocloud.io` 拉取后 `docker tag` 回固化名作为回退。
+
+### 12.3 客户端版本核对
+
+- API 模块（Spring Boot 4.1.2 / spring-kafka 4.1.2）：`kafka-clients 4.2.2`，broker 4.4.0 —— Kafka 4.x 内客户端与 broker 跨小版本兼容，
+  项目文档也明确「不要为版本一致强行升 client」，**不需要升级**。
+- Flink 模块：`kafka-clients 4.4.0`（与 broker 同版），`jedis 4.3.2`（RESP2，Redis 8.2 兼容），**不需要升级**。
+- API 模块 Redis：`lettuce-core 7.5.2.RELEASE` + `spring-data-redis 4.1.2` + `jedis 7.4.1`，均新于服务端要求，**不需要升级**。
+- ES 客户端：HLRC 7.17.0 无 9.x 后续版本（Maven 最高 7.17/8-alpha），升级方案待选，见项目工作记忆。

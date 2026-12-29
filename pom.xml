@@ -12,31 +12,47 @@
     <url>http://www.ruoyi.vip</url>
     <description>若依管理系统</description>
 
+    <!--
+      JDK 21 / Spring Boot 4.1.2 迁移说明（与 car-monit-api docs/unified-lakehouse-v1 对齐）：
+      - 统一使用 JDK 21（release=21）与 Spring Boot 4.1.2（Spring Framework 7.1.x / Spring Security 7.x）。
+      - 命名空间整体切到 jakarta.*（Servlet 6.1 / Validation 3.x）。
+      - JSON 主线切到 Jackson 3（tools.jackson.*），Jackson 2 仅保留给 Elasticsearch 9.x 客户端等第三方库内部使用。
+      - 共用中间件版本与 api 保持一致：Druid 1.2.28、MyBatis-Plus 3.5.18、dynamic-datasource 4.6.0、
+        PageHelper 4.1.1、fastjson2 2.0.66、Hutool 5.8.48、Forest 1.8.0、Elasticsearch 9.5.7、Kafka 4.4.0。
+      - 使用编译器 release 选项而非 source/target，避免误用高于目标的 JDK API。
+    -->
     <properties>
-        <lombok.version>1.18.48</lombok.version>
-    <!-- Spring Boot BOM is the single source of truth for managed dependency versions.
-         Explicit versions are kept only for dependencies not managed by the BOM. -->
-
         <ruoyi.version>3.8.7</ruoyi.version>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
         <project.reporting.outputEncoding>UTF-8</project.reporting.outputEncoding>
-        <java.version>1.8</java.version>
+        <java.version>21</java.version>
+        <maven.compiler.release>21</maven.compiler.release>
         <maven-jar-plugin.version>3.1.1</maven-jar-plugin.version>
-        <druid.version>1.2.20</druid.version>
+        <spring-boot.version>4.1.2</spring-boot.version>
+        <!-- 第三方依赖版本统一管理（Boot BOM 未接管的坐标，与 api 对齐） -->
+        <druid.version>1.2.28</druid.version>
+        <dynamic-datasource.version>4.6.0</dynamic-datasource.version>
         <bitwalker.version>1.21</bitwalker.version>
-        <swagger.version>3.0.0</swagger.version>
+        <springdoc.version>3.2.0</springdoc.version>
         <kaptcha.version>2.3.3</kaptcha.version>
-        <pagehelper.boot.version>1.4.7</pagehelper.boot.version>
-        <fastjson.version>2.0.43</fastjson.version>
-        <oshi.version>6.5.0</oshi.version>
-        <commons.io.version>2.13.0</commons.io.version>
+        <pagehelper.boot.version>4.1.1</pagehelper.boot.version>
+        <fastjson.version>2.0.66</fastjson.version>
+        <oshi.version>6.12.0</oshi.version>
+        <commons.io.version>2.20.0</commons.io.version>
         <poi.version>4.1.2</poi.version>
-        <velocity.version>2.3</velocity.version>
-        <jwt.version>0.9.1</jwt.version>
-        <mybatis-plus.version>3.5.5</mybatis-plus.version>
-        <kafka.version>2.5.15.RELEASE</kafka.version>
-        <elasticsearch.version>7.15.2</elasticsearch.version>
-        <shardingsphere.version>5.2.1</shardingsphere.version>
+        <easypoi.version>4.3.0</easypoi.version>
+        <velocity.version>2.4.1</velocity.version>
+        <jwt.version>0.13.0</jwt.version>
+        <mybatis-plus.version>3.5.18</mybatis-plus.version>
+        <elasticsearch.version>9.5.7</elasticsearch.version>
+        <kafka.version>4.4.0</kafka.version>
+        <jackson-databind.version>2.21.7</jackson-databind.version>
+        <shardingsphere.version>5.5.3</shardingsphere.version>
+        <lombok.version>1.18.48</lombok.version>
+        <hutool.version>5.8.48</hutool.version>
+        <forest.version>1.8.0</forest.version>
+        <aws.sdk.version>1.11.543</aws.sdk.version>
+        <p6spy.version>3.9.1</p6spy.version>
     </properties>
 
     <!-- 依赖声明 -->
@@ -49,23 +65,60 @@
             </dependency>
 
 
-            <!-- SpringFramework的依赖配置-->
-
-
             <!-- SpringBoot的依赖配置-->
             <dependency>
                 <groupId>org.springframework.boot</groupId>
                 <artifactId>spring-boot-dependencies</artifactId>
-                <version>2.7.18</version>
+                <version>${spring-boot.version}</version>
                 <type>pom</type>
                 <scope>import</scope>
             </dependency>
 
-            <!-- 阿里数据库连接池 -->
+            <!-- 分页插件（4.x 起对应 Spring Boot 4 / mybatis-spring-boot 4.0.x） -->
+            <dependency>
+                <groupId>com.github.pagehelper</groupId>
+                <artifactId>pagehelper-spring-boot-starter</artifactId>
+                <version>${pagehelper.boot.version}</version>
+            </dependency>
+
+            <!-- 阿里数据库连接池（Boot 4 专用 starter，勿混用 boot3/boot2 版本） -->
             <dependency>
                 <groupId>com.alibaba</groupId>
-                <artifactId>druid-spring-boot-starter</artifactId>
+                <artifactId>druid-spring-boot-4-starter</artifactId>
                 <version>${druid.version}</version>
+            </dependency>
+
+            <!-- 动态数据源（Boot 4 专用 starter） -->
+            <dependency>
+                <groupId>com.baomidou</groupId>
+                <artifactId>dynamic-datasource-spring-boot4-starter</artifactId>
+                <version>${dynamic-datasource.version}</version>
+            </dependency>
+
+            <!-- mybatis-plus 增强CRUD（Boot 4 专用 starter） -->
+            <dependency>
+                <groupId>com.baomidou</groupId>
+                <artifactId>mybatis-plus-spring-boot4-starter</artifactId>
+                <version>${mybatis-plus.version}</version>
+            </dependency>
+            <!-- 3.5.9 起 IService/ServiceImpl 等扩展能力拆到独立模块，starter 不再传递 -->
+            <dependency>
+                <groupId>com.baomidou</groupId>
+                <artifactId>mybatis-plus-extension</artifactId>
+                <version>${mybatis-plus.version}</version>
+            </dependency>
+            <!-- 3.5.9 起依赖 jsqlparser 的 PaginationInnerInterceptor 等拆到独立模块。
+                 取 4.9 变体而非默认 5.x，是为了与 PageHelper 4.1.1（jsqlparser 4.9 API）共用同一份
+                 jsqlparser，避免分页插件在运行期出现 API 不匹配（历史上出现过 InstantiationError）。 -->
+            <dependency>
+                <groupId>com.baomidou</groupId>
+                <artifactId>mybatis-plus-jsqlparser-4.9</artifactId>
+                <version>${mybatis-plus.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.github.jsqlparser</groupId>
+                <artifactId>jsqlparser</artifactId>
+                <version>4.9</version>
             </dependency>
 
             <!-- 解析客户端操作系统、浏览器等 -->
@@ -75,31 +128,11 @@
                 <version>${bitwalker.version}</version>
             </dependency>
 
-            <!-- pagehelper 分页插件 -->
+            <!-- OpenAPI 3 文档（替代 Boot 3/4 下不可用的 springfox 3.0.0） -->
             <dependency>
-                <groupId>com.github.pagehelper</groupId>
-                <artifactId>pagehelper-spring-boot-starter</artifactId>
-                <version>${pagehelper.boot.version}</version>
-            </dependency>
-
-            <!-- 获取系统信息 -->
-            <dependency>
-                <groupId>com.github.oshi</groupId>
-                <artifactId>oshi-core</artifactId>
-                <version>${oshi.version}</version>
-            </dependency>
-
-            <!-- Swagger3依赖 -->
-            <dependency>
-                <groupId>io.springfox</groupId>
-                <artifactId>springfox-boot-starter</artifactId>
-                <version>${swagger.version}</version>
-                <exclusions>
-                    <exclusion>
-                        <groupId>io.swagger</groupId>
-                        <artifactId>swagger-models</artifactId>
-                    </exclusion>
-                </exclusions>
+                <groupId>org.springdoc</groupId>
+                <artifactId>springdoc-openapi-starter-webmvc-ui</artifactId>
+                <version>${springdoc.version}</version>
             </dependency>
 
             <!-- io常用工具类 -->
@@ -116,6 +149,18 @@
                 <version>${poi.version}</version>
             </dependency>
 
+            <!-- easypoi 模板导出（只保留 base，easypoi-web/starter 依赖 javax.servlet 与 Boot 2 自动配置） -->
+            <dependency>
+                <groupId>cn.afterturn</groupId>
+                <artifactId>easypoi-base</artifactId>
+                <version>${easypoi.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>cn.afterturn</groupId>
+                <artifactId>easypoi-annotation</artifactId>
+                <version>${easypoi.version}</version>
+            </dependency>
+
             <!-- velocity代码生成使用模板 -->
             <dependency>
                 <groupId>org.apache.velocity</groupId>
@@ -130,10 +175,20 @@
                 <version>${fastjson.version}</version>
             </dependency>
 
-            <!-- Token生成与解析-->
+            <!-- Token生成与解析：jjwt 0.13.x（0.9.1 依赖 javax.xml.bind，JDK 11+ 已移除） -->
             <dependency>
                 <groupId>io.jsonwebtoken</groupId>
-                <artifactId>jjwt</artifactId>
+                <artifactId>jjwt-api</artifactId>
+                <version>${jwt.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>io.jsonwebtoken</groupId>
+                <artifactId>jjwt-impl</artifactId>
+                <version>${jwt.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>io.jsonwebtoken</groupId>
+                <artifactId>jjwt-jackson</artifactId>
                 <version>${jwt.version}</version>
             </dependency>
 
@@ -179,40 +234,56 @@
                 <version>${ruoyi.version}</version>
             </dependency>
 
-            <!-- mybatis-plus 增强CRUD -->
+            <!-- Elasticsearch 9.5.7 官方 Java API Client + 低层 RestClient（与 api 版本一致） -->
             <dependency>
-                <groupId>com.baomidou</groupId>
-                <artifactId>mybatis-plus-boot-starter</artifactId>
-                <version>${mybatis-plus.version}</version>
-            </dependency>
-
-            <!-- Kafka -->
-
-            <!-- Elasticsearch -->
-            <dependency>
-                <groupId>org.elasticsearch</groupId>
-                <artifactId>elasticsearch</artifactId>
+                <groupId>co.elastic.clients</groupId>
+                <artifactId>elasticsearch-java</artifactId>
                 <version>${elasticsearch.version}</version>
             </dependency>
             <dependency>
                 <groupId>org.elasticsearch.client</groupId>
-                <artifactId>elasticsearch-rest-high-level-client</artifactId>
+                <artifactId>elasticsearch-rest-client</artifactId>
                 <version>${elasticsearch.version}</version>
             </dependency>
+            <!-- Kafka 客户端与 broker 4.4.0 对齐（与 api 版本一致） -->
+            <dependency>
+                <groupId>org.apache.kafka</groupId>
+                <artifactId>kafka-clients</artifactId>
+                <version>${kafka.version}</version>
+            </dependency>
+            <!-- Jackson 2 databind 供 Elasticsearch 9.x 客户端兼容路径使用，版本与 api 对齐 -->
+            <dependency>
+                <groupId>com.fasterxml.jackson.core</groupId>
+                <artifactId>jackson-databind</artifactId>
+                <version>${jackson-databind.version}</version>
+            </dependency>
 
-            <!-- ShardingSphere 分表中间件 -->
+            <!-- ShardingSphere 分表中间件（5.5.3 起提供无 Spring 自动配置的 shardingsphere-jdbc，
+                 避免把 Boot 2 的 spring-boot-autoconfigure 带进 Boot 4 运行期类路径） -->
             <dependency>
                 <groupId>org.apache.shardingsphere</groupId>
-                <artifactId>shardingsphere-jdbc-core-spring-boot-starter</artifactId>
+                <artifactId>shardingsphere-jdbc</artifactId>
+                <version>${shardingsphere.version}</version>
+            </dependency>
+            <!-- 5.5.x 起分片能力（含 sharding-api）不再打进 shardingsphere-jdbc，需要显式引入 -->
+            <dependency>
+                <groupId>org.apache.shardingsphere</groupId>
+                <artifactId>shardingsphere-sharding-core</artifactId>
                 <version>${shardingsphere.version}</version>
             </dependency>
 
-            <!-- 单元测试：JUnit 5（Java 8 兼容） -->
+            <!-- 获取系统信息 -->
             <dependency>
-                <groupId>org.junit.jupiter</groupId>
-                <artifactId>junit-jupiter</artifactId>
-                <version>5.7.1</version>
-                <scope>test</scope>
+                <groupId>com.github.oshi</groupId>
+                <artifactId>oshi-core</artifactId>
+                <version>${oshi.version}</version>
+            </dependency>
+
+            <!-- Lombok 1.18.48 支持 JDK 17 / 21 / 25，覆盖 Boot BOM 的旧版本 -->
+            <dependency>
+                <groupId>org.projectlombok</groupId>
+                <artifactId>lombok</artifactId>
+                <version>${lombok.version}</version>
             </dependency>
 
         </dependencies>
@@ -225,7 +296,7 @@
         <module>ruoyi-quartz</module>
         <module>ruoyi-generator</module>
         <module>ruoyi-common</module>
-        <!-- T-11：DWS 预聚合独立部署单元。不依赖任何 ruoyi 模块，可单独构建/部署。 -->
+        <!-- T-11：DWS 预聚合独立部署单元，不依赖任何 ruoyi 模块，可单独构建/部署。 -->
         <module>dws-worker</module>
     </modules>
     <packaging>pom</packaging>
@@ -245,16 +316,17 @@
                         </path>
                     </annotationProcessorPaths>
 
-                    <source>${java.version}</source>
-                    <target>${java.version}</target>
+                    <release>${maven.compiler.release}</release>
                     <encoding>${project.build.sourceEncoding}</encoding>
+                    <parameters>true</parameters>
+                    <!-- Mandrel25 的 javac 25 默认不再自动跑注解处理器，Lombok 必需 -->
+                    <proc>full</proc>
                 </configuration>
             </plugin>
-            <!-- JUnit 5 需要 surefire >= 2.22 -->
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-surefire-plugin</artifactId>
-                <version>2.22.2</version>
+                <version>3.5.4</version>
             </plugin>
         </plugins>
     </build>

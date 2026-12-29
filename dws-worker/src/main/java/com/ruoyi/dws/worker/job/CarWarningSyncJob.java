@@ -1,7 +1,7 @@
 package com.ruoyi.dws.worker.job;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.ObjectMapper;
 import com.ruoyi.dws.worker.config.DwsWorkerProperties;
 import com.ruoyi.dws.worker.support.SchemaGuard;
 import com.ruoyi.dws.worker.support.TimeUtils;
@@ -176,7 +176,7 @@ public class CarWarningSyncJob {
         }
         try {
             return objectMapper.writeValueAsString(normalized);
-        } catch (JsonProcessingException e) {
+        } catch (JacksonException e) {
             throw new IllegalStateException("payload 序列化失败: " + e.getMessage(), e);
         }
     }

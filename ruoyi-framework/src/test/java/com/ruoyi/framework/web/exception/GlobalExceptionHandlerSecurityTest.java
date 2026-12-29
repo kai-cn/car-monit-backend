@@ -3,7 +3,7 @@ package com.ruoyi.framework.web.exception;
 import com.ruoyi.common.core.domain.AjaxResult;
 import org.junit.jupiter.api.Test;
 
-import javax.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletRequest;
 import java.lang.reflect.Proxy;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

@@ -34,7 +34,7 @@
         <!-- 仅为 /healthz、/metrics、/admin/backfill 三个运维端点；不对外提供业务 API -->
         <dependency>
             <groupId>org.springframework.boot</groupId>
-            <artifactId>spring-boot-starter-web</artifactId>
+            <artifactId>spring-boot-starter-webmvc</artifactId>
         </dependency>
 
         <!-- 健康检查与指标：单写入者是否真的只有一个、上次跑成功没，必须能被外部观测 -->
@@ -74,7 +74,7 @@
             <plugin>
                 <groupId>org.springframework.boot</groupId>
                 <artifactId>spring-boot-maven-plugin</artifactId>
-                <version>2.7.18</version>
+                <version>${spring-boot.version}</version>
                 <configuration>
                     <mainClass>com.ruoyi.dws.worker.DwsWorkerApplication</mainClass>
                 </configuration>

@@ -115,7 +115,7 @@ jobs:
               - '.github/workflows/**'
 
   # ---------------------------------------------------------------------------
-  # Java：Maven 多模块（ruoyi-*），JDK 8
+  # Java：Maven 多模块（ruoyi-*），JDK 21
   # ---------------------------------------------------------------------------
   # ── job: java ──
   java:
@@ -128,13 +128,11 @@ jobs:
       # 拉取仓库源码
       - uses: actions/checkout@v4
 
-      - name: 安装 OpenJDK 8 + Maven（欧拉仓库无 Temurin）
-        # 欧拉 24.03 官方仓库提供 java-1.8.0-openjdk-devel（8u412）；Temurin 不在欧拉仓库。
-        # OpenJDK 8 与 Temurin 8 同属 TCK 兼容实现，编译/运行行为一致，但不再与开发者本机
-        # 的 Temurin 发行版逐字节一致（只影响排障时的 JVM 构建号，不影响字节码目标 1.8）。
+      - name: 安装 OpenJDK 21 + Maven（欧拉仓库）
+        # 与 car-monit-api 对齐统一使用 JDK 21（Spring Boot 4.1.2 要求 Java 17+，本项目 release=21）。
         run: |
           set -euo pipefail
-          dnf install -y java-1.8.0-openjdk-devel tar gzip curl
+          dnf install -y java-21-openjdk-devel tar gzip curl
           java -version
           curl -fsSL https://archive.apache.org/dist/maven/maven-3/3.9.9/binaries/apache-maven-3.9.9-bin.tar.gz -o /tmp/maven.tgz
           tar -xzf /tmp/maven.tgz -C /opt

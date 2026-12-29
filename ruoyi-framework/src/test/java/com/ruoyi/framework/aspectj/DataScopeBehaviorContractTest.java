@@ -1,7 +1,7 @@
 package com.ruoyi.framework.aspectj;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 import com.ruoyi.common.core.domain.entity.SysRole;
 import com.ruoyi.common.core.domain.entity.SysUser;
 import org.aspectj.lang.JoinPoint;
@@ -13,7 +13,6 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.ArrayList;
-import java.util.Iterator;
 
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -107,10 +106,8 @@ class DataScopeBehaviorContractTest
         user.setUserId(principal.path("userId").isNumber() ? principal.path("userId").asLong() : null);
         user.setDeptId(principal.path("departmentId").isNumber() ? principal.path("departmentId").asLong() : null);
         ArrayList<SysRole> roles = new ArrayList<>();
-        Iterator<JsonNode> iterator = principal.path("roles").elements();
-        while (iterator.hasNext())
+        for (JsonNode roleNode : principal.path("roles").values())
         {
-            JsonNode roleNode = iterator.next();
             SysRole role = new SysRole();
             role.setRoleId(roleNode.path("roleId").isNumber() ? roleNode.path("roleId").asLong() : null);
             role.setDataScope(toJavaScope(roleNode.path("scope").asText()));

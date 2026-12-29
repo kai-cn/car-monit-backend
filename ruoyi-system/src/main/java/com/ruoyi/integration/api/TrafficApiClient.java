@@ -1,8 +1,8 @@
 package com.ruoyi.integration.api;
 
-import com.fasterxml.jackson.core.type.TypeReference;
-import com.fasterxml.jackson.databind.DeserializationFeature;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.core.type.TypeReference;
+import tools.jackson.databind.DeserializationFeature;
+import tools.jackson.databind.ObjectMapper;
 import com.ruoyi.base.domain.CarParaVO;
 import com.ruoyi.base.domain.OdsLwzxsfsjFeeRecords01;
 import com.ruoyi.base.domain.OdsRtSzdnSnapshotFlowAddcode;
@@ -105,12 +105,13 @@ public class TrafficApiClient
 
     private ObjectMapper apiMapper;
 
-    @javax.annotation.PostConstruct
+    @jakarta.annotation.PostConstruct
     public void initMapper()
     {
         // api 字段可能多于 backend VO，转换时忽略未知字段
-        this.apiMapper = objectMapper.copy()
-                .configure(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES, false);
+        this.apiMapper = objectMapper.rebuild()
+                .disable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES)
+                .build();
     }
 
     // ------------------------------------------------------------------
@@ -252,9 +253,9 @@ public class TrafficApiClient
                     "非法详情主键: " + id);
         }
         // api 详情接口存在两种返回契约：AjaxResult{code,data}（如 provcapture）与裸对象（如 snapshotflow/feeGantry）
-        com.fasterxml.jackson.databind.JsonNode raw = executor.execute("flowDetail:" + endpoint,
+        tools.jackson.databind.JsonNode raw = executor.execute("flowDetail:" + endpoint,
                 () -> httpClient.get(TrafficApiScenario.FLOW_EXTENDED, endpoint + "/" + id,
-                        Collections.<String, String>emptyMap(), com.fasterxml.jackson.databind.JsonNode.class),
+                        Collections.<String, String>emptyMap(), tools.jackson.databind.JsonNode.class),
                 properties.retries(TrafficApiScenario.FLOW_EXTENDED));
         if (raw == null || raw.isNull())
         {
@@ -262,7 +263,7 @@ public class TrafficApiClient
         }
         if (raw.isObject() && raw.has("code"))
         {
-            com.fasterxml.jackson.databind.JsonNode codeNode = raw.get("code");
+            tools.jackson.databind.JsonNode codeNode = raw.get("code");
             int value = codeNode != null && codeNode.isNumber() ? codeNode.asInt() : 200;
             if (codeNode != null && !codeNode.isNumber())
             {
@@ -277,10 +278,10 @@ public class TrafficApiClient
             }
             if (value != 200)
             {
-                com.fasterxml.jackson.databind.JsonNode msgNode = raw.get("msg");
+                tools.jackson.databind.JsonNode msgNode = raw.get("msg");
                 throw businessException("flowDetail", value, msgNode != null ? msgNode.asText() : null);
             }
-            com.fasterxml.jackson.databind.JsonNode data = raw.get("data");
+            tools.jackson.databind.JsonNode data = raw.get("data");
             return data == null || data.isNull() ? null : apiMapper.convertValue(data, rowType);
         }
         return apiMapper.convertValue(raw, rowType);

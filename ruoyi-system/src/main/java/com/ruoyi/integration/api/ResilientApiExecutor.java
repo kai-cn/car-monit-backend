@@ -1,13 +1,13 @@
 package com.ruoyi.integration.api;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
+import tools.jackson.core.JacksonException;
 import com.ruoyi.common.core.metrics.MetricsRegistry;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
-import javax.annotation.PostConstruct;
+import jakarta.annotation.PostConstruct;
 import java.net.ConnectException;
 import java.net.SocketException;
 import java.net.SocketTimeoutException;
@@ -344,7 +344,7 @@ public class ResilientApiExecutor
 
     private ApiClientException mapThrowable(String endpoint, Throwable throwable)
     {
-        if (throwable instanceof JsonProcessingException)
+        if (throwable instanceof JacksonException)
         {
             return new ApiClientException(ApiErrorCode.CONTRACT_VIOLATION, endpoint,
                     "api 响应解析失败: " + throwable.getMessage(), throwable);

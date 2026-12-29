@@ -2,7 +2,7 @@ package com.ruoyi.integration.api;
 
 import com.dtflys.forest.config.ForestConfiguration;
 import com.dtflys.forest.http.ForestRequest;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import com.sun.net.httpserver.HttpServer;
 import org.junit.jupiter.api.Test;
 
@@ -70,7 +70,7 @@ class TrafficApiAuthLinkTest
 
             ApiHttpResult<Map<String, Object>> resp = client.get(TrafficApiScenario.LIST,
                     "/base/snapshotflow/list", Map.of("carNo", "赣A12345"),
-                    new com.fasterxml.jackson.core.type.TypeReference<Map<String, Object>>() { });
+                    new tools.jackson.core.type.TypeReference<Map<String, Object>>() { });
             assertEquals(200, resp.getStatus());
             assertEquals("/api/v1/internal/base/snapshotflow/list?carNo=%E8%B5%A3A12345", seenPath.get());
             assertEquals("secret-token-123", seenToken.get());

@@ -262,6 +262,19 @@ public class LoginUser implements UserDetails
     @Override
     public Collection<? extends GrantedAuthority> getAuthorities()
     {
-        return null;
+        // Spring Security 7 起 AbstractUserDetailsAuthenticationProvider#createSuccessAuthentication
+        // 会 new LinkedHashSet<>(user.getAuthorities())，返回 null 会直接 NPE；
+        // 这里把 RuoYi 的 permissions 字符串映射成 GrantedAuthority（空集合兜底）。
+        if (permissions == null || permissions.isEmpty())
+        {
+            return java.util.Collections.emptyList();
+        }
+        // SimpleGrantedAuthority 会拒绝空串；菜单权限里可能混有 null/空白串，先清洗再映射
+        return permissions.stream()
+                .filter(p -> p != null && !p.isBlank())
+                .map(String::trim)
+                .distinct()
+                .map(org.springframework.security.core.authority.SimpleGrantedAuthority::new)
+                .collect(java.util.stream.Collectors.toList());
     }
 }

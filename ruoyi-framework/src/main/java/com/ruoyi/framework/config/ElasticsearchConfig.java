@@ -1,20 +1,19 @@
 package com.ruoyi.framework.config;
 
+import co.elastic.clients.elasticsearch.ElasticsearchClient;
+import co.elastic.clients.json.jackson.JacksonJsonpMapper;
+import co.elastic.clients.transport.rest_client.RestClientTransport;
 import org.apache.http.HttpHost;
 import org.elasticsearch.client.RestClient;
-import org.elasticsearch.client.RestHighLevelClient;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
 /**
- * Elasticsearch配置类
- * <p>
- * 用途：配置Elasticsearch客户端，用于与ES集群进行交互
- * 功能：
- * 1. 创建RestHighLevelClient客户端
- * 2. 自动在Bean销毁时关闭连接
- * </p>
+ * Elasticsearch 9.x 客户端配置（官方 Java API Client + 同版本低层 RestClient）。
+ *
+ * <p>与 car-monit-api 保持一致的 ES 9.5.7 客户端栈：低层 {@link RestClient} 负责连接与生命周期，
+ * {@link ElasticsearchClient} 提供类型化查询/写入 API；Bean 销毁时自动关闭底层连接。</p>
  *
  * @author ruoyi
  */
@@ -30,18 +29,19 @@ public class ElasticsearchConfig {
     private int port;
 
     /**
-     * 创建Elasticsearch高级客户端
-     * <p>
-     * 用途：提供ES的高级API操作，包括索引、搜索、删除等
-     * destroyMethod="close"：Spring容器销毁Bean时自动调用close方法关闭连接
-     * </p>
+     * 创建 ES 9.x 低层 RestClient（Spring 负责 destroyMethod=close）。
      */
     @Bean(destroyMethod = "close")
-    public RestHighLevelClient restHighLevelClient() {
-        return new RestHighLevelClient(
-                RestClient.builder(
-                        new HttpHost(host, port, "http")
-                )
-        );
+    public RestClient restClient() {
+        return RestClient.builder(new HttpHost(host, port, "http")).build();
+    }
+
+    /**
+     * 创建 ES 9.x 类型化 ElasticsearchClient，复用低层 RestClient 与 Jackson 2 JSON 映射器。
+     */
+    @Bean
+    public ElasticsearchClient elasticsearchClient(RestClient restClient) {
+        RestClientTransport transport = new RestClientTransport(restClient, new JacksonJsonpMapper());
+        return new ElasticsearchClient(transport);
     }
 }

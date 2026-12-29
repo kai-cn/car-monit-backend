@@ -2,8 +2,8 @@ package com.ruoyi.dws.worker.web;
 
 import com.ruoyi.dws.worker.job.JobStateRegistry;
 import org.springframework.beans.factory.annotation.Qualifier;
-import org.springframework.boot.actuate.health.Health;
-import org.springframework.boot.actuate.health.HealthIndicator;
+import org.springframework.boot.health.contributor.Health;
+import org.springframework.boot.health.contributor.HealthIndicator;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
 
@@ -40,7 +40,7 @@ public class DwsWorkerHealthIndicator implements HealthIndicator {
         }
         builder.withDetail("jobs", registry.snapshot());
         if (registry.hasFailures()) {
-            return builder.status(new org.springframework.boot.actuate.health.Status("DEGRADED")).build();
+            return builder.status(new org.springframework.boot.health.contributor.Status("DEGRADED")).build();
         }
         return builder.build();
     }
