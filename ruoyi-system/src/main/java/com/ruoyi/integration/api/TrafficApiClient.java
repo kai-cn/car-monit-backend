@@ -198,6 +198,29 @@ public class TrafficApiClient
         return new ApiPageResult<T>(rows, raw == null ? 0L : raw.getTotal(), pageNum, pageSize);
     }
 
+    /**
+     * 基础字典分页/全量查询：backend 不再同步基础表到本地库，直接按 API 分页查询。
+     * 允许 pageSize 到 10000，用于导出等全量读取场景。
+     */
+    public <T> ApiPageResult<T> basePage(String endpoint, Object query, int pageNum, int pageSize,
+                                         Class<T> rowType)
+    {
+        if (pageNum < 1 || pageSize < 1 || pageSize > 10000)
+        {
+            throw new ApiClientException(ApiErrorCode.INVALID_ARGUMENT, "basePage",
+                    "分页参数非法: pageNum=" + pageNum + ", pageSize=" + pageSize);
+        }
+        Map<String, String> params = toQueryMap(query);
+        params.put("pageNum", String.valueOf(pageNum));
+        params.put("pageSize", String.valueOf(pageSize));
+        TableDataInfo raw = executor.execute("base:" + endpoint,
+                () -> httpClient.get(TrafficApiScenario.FLOW_EXTENDED, endpoint, params,
+                        TableDataInfo.class),
+                properties.retries(TrafficApiScenario.FLOW_EXTENDED));
+        List<T> rows = deserializeRows(raw, rowType);
+        return new ApiPageResult<T>(rows, raw == null ? 0L : raw.getTotal(), pageNum, pageSize);
+    }
+
     public <T> ApiPageResult<T> provcapturePage(Object query, int pageNum, int pageSize,
                                                 Class<T> rowType)
     {

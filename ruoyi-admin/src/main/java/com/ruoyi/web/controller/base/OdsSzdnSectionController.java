@@ -18,6 +18,7 @@ import com.ruoyi.common.core.domain.AjaxResult;
 import com.ruoyi.common.enums.BusinessType;
 import com.ruoyi.base.domain.OdsSzdnSection;
 import com.ruoyi.base.service.IOdsSzdnSectionService;
+import com.ruoyi.integration.api.TrafficApiClient;
 import com.ruoyi.common.utils.poi.ExcelUtil;
 import com.ruoyi.common.core.page.TableDataInfo;
 
@@ -35,6 +36,9 @@ public class OdsSzdnSectionController extends BaseController {
     private IOdsSzdnSectionService odsSzdnSectionService;
 
     @Autowired
+    private TrafficApiClient trafficApiClient;
+
+    @Autowired
     private com.ruoyi.manager.service.bigscreen.DictVersionService dictVersionService;
 
     /**
@@ -42,10 +46,7 @@ public class OdsSzdnSectionController extends BaseController {
      */
     @GetMapping("/list")
     public TableDataInfo list(OdsSzdnSection odsSzdnSection) {
-        startPage();
-        // odsSzdnSection.setTenantId(SecurityUtils.getTenantId()); // 查询我自己单位的租户
-        List<OdsSzdnSection> list = odsSzdnSectionService.selectOdsSzdnSectionList(odsSzdnSection);
-        return getDataTable(list);
+        return BaseDataApiSupport.page(trafficApiClient, "/base/section/list", odsSzdnSection, OdsSzdnSection.class);
     }
 
 
@@ -54,9 +55,7 @@ public class OdsSzdnSectionController extends BaseController {
      */
     @GetMapping("/listAll")
     public TableDataInfo listAll(OdsSzdnSection odsSzdnSection) {
-        startPage();
-        List<OdsSzdnSection> list = odsSzdnSectionService.selectOdsSzdnSectionList(odsSzdnSection);
-        return getDataTable(list);
+        return BaseDataApiSupport.page(trafficApiClient, "/base/section/list", odsSzdnSection, OdsSzdnSection.class);
     }
 
 
@@ -67,7 +66,7 @@ public class OdsSzdnSectionController extends BaseController {
     @Log(title = "路段信息", businessType = BusinessType.EXPORT)
     @GetMapping("/export")
     public AjaxResult export(OdsSzdnSection odsSzdnSection) {
-        List<OdsSzdnSection> list = odsSzdnSectionService.selectOdsSzdnSectionList(odsSzdnSection);
+        List<OdsSzdnSection> list = BaseDataApiSupport.all(trafficApiClient, "/base/section/list", odsSzdnSection, OdsSzdnSection.class);
         ExcelUtil<OdsSzdnSection> util = new ExcelUtil<OdsSzdnSection>(OdsSzdnSection.class);
         return util.exportExcel(list, "路段信息数据");
     }
@@ -77,7 +76,7 @@ public class OdsSzdnSectionController extends BaseController {
      */
     @GetMapping(value = "/{id}")
     public AjaxResult getInfo(@PathVariable("id") String id) {
-        return AjaxResult.success(odsSzdnSectionService.selectOdsSzdnSectionById(id));
+        return AjaxResult.success(trafficApiClient.flowDetail("/base/section", id, OdsSzdnSection.class));
     }
 
     /**

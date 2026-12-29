@@ -18,6 +18,7 @@ import com.ruoyi.common.core.domain.AjaxResult;
 import com.ruoyi.common.enums.BusinessType;
 import com.ruoyi.base.domain.DwdLcztSfzjcxx;
 import com.ruoyi.base.service.IDwdLcztSfzjcxxService;
+import com.ruoyi.integration.api.TrafficApiClient;
 import com.ruoyi.common.utils.poi.ExcelUtil;
 import com.ruoyi.common.core.page.TableDataInfo;
 
@@ -34,15 +35,15 @@ public class DwdLcztSfzjcxxController extends BaseController {
     @Autowired
     private IDwdLcztSfzjcxxService dwdLcztSfzjcxxService;
 
+    @Autowired
+    private TrafficApiClient trafficApiClient;
+
     /**
      * 查询收费站基础信息列表
      */
     @GetMapping("/list")
     public TableDataInfo list(DwdLcztSfzjcxx dwdLcztSfzjcxx) {
-        startPage();
-        // dwdLcztSfzjcxx.setTenantId(SecurityUtils.getTenantId()); // 查询我自己单位的租户
-        List<DwdLcztSfzjcxx> list = dwdLcztSfzjcxxService.selectDwdLcztSfzjcxxList(dwdLcztSfzjcxx);
-        return getDataTable(list);
+        return BaseDataApiSupport.page(trafficApiClient, "/base/sfzjcxx/list", dwdLcztSfzjcxx, DwdLcztSfzjcxx.class);
     }
 
     /**
@@ -52,7 +53,7 @@ public class DwdLcztSfzjcxxController extends BaseController {
     @Log(title = "收费站基础信息", businessType = BusinessType.EXPORT)
     @GetMapping("/export")
     public AjaxResult export(DwdLcztSfzjcxx dwdLcztSfzjcxx) {
-        List<DwdLcztSfzjcxx> list = dwdLcztSfzjcxxService.selectDwdLcztSfzjcxxList(dwdLcztSfzjcxx);
+        List<DwdLcztSfzjcxx> list = BaseDataApiSupport.all(trafficApiClient, "/base/sfzjcxx/list", dwdLcztSfzjcxx, DwdLcztSfzjcxx.class);
         ExcelUtil<DwdLcztSfzjcxx> util = new ExcelUtil<DwdLcztSfzjcxx>(DwdLcztSfzjcxx.class);
         return util.exportExcel(list, "收费站基础信息数据");
     }
@@ -62,7 +63,7 @@ public class DwdLcztSfzjcxxController extends BaseController {
      */
     @GetMapping(value = "/{agentPk}")
     public AjaxResult getInfo(@PathVariable("agentPk") String agentPk) {
-        return AjaxResult.success(dwdLcztSfzjcxxService.selectDwdLcztSfzjcxxById(agentPk));
+        return AjaxResult.success(trafficApiClient.flowDetail("/base/sfzjcxx", agentPk, DwdLcztSfzjcxx.class));
     }
 
     /**

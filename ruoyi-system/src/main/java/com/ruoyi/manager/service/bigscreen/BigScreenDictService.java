@@ -10,6 +10,7 @@ import com.ruoyi.base.service.IOdsSzdnGantryService;
 import com.ruoyi.base.service.IOdsSzdnSectionService;
 import com.ruoyi.base.service.IOdsSzdnTollService;
 import com.ruoyi.base.service.IOdsYhglVBaseOrgService;
+import com.ruoyi.base.service.forest.HttpBaseInfoApiService;
 import com.ruoyi.common.constant.Constants;
 import com.ruoyi.common.core.cache.TwoLevelCache;
 import com.ruoyi.common.utils.CommonUtil;
@@ -47,6 +48,9 @@ public class BigScreenDictService
 
     @Autowired
     private TwoLevelCache cache;
+
+    @Autowired
+    private HttpBaseInfoApiService httpBaseInfoApiService;
 
     @Autowired
     private IOdsSzdnSectionService odsSzdnSectionService;
@@ -191,7 +195,7 @@ public class BigScreenDictService
 
     private List<SectionVO> loadSectionList()
     {
-        List<SectionVO> sections = odsSzdnSectionService.selectOdsSzdnSectionListNew(new OdsSzdnSection())
+        List<SectionVO> sections = httpBaseInfoApiService.getSectionInfoList()
                 .stream().map(item ->
                 {
                     SectionVO sectionVO = new SectionVO();
@@ -225,9 +229,9 @@ public class BigScreenDictService
 
         if ("1".equals(type))
         {
-            OdsSzdnToll query = new OdsSzdnToll();
-            query.setSectionCodeList(sectionCodeList);
-            return tollService.selectOdsSzdnTollListNew(query).stream().map(item ->
+            return httpBaseInfoApiService.getTollStationInfoList().stream()
+                    .filter(item -> sectionCodeList.isEmpty() || sectionCodeList.contains(CommonUtil.isNull(item.getSectionCode())))
+                    .map(item ->
             {
                 TollGantryFwqVO vo = new TollGantryFwqVO();
                 vo.setType("1");
@@ -238,9 +242,9 @@ public class BigScreenDictService
         }
         if ("2".equals(type))
         {
-            OdsSzdnGantry query = new OdsSzdnGantry();
-            query.setSectionCodeList(sectionCodeList);
-            return gantryService.selectOdsSzdnGantryListNew(query).stream().map(item ->
+            return httpBaseInfoApiService.getGantryInfoList().stream()
+                    .filter(item -> sectionCodeList.isEmpty() || sectionCodeList.contains(CommonUtil.isNull(item.getSectionCode())))
+                    .map(item ->
             {
                 TollGantryFwqVO vo = new TollGantryFwqVO();
                 vo.setType("2");
@@ -251,9 +255,9 @@ public class BigScreenDictService
         }
         if ("3".equals(type))
         {
-            DwdLcztFwqjcxx query = new DwdLcztFwqjcxx();
-            query.setSectionCodeList(sectionCodeList);
-            return fwqjcxxService.selectDwdLcztFwqjcxxListNew(query).stream().map(item ->
+            return httpBaseInfoApiService.getServiceAreaInfoList().stream()
+                    .filter(item -> sectionCodeList.isEmpty() || sectionCodeList.contains(CommonUtil.isNull(item.getSsldbh())))
+                    .map(item ->
             {
                 TollGantryFwqVO vo = new TollGantryFwqVO();
                 vo.setType("3");
@@ -267,10 +271,7 @@ public class BigScreenDictService
 
     private List<OrgVO> loadOrgList()
     {
-        return baseOrgService.lambdaQuery()
-                .select(com.ruoyi.base.domain.OdsYhglVBaseOrg::getOrgCode,
-                        com.ruoyi.base.domain.OdsYhglVBaseOrg::getOrgName)
-                .list().stream().map(item ->
+        return httpBaseInfoApiService.getOrgInfoList().stream().map(item ->
                 {
                     OrgVO orgVO = new OrgVO();
                     orgVO.setOrgCode(item.getOrgCode());
@@ -281,7 +282,7 @@ public class BigScreenDictService
 
     private Map<String, SectionVO> loadSectionMap()
     {
-        List<OdsSzdnSection> sections = odsSzdnSectionService.selectOdsSzdnSectionListNew(new OdsSzdnSection());
+        List<OdsSzdnSection> sections = httpBaseInfoApiService.getSectionInfoList();
         Map<String, SectionVO> result = new java.util.HashMap<String, SectionVO>();
         if (sections != null)
         {

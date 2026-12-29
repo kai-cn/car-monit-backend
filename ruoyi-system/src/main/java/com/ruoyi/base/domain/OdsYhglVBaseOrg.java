@@ -5,6 +5,7 @@ import java.util.Date;
 import com.baomidou.mybatisplus.annotation.IdType;
 import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableId;
+import com.fasterxml.jackson.annotation.JsonAlias;
 import com.fasterxml.jackson.annotation.JsonFormat;
 import com.baomidou.mybatisplus.annotation.TableName;
 import lombok.Data;
@@ -28,6 +29,7 @@ public class OdsYhglVBaseOrg implements Custom {
 
     /** 主键 */
     @TableId(value = "big_id", type = IdType.INPUT)
+    @JsonAlias("id")
     private String bigId;
 
     /** 机构代码 */

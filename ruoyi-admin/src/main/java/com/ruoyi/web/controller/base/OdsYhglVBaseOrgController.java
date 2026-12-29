@@ -18,6 +18,7 @@ import com.ruoyi.common.core.domain.AjaxResult;
 import com.ruoyi.common.enums.BusinessType;
 import com.ruoyi.base.domain.OdsYhglVBaseOrg;
 import com.ruoyi.base.service.IOdsYhglVBaseOrgService;
+import com.ruoyi.integration.api.TrafficApiClient;
 import com.ruoyi.common.utils.poi.ExcelUtil;
 import com.ruoyi.common.core.page.TableDataInfo;
 
@@ -35,6 +36,9 @@ public class OdsYhglVBaseOrgController extends BaseController {
     private IOdsYhglVBaseOrgService odsYhglVBaseOrgService;
 
     @Autowired
+    private TrafficApiClient trafficApiClient;
+
+    @Autowired
     private com.ruoyi.manager.service.bigscreen.DictVersionService dictVersionService;
 
     /**
@@ -42,10 +46,7 @@ public class OdsYhglVBaseOrgController extends BaseController {
      */
     @GetMapping("/list")
     public TableDataInfo list(OdsYhglVBaseOrg odsYhglVBaseOrg) {
-        startPage();
-        // odsYhglVBaseOrg.setTenantId(SecurityUtils.getTenantId()); // 查询我自己单位的租户
-        List<OdsYhglVBaseOrg> list = odsYhglVBaseOrgService.selectOdsYhglVBaseOrgList(odsYhglVBaseOrg);
-        return getDataTable(list);
+        return BaseDataApiSupport.page(trafficApiClient, "/base/org/list", odsYhglVBaseOrg, OdsYhglVBaseOrg.class);
     }
 
     /**
@@ -55,7 +56,7 @@ public class OdsYhglVBaseOrgController extends BaseController {
     @Log(title = "机构信息", businessType = BusinessType.EXPORT)
     @GetMapping("/export")
     public AjaxResult export(OdsYhglVBaseOrg odsYhglVBaseOrg) {
-        List<OdsYhglVBaseOrg> list = odsYhglVBaseOrgService.selectOdsYhglVBaseOrgList(odsYhglVBaseOrg);
+        List<OdsYhglVBaseOrg> list = BaseDataApiSupport.all(trafficApiClient, "/base/org/list", odsYhglVBaseOrg, OdsYhglVBaseOrg.class);
         ExcelUtil<OdsYhglVBaseOrg> util = new ExcelUtil<OdsYhglVBaseOrg>(OdsYhglVBaseOrg.class);
         return util.exportExcel(list, "机构信息数据");
     }
@@ -65,7 +66,7 @@ public class OdsYhglVBaseOrgController extends BaseController {
      */
     @GetMapping(value = "/{bigId}")
     public AjaxResult getInfo(@PathVariable("bigId") String bigId) {
-        return AjaxResult.success(odsYhglVBaseOrgService.selectOdsYhglVBaseOrgById(bigId));
+        return AjaxResult.success(trafficApiClient.flowDetail("/base/org", bigId, OdsYhglVBaseOrg.class));
     }
 
     /**

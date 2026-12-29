@@ -31,7 +31,11 @@ import com.ruoyi.common.core.domain.AjaxResult;
 import com.ruoyi.common.enums.BusinessType;
 import com.ruoyi.base.domain.OdsSzdnGantry;
 import com.ruoyi.base.service.IOdsSzdnGantryService;
+import com.ruoyi.integration.api.TrafficApiClient;
+import com.ruoyi.common.core.page.PageDomain;
 import com.ruoyi.common.core.page.TableDataInfo;
+import com.ruoyi.common.core.page.TableSupport;
+import com.ruoyi.integration.api.ApiPageResult;
 
 import jakarta.servlet.http.HttpServletResponse;
 
@@ -48,6 +52,8 @@ public class OdsSzdnGantryController extends BaseController {
     @Autowired
     private IOdsSzdnGantryService odsSzdnGantryService;
     @Autowired
+    private TrafficApiClient trafficApiClient;
+    @Autowired
     private RedisCache redisCache;
     @Autowired
     private IOdsSzdnTollService tollService;
@@ -61,16 +67,19 @@ public class OdsSzdnGantryController extends BaseController {
      */
     @GetMapping("/list")
     public TableDataInfo list(OdsSzdnGantry odsSzdnGantry) {
-        startPage();
-        List<OdsSzdnSection> sectionList = redisCache.getCacheList(Constants.SECTION_LIST);
+        List<OdsSzdnSection> sectionList = BaseDataApiSupport.all(trafficApiClient, "/base/section/list", new OdsSzdnSection(), OdsSzdnSection.class);
         Map<String, String> roadMap = sectionList.stream().collect(Collectors.toMap(OdsSzdnSection::getRoadCode, OdsSzdnSection::getRoadName, (k1, k2) -> k1));
         Map<String, String> sectionMap = sectionList.stream().collect(Collectors.toMap(OdsSzdnSection::getSectionCode, OdsSzdnSection::getSectionName, (k1, k2) -> k1));
-        List<OdsSzdnGantry> list = odsSzdnGantryService.selectOdsSzdnGantryList(odsSzdnGantry);
+        PageDomain pageDomain = TableSupport.buildPageRequest();
+        int pageNum = pageDomain.getPageNum() == null ? 1 : pageDomain.getPageNum();
+        int pageSize = pageDomain.getPageSize() == null ? 10 : pageDomain.getPageSize();
+        ApiPageResult<OdsSzdnGantry> result = trafficApiClient.basePage("/base/gantry/list", odsSzdnGantry, pageNum, pageSize, OdsSzdnGantry.class);
+        List<OdsSzdnGantry> list = result.getRows();
         for (OdsSzdnGantry gantry : list) {
             gantry.setRoadName(roadMap.getOrDefault(gantry.getRoadCode(), ""));
             gantry.setSectionName(sectionMap.getOrDefault(gantry.getSectionCode(), ""));
         }
-        return getDataTable(list);
+        return BaseDataApiSupport.toTable(list, result.getTotal());
     }
 
     /**
@@ -78,9 +87,7 @@ public class OdsSzdnGantryController extends BaseController {
      */
     @GetMapping("/listAll")
     public TableDataInfo listAll(OdsSzdnGantry odsSzdnGantry) {
-        startPage();
-        List<OdsSzdnGantry> list = odsSzdnGantryService.selectOdsSzdnGantryList(odsSzdnGantry);
-        return getDataTable(list);
+        return BaseDataApiSupport.page(trafficApiClient, "/base/gantry/list", odsSzdnGantry, OdsSzdnGantry.class);
     }
 
 
@@ -91,19 +98,15 @@ public class OdsSzdnGantryController extends BaseController {
     @Log(title = "门架信息", businessType = BusinessType.EXPORT)
     @GetMapping("/export")
     public AjaxResult export(OdsSzdnGantry odsSzdnGantry, HttpServletResponse response) {
-        List<OdsSzdnGantry> list = new ArrayList<>();
-        List obj = redisCache.getCacheObject(Constants.gantry_list);
-        if (null != obj) {
-            list = (List<OdsSzdnGantry>) obj;
-        }
+        List<OdsSzdnGantry> list = BaseDataApiSupport.all(trafficApiClient, "/base/gantry/list", odsSzdnGantry, OdsSzdnGantry.class);
         if(!list.isEmpty()) {
-            //过滤条件 boundary_gantry_type = '1', is_virtual = '0'
-//            list = list.stream().filter(item -> "1".equals(item.getBoundaryGantryType()) && "0".equals(item.getIsVirtual())).collect(Collectors.toList());
-            List<OdsSzdnSection> sectionList = redisCache.getCacheList(Constants.SECTION_LIST);
+            List<OdsSzdnSection> sectionList = BaseDataApiSupport.all(trafficApiClient, "/base/section/list", new OdsSzdnSection(), OdsSzdnSection.class);
             Map<String, String> roadMap = sectionList.stream().collect(Collectors.toMap(OdsSzdnSection::getRoadCode, OdsSzdnSection::getRoadName, (k1, k2) -> k1));
             Map<String, String> sectionMap = sectionList.stream().collect(Collectors.toMap(OdsSzdnSection::getSectionCode, OdsSzdnSection::getSectionName, (k1, k2) -> k1));
-            Map<String, String> tollMap = tollService.list().stream().collect(Collectors.toMap(OdsSzdnToll::getTollCode, OdsSzdnToll::getTollName));
-            Map<String, String> orgMap = baseOrgService.list().stream().collect(Collectors.toMap(OdsYhglVBaseOrg::getOrgCode, OdsYhglVBaseOrg::getOrgName));
+            List<OdsSzdnToll> tollList = BaseDataApiSupport.all(trafficApiClient, "/base/toll/list", new OdsSzdnToll(), OdsSzdnToll.class);
+            List<OdsYhglVBaseOrg> orgList = BaseDataApiSupport.all(trafficApiClient, "/base/org/list", new OdsYhglVBaseOrg(), OdsYhglVBaseOrg.class);
+            Map<String, String> tollMap = tollList.stream().collect(Collectors.toMap(OdsSzdnToll::getTollCode, OdsSzdnToll::getTollName, (k1, k2) -> k1));
+            Map<String, String> orgMap = orgList.stream().collect(Collectors.toMap(OdsYhglVBaseOrg::getOrgCode, OdsYhglVBaseOrg::getOrgName, (k1, k2) -> k1));
             // 一次性批量读取门架交易流水计数，避免逐门架 Redis GET（N+1）
             Map<String, Integer> gantryDataCountMap = new HashMap<>();
             List<String> dataKeys = new ArrayList<>(redisCache.scan(Constants.gantry_list_data + "*"));
@@ -163,7 +166,7 @@ public class OdsSzdnGantryController extends BaseController {
      */
     @GetMapping(value = "/{id}")
     public AjaxResult getInfo(@PathVariable("id") String id) {
-        return AjaxResult.success(odsSzdnGantryService.selectOdsSzdnGantryById(id));
+        return AjaxResult.success(trafficApiClient.flowDetail("/base/gantry", id, OdsSzdnGantry.class));
     }
 
     /**

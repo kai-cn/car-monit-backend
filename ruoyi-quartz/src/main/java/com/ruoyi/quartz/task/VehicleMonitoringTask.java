@@ -43,9 +43,7 @@ public class VehicleMonitoringTask {
      */
     @Transactional(rollbackFor = Exception.class)
     public void syncOrgInfo() {
-        List<OdsYhglVBaseOrg> list = httpBaseInfoApiService.getOrgInfoList();
-        this.odsYhglVBaseOrgService.truncateTable();
-        this.odsYhglVBaseOrgService.saveBatch(list);
+        log.info("基础数据已改为由 backend 直接查询 API，停止本地同步: syncOrgInfo");
     }
 
 
@@ -54,14 +52,7 @@ public class VehicleMonitoringTask {
      */
     @Transactional(rollbackFor = Exception.class)
     public void syncSectionInfo(){
-        List<OdsSzdnSection> list = httpBaseInfoApiService.getSectionInfoList();
-        // 清空数据  mybatis-plus 安全机制 会对delete语句没有where条件的进行拦截
-        // 抛出 Prohibition of full table deletion
-        // 使用 注解 @Update  绕够MP的安全检测
-        this.odsSzdnSectionService.truncateTable();
-        // 全量新增数据
-        this.odsSzdnSectionService.saveBatch(list);
-        redisCache.setCacheList(Constants.SECTION_LIST, list);
+        log.info("基础数据已改为由 backend 直接查询 API，停止本地同步: syncSectionInfo");
     }
 
 
@@ -71,9 +62,7 @@ public class VehicleMonitoringTask {
      */
     @Transactional(rollbackFor = Exception.class)
     public void syncGantryInfo(){
-        List<OdsSzdnGantry> list = httpBaseInfoApiService.getGantryInfoList();
-        this.odsSzdnGantryService.truncateTable();
-        this.odsSzdnGantryService.saveBatch(list);
+        log.info("基础数据已改为由 backend 直接查询 API，停止本地同步: syncGantryInfo");
     }
 
 
@@ -82,9 +71,7 @@ public class VehicleMonitoringTask {
      */
     @Transactional(rollbackFor = Exception.class)
     public void syncServiceAreaInfoInfo(){
-        List<DwdLcztFwqjcxx> list = httpBaseInfoApiService.getServiceAreaInfoList();
-        this.dwdLcztFwqjcxxService.truncateTable();
-        this.dwdLcztFwqjcxxService.saveBatch(list);
+        log.info("基础数据已改为由 backend 直接查询 API，停止本地同步: syncServiceAreaInfoInfo");
     }
 
     /**
@@ -92,9 +79,7 @@ public class VehicleMonitoringTask {
      */
     @Transactional(rollbackFor = Exception.class)
     public void syncTollBoothInfoInfo(){
-        List<DwdLcztSfsjcxx> list = httpBaseInfoApiService.getTollBoothInfoList();
-        this.dwdLcztSfsjcxxService.truncateTable();
-        this.dwdLcztSfsjcxxService.saveBatch(list);
+        log.info("基础数据已改为由 backend 直接查询 API，停止本地同步: syncTollBoothInfoInfo");
     }
 
     /**
@@ -102,9 +87,7 @@ public class VehicleMonitoringTask {
      */
     @Transactional(rollbackFor = Exception.class)
     public void syncSfzjcxxInfoInfo(){
-        List<DwdLcztSfzjcxx> list = httpBaseInfoApiService.getSfzjcxxInfoList();
-        this.dwdLcztSfzjcxxService.truncateTable();
-        this.dwdLcztSfzjcxxService.saveBatch(list);
+        log.info("基础数据已改为由 backend 直接查询 API，停止本地同步: syncSfzjcxxInfoInfo");
     }
 
     /**
@@ -112,9 +95,7 @@ public class VehicleMonitoringTask {
      */
     @Transactional(rollbackFor = Exception.class)
     public void syncTollStationInfo(){
-        List<OdsSzdnToll> list = httpBaseInfoApiService.getTollStationInfoList();
-        this.odsSzdnTollService.truncateTable();
-        this.odsSzdnTollService.saveBatch(list);
+        log.info("基础数据已改为由 backend 直接查询 API，停止本地同步: syncTollStationInfo");
     }
 
 

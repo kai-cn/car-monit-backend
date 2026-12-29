@@ -18,6 +18,7 @@ import com.ruoyi.common.core.domain.AjaxResult;
 import com.ruoyi.common.enums.BusinessType;
 import com.ruoyi.base.domain.DwdLcztFwqjcxx;
 import com.ruoyi.base.service.IDwdLcztFwqjcxxService;
+import com.ruoyi.integration.api.TrafficApiClient;
 import com.ruoyi.common.utils.poi.ExcelUtil;
 import com.ruoyi.common.core.page.TableDataInfo;
 
@@ -35,6 +36,9 @@ public class DwdLcztFwqjcxxController extends BaseController {
     private IDwdLcztFwqjcxxService dwdLcztFwqjcxxService;
 
     @Autowired
+    private TrafficApiClient trafficApiClient;
+
+    @Autowired
     private com.ruoyi.manager.service.bigscreen.DictVersionService dictVersionService;
 
     /**
@@ -42,10 +46,7 @@ public class DwdLcztFwqjcxxController extends BaseController {
      */
     @GetMapping("/list")
     public TableDataInfo list(DwdLcztFwqjcxx dwdLcztFwqjcxx) {
-        startPage();
-        // dwdLcztFwqjcxx.setTenantId(SecurityUtils.getTenantId()); // 查询我自己单位的租户
-        List<DwdLcztFwqjcxx> list = dwdLcztFwqjcxxService.selectDwdLcztFwqjcxxList(dwdLcztFwqjcxx);
-        return getDataTable(list);
+        return BaseDataApiSupport.page(trafficApiClient, "/base/fwqjcxx/list", dwdLcztFwqjcxx, DwdLcztFwqjcxx.class);
     }
 
     /**
@@ -55,7 +56,7 @@ public class DwdLcztFwqjcxxController extends BaseController {
     @Log(title = "服务区基础信息", businessType = BusinessType.EXPORT)
     @GetMapping("/export")
     public AjaxResult export(DwdLcztFwqjcxx dwdLcztFwqjcxx) {
-        List<DwdLcztFwqjcxx> list = dwdLcztFwqjcxxService.selectDwdLcztFwqjcxxList(dwdLcztFwqjcxx);
+        List<DwdLcztFwqjcxx> list = BaseDataApiSupport.all(trafficApiClient, "/base/fwqjcxx/list", dwdLcztFwqjcxx, DwdLcztFwqjcxx.class);
         ExcelUtil<DwdLcztFwqjcxx> util = new ExcelUtil<DwdLcztFwqjcxx>(DwdLcztFwqjcxx.class);
         return util.exportExcel(list, "服务区基础信息数据");
     }
@@ -65,7 +66,7 @@ public class DwdLcztFwqjcxxController extends BaseController {
      */
     @GetMapping(value = "/{agentPk}")
     public AjaxResult getInfo(@PathVariable("agentPk") String agentPk) {
-        return AjaxResult.success(dwdLcztFwqjcxxService.selectDwdLcztFwqjcxxById(agentPk));
+        return AjaxResult.success(trafficApiClient.flowDetail("/base/fwqjcxx", agentPk, DwdLcztFwqjcxx.class));
     }
 
     /**

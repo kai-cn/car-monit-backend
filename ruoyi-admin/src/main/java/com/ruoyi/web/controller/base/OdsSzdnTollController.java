@@ -3,11 +3,15 @@ package com.ruoyi.web.controller.base;
 import com.ruoyi.base.domain.OdsSzdnSection;
 import com.ruoyi.base.domain.OdsSzdnToll;
 import com.ruoyi.base.service.IOdsSzdnTollService;
+import com.ruoyi.integration.api.TrafficApiClient;
 import com.ruoyi.common.annotation.Log;
 import com.ruoyi.common.constant.Constants;
 import com.ruoyi.common.core.controller.BaseController;
 import com.ruoyi.common.core.domain.AjaxResult;
+import com.ruoyi.common.core.page.PageDomain;
 import com.ruoyi.common.core.page.TableDataInfo;
+import com.ruoyi.common.core.page.TableSupport;
+import com.ruoyi.integration.api.ApiPageResult;
 import com.ruoyi.common.core.redis.RedisCache;
 import com.ruoyi.common.enums.BusinessType;
 import com.ruoyi.common.utils.poi.ExcelUtil;
@@ -33,6 +37,9 @@ public class OdsSzdnTollController extends BaseController {
     private IOdsSzdnTollService odsSzdnTollService;
 
     @Autowired
+    private TrafficApiClient trafficApiClient;
+
+    @Autowired
     private RedisCache redisCache;
 
     @Autowired
@@ -43,18 +50,17 @@ public class OdsSzdnTollController extends BaseController {
      */
     @GetMapping("/list")
     public TableDataInfo list(OdsSzdnToll odsSzdnToll) {
-        startPage();
-        // odsSzdnToll.setTenantId(SecurityUtils.getTenantId()); // 查询我自己单位的租户
-
-        List<OdsSzdnSection> sectionList = redisCache.getCacheList(Constants.SECTION_LIST);
-        Map<String, String> roadMap = sectionList.stream().collect(Collectors.toMap(OdsSzdnSection::getRoadCode, OdsSzdnSection::getRoadName, (k1, k2) -> k1));
+        PageDomain pageDomain = TableSupport.buildPageRequest();
+        int pageNum = pageDomain.getPageNum() == null ? 1 : pageDomain.getPageNum();
+        int pageSize = pageDomain.getPageSize() == null ? 10 : pageDomain.getPageSize();
+        ApiPageResult<OdsSzdnToll> result = trafficApiClient.basePage("/base/toll/list", odsSzdnToll, pageNum, pageSize, OdsSzdnToll.class);
+        List<OdsSzdnSection> sectionList = BaseDataApiSupport.all(trafficApiClient, "/base/section/list", new OdsSzdnSection(), OdsSzdnSection.class);
         Map<String, String> sectionMap = sectionList.stream().collect(Collectors.toMap(OdsSzdnSection::getSectionCode, OdsSzdnSection::getSectionName, (k1, k2) -> k1));
-
-        List<OdsSzdnToll> list = odsSzdnTollService.selectOdsSzdnTollList(odsSzdnToll);
-        for (OdsSzdnToll OdsSzdnToll : list) {
-            OdsSzdnToll.setSectionName(sectionMap.getOrDefault(OdsSzdnToll.getSectionCode(), ""));
+        List<OdsSzdnToll> list = result.getRows();
+        for (OdsSzdnToll toll : list) {
+            toll.setSectionName(sectionMap.getOrDefault(toll.getSectionCode(), ""));
         }
-        return getDataTable(list);
+        return BaseDataApiSupport.toTable(list, result.getTotal());
     }
 
 
@@ -64,9 +70,7 @@ public class OdsSzdnTollController extends BaseController {
      */
     @GetMapping("/listAll")
     public TableDataInfo listAll(OdsSzdnToll odsSzdnToll) {
-        startPage();
-        List<OdsSzdnToll> list = odsSzdnTollService.selectOdsSzdnTollList(odsSzdnToll);
-        return getDataTable(list);
+        return BaseDataApiSupport.page(trafficApiClient, "/base/toll/list", odsSzdnToll, OdsSzdnToll.class);
     }
 
     /**
@@ -76,7 +80,7 @@ public class OdsSzdnTollController extends BaseController {
     @Log(title = "收费站基础信息", businessType = BusinessType.EXPORT)
     @GetMapping("/export")
     public AjaxResult export(OdsSzdnToll odsSzdnToll) {
-        List<OdsSzdnToll> list = odsSzdnTollService.selectOdsSzdnTollList(odsSzdnToll);
+        List<OdsSzdnToll> list = BaseDataApiSupport.all(trafficApiClient, "/base/toll/list", odsSzdnToll, OdsSzdnToll.class);
         ExcelUtil<OdsSzdnToll> util = new ExcelUtil<OdsSzdnToll>(OdsSzdnToll.class);
         return util.exportExcel(list, "收费站基础信息数据");
     }
@@ -86,7 +90,7 @@ public class OdsSzdnTollController extends BaseController {
      */
     @GetMapping(value = "/{id}")
     public AjaxResult getInfo(@PathVariable("id") String id) {
-        return AjaxResult.success(odsSzdnTollService.selectOdsSzdnTollById(id));
+        return AjaxResult.success(trafficApiClient.flowDetail("/base/toll", id, OdsSzdnToll.class));
     }
 
     /**
