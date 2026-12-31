@@ -84,3 +84,11 @@
 - 写入安全：`collect_sessions.py` / `build_digest.py` 对 CodeBuddy history、`codebuddy-sessions.vscdb`、`workbuddy.db`、`.jsonl` 全部只读（sqlite `mode=ro`）；`sync_memory.py` 默认 dry-run，`--apply` 才写；只写 CodeBuddy `.memories`（清单内 hash id）、WorkBuddy 用户级 `MEMORY.md` 的 `AUTO-CONTEXT` 标记块、仓库 `runtime-logs/session-context/*`；使用临时文件 + 原子替换；按 sha256 幂等，二次执行 `unchanged`。
 - 同步结果（2027-01-01 已执行）：`.workbuddy/memory/2026-12-29.md` → CodeBuddy `ce4ad9f7.mdc`、WorkBuddy `user-d970...-personal/MEMORY.md` 托管块、`context-pack.md`；`test_controls.py` 全部 PASS，生成文件扫描无密钥命中。
 - 仍建议：新 Agent 收尾时先用 `build_digest.py --write` 生成脱敏摘要草稿再人工/Agent 提炼成 `.workbuddy/memory` 交接包，随后跑 `sync_memory.py --apply` 完成分发；定期把分散结论合并进 `MEMORY.md` 并清理过期文档。
+
+### 6. WSL `/tmp` 临时脚本管理约定
+
+- **可复用脚本一律放仓库** `runtime-logs/<topic>/`（带 `@description/@author/@date/@usage`），不长期留在 `/tmp`；`/tmp` 只用于一次性探查/转换，任务结束即删除（WSL 重启也会清空 `/tmp`，且跨会话容易丢失）。
+- 统一入口：`./runtime-logs/session-context/run.sh <inventory|test|digest <sid> [--write]|sync [--apply]>`，替代每次在 `/tmp` 写 wrapper。
+- 临时脚本禁止写入口令/token/密钥（例如校验 grep 的明文口令），需要凭据时从环境变量读取；用完删除。
+- `/tmp` 下与当前任务无关的目录/文件（其他会话产生的如 `kps-render.yaml`、`car-monit-snowflake-leases` 等）不动；只清理自己创建的临时脚本。
+- 证据/日志若需保留，放 `runtime-logs/<topic>/` 并纳入 git；临时日志用完即删。
