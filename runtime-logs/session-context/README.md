@@ -1,0 +1,86 @@
+<!--
+@description 跨 agent（CodeBuddy IDE / WorkBuddy AI 等）会话清单采集与上下文同步管理规范：统一 inventory 生成、记忆文档模板、交接与自动同步建议。
+@author Tencent Hunyuan Hy
+@date 2026-12-31 23:30:00
+-->
+
+# 跨 Agent 会话上下文同步与管理
+
+## 文件
+
+| 文件 | 说明 |
+|---|---|
+| `collect_sessions.py` | 只读扫描本机 CodeBuddy IDE 历史与 `codebuddy-sessions.vscdb`、WorkBuddy AI `workbuddy.db`，生成会话清单（Markdown + JSON），可重复执行 |
+| `sessions-inventory.md` | 全机会话清单（按 sessionId 去重；CodeBuddy IDE 至少 40 个有内容会话 + 48 个空白占位；WorkBuddy AI 23 个会话） |
+| `sessions-index.json` | 同一清单的机器可读版本，供脚本/自动化消费 |
+| `build_digest.py` | 按 sessionId 抽取 CodeBuddy/WorkBuddy AI 会话的「用户需求 + 助手最终回复」精简摘要（过滤工具调用/推理/系统包装/空白/寒暄，自动脱敏），`--write` 输出到 `digests/<date>-<sid前8>.md` |
+| `sync_memory.py` | 将 `.workbuddy/memory` 近期交接文档自动同步为：CodeBuddy `.memories/<hash8>.mdc`、WorkBuddy AI 用户级 `MEMORY.md` 托管块（`AUTO-CONTEXT` 标记）、仓库 `context-pack.md`；默认 dry-run，`--apply` 才写入，按源文件 sha256 增量幂等 |
+| `context-pack.md` | 自动生成的跨 Agent 上下文包（记忆索引 + 最近文档摘要，已脱敏） |
+| `memory-sync-manifest.json` | 自动同步清单（源文件 relpath → mdc id、sha256、mtime），避免覆盖人工 memory |
+| `test_controls.py` | 安全/脱敏与噪音控制自检脚本（假密钥脱敏、路径不误伤、空/寒暄会话过滤、cap 不重复、旧文档不进同步） |
+
+## 本机会话与记忆存储位置（2026-12-31 实测）
+
+| Agent | 会话存储 | 记忆存储 |
+|---|---|---|
+| CodeBuddy IDE | `C:\Users\abelz\AppData\Local\CodeBuddyExtension\Data\<user>\CodeBuddyIDE\<user>\history\<projHash>\<sessionId>\messages\*.json` + `index.json`；标题/状态在 `C:\Users\abelz\AppData\Roaming\CodeBuddy CN\codebuddy-sessions.vscdb`（`ItemTable` key `session:<id>`） | `C:\Users\abelz\AppData\Local\CodeBuddyExtension\Data\Public\.memories\*.mdc`（全局生效，`update_memory` 写入） |
+| WorkBuddy AI | `.workbuddy-ai\workbuddy.db` 表 `sessions`（标题/cwd/状态/时间）+ `.workbuddy-ai\projects\<cwd-slug>\<sessionId>.jsonl`（消息流） | `.workbuddy-ai\memory\<userid>_memory.md`、`<userid>-personal\MEMORY.md`；项目长期笔记 `.workbuddy\memory\MEMORY.md`（git 管理） |
+| WorkBuddy AI 快照目录 | `.workbuddy-ai\workspace\sessions\<sessionId>` 是文件修改备份/回滚快照，**不是聊天会话** | — |
+
+> 说明：会话 ID 是跨 agent 传递的主键；同一会话在旧/新工作区 hash 下都有历史时，清单按消息数/最后时间自动去重。
+
+## 高效上下文同步方案（推荐落地）
+
+### 1. 单一事实源（Single Source of Truth）放 Git，不放某个 Agent 私有存储
+
+- 以 `car-monit-backend-new` 仓库的 `.workbuddy/memory/` 作为长期记忆主文档：
+  - `MEMORY.md`：长期结论、架构约束、分支/路径、索引；
+  - `YYYY-MM-DD.md` 或 `sessions/<YYYYMMDD>-<sessionId前8位>.md`：单次会话交接包；
+  - 每条记忆/文档带 `@description/@author/@date`，与代码同仓库、同评审、可回溯。
+- CodeBuddy `.memories/*.mdc` 与 WorkBuddy AI memory profile 作为「各 Agent 的加载副本」，只存压缩后的短记忆（1~3 条/任务），不存原始长对话。
+
+### 2. 每次会话收尾固定 3 步（Context Pack 协议）
+
+1. Agent 生成结构化交接摘要，写入 `.workbuddy/memory/sessions/<YYYYMMDD>-<sid前8>.md`，并在 `MEMORY.md` 加一行索引；
+2. 调用 `update_memory`（CodeBuddy）或写入 WorkBuddy 记忆 profile，摘要核心结论并注明会话 ID + 交接文档路径；
+3. 本地 commit 记忆文档（不把聊天全文、token、密钥、大日志入库）。
+
+推荐交接模板（可直接复制给新 Agent）：
+
+```markdown
+<!-- @description 会话交接包 @author <agent/model> @date <yyyy-MM-dd HH:mm:ss> -->
+# <任务标题>（sessionId: <full-session-id>）
+## 目标与约束
+## 结论/决策（含被否决方案及原因）
+## 关键事实（环境/路径/版本/口径）
+## 改动与提交（文件清单 + commit hash + 分支/推送状态）
+## 验证与证据（命令/结果/遗留失败项）
+## 未完成与下一步（可直接执行的 prompt 要点）
+## 相关文档/引用（绝对路径或仓库相对路径）
+```
+
+### 3. 跨 Agent 启动时只喂「最小 Context Pack」
+
+给新 Agent 的上下文顺序：
+
+1. `MEMORY.md`（长期索引）；
+2. 最近 1~3 个相关会话交接包（按 sessionId/日期检索）；
+3. `git status -sb` + `git log -5 --oneline` + 当前分支；
+4. 当前任务涉及的文件路径/文档路径（让 Agent 按需读，不贴全文）。
+
+避免把完整历史消息 JSON 直接粘贴给新 Agent：噪音大、易超上下文、泄露密钥；需要溯源时再提供 `sessionId` + 历史存储路径按消息 ID 抽查。
+
+### 4. 自动同步（低维护）
+
+- **会话清单**：定期运行 `python3 runtime-logs/session-context/collect_sessions.py`（只读，不修改任何 App 数据），刷新 `sessions-inventory.md` / `sessions-index.json`，再用它按日期/工作区/sessionId 找历史会话。
+- **记忆同步**：以 `.workbuddy/memory` 为源，新增会话交接时同步生成/更新 CodeBuddy `.mdc` 与 WorkBuddy memory（当前可手动 `update_memory` 或写脚本将交接摘要转 `.mdc`：`---\nenabled: true\nupdatedAt: <ISO>\n---\n<摘要>`）。
+- **定期合并**：每日/每周把重复结论合并进 `MEMORY.md` 的长期事实区，删除过期临时记录，避免多个 Agent 各存一份互相矛盾。
+- **只读原则**：任何同步脚本不要改写 `history/`、`workbuddy.db`、`.jsonl` 等应用私有的原始会话库，避免损坏会话层。
+
+### 5. 安全与噪音控制（已实现并由 `test_controls.py` 验证）
+
+- 密钥脱敏：`build_digest.py` 与 `sync_memory.py` 共用脱敏规则，覆盖 `PASSWORD/SECRET/TOKEN/API_KEY/AUTHORIZATION/COOKIE` 键值、`Bearer/Basic`、`ghp_*/github_pat_*/sk-*/AKIA*`、私钥块、URL 中 user:pass、账号 `root/root` / `admin/xxx`、中文「密码/口令/密钥/令牌」标签；保留 `ruoyi-admin/pom.xml`、`/root/.ssh/config` 这类路径不误伤；生成结果写盘前再做一次 `has_secret` 阻断。
+- 噪音过滤：空白会话跳过（`empty-session`）；纯寒暄/模型问答跳过（`smalltalk-only`）；只抽取 role user 的 `<user_query>` 与 assistant text（剔除 reasoning / tool-call / tool-result / 系统包装 / 图片标记）；turn 数上限（`--max-turns`，默认 40，超限取首 2 + 尾部）且不重复；`sync_memory.py` 只同步近 14 天的带日期交接文档（默认不含旧 `MEMORY.md` 与历史日志，`--include-index` 才带入索引），单文档截断 `--max-chars`。
+- 写入安全：`collect_sessions.py` / `build_digest.py` 对 CodeBuddy history、`codebuddy-sessions.vscdb`、`workbuddy.db`、`.jsonl` 全部只读（sqlite `mode=ro`）；`sync_memory.py` 默认 dry-run，`--apply` 才写；只写 CodeBuddy `.memories`（清单内 hash id）、WorkBuddy 用户级 `MEMORY.md` 的 `AUTO-CONTEXT` 标记块、仓库 `runtime-logs/session-context/*`；使用临时文件 + 原子替换；按 sha256 幂等，二次执行 `unchanged`。
+- 同步结果（2027-01-01 已执行）：`.workbuddy/memory/2026-12-29.md` → CodeBuddy `ce4ad9f7.mdc`、WorkBuddy `user-d970...-personal/MEMORY.md` 托管块、`context-pack.md`；`test_controls.py` 全部 PASS，生成文件扫描无密钥命中。
+- 仍建议：新 Agent 收尾时先用 `build_digest.py --write` 生成脱敏摘要草稿再人工/Agent 提炼成 `.workbuddy/memory` 交接包，随后跑 `sync_memory.py --apply` 完成分发；定期把分散结论合并进 `MEMORY.md` 并清理过期文档。

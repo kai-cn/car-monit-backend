@@ -1,0 +1,280 @@
+#!/usr/bin/env python3
+# @description 将 Git 管理的 .workbuddy/memory 记忆文档自动同步为跨 Agent 可加载副本：CodeBuddy .memories/*.mdc、WorkBuddy AI 用户级 MEMORY.md 托管块、以及仓库内 context-pack.md。
+# @author Tencent Hunyuan Hy
+# @date 2027-01-01 00:35:00
+# @usage python3 runtime-logs/session-context/sync_memory.py [--apply] [--targets codebuddy,workbuddy,context-pack] [--recent-days 14] [--max-chars 3200]
+# @dependencies 仅标准库；默认 dry-run；只写 CodeBuddy memory 目录 / WorkBuddy 用户级 MEMORY.md 托管块 / runtime-logs/session-context，不修改任何会话数据库
+import argparse
+import datetime
+import hashlib
+import json
+import re
+from pathlib import Path
+
+ROOT = Path('/mnt/c/Users/abelz')
+REPO = Path(__file__).resolve().parents[2]
+MEMORY_DIR = REPO / '.workbuddy/memory'
+OUT_DIR = Path(__file__).resolve().parent
+MANIFEST = OUT_DIR / 'memory-sync-manifest.json'
+PACK = OUT_DIR / 'context-pack.md'
+CB_MEMORIES = ROOT / 'AppData/Local/CodeBuddyExtension/Data/Public/.memories'
+WB_ROOT = ROOT / '.workbuddy-ai'
+WB_START = '<!-- AUTO-CONTEXT:START (managed by sync_memory.py, do not edit by hand) -->'
+WB_END = '<!-- AUTO-CONTEXT:END -->'
+SECRET_PATTERNS = [
+    re.compile(r'(?i)\b(Bearer|Basic)\s+[A-Za-z0-9._~+/=-]{8,}'),
+    re.compile(r'(?i)\b(gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|sk-[A-Za-z0-9_-]{16,}|AKIA[0-9A-Z]{16})\b'),
+    re.compile(r'(?i)-----BEGIN [A-Z ]*PRIVATE KEY-----'),
+    re.compile(r'(\b[a-z][a-z0-9+.-]*://)([^/\s:@]+):([^/\s@]+)@'),
+    re.compile(r'(?i)\b([A-Za-z0-9_.-]*(?:password|passwd|pwd|secret|token|api[_-]?key|apikey|access[_-]?key|private[_-]?key|client[_-]?secret|authorization|cookie)[A-Za-z0-9_.-]*)\s*[:=]\s*("[^"]*"|\'[^\']*\'|[^\s,;]+)'),
+    re.compile(r'(?i)(?<![-\w/])(root|admin|gaussdb|postgres)\s*/\s*[^\s,;，；|)`"]+'),
+    re.compile(r'(密码|口令|密钥|令牌)\s*(?:[:：=]\s*|为\s*|\s+)[^\s，。;；,]+'),
+]
+
+
+def redact(text):
+    count = 0
+    for pat in SECRET_PATTERNS:
+        if pat.groups >= 2:
+            if '://' in pat.pattern:
+                text, n = pat.subn(lambda m: m.group(1) + '***:***@', text)
+            elif 'password' in pat.pattern.lower():
+                text, n = pat.subn(lambda m: m.group(1) + '=***', text)
+            elif 'root|admin' in pat.pattern:
+                text, n = pat.subn(lambda m: m.group(1) + '/***', text)
+            elif '密码' in pat.pattern:
+                text, n = pat.subn(lambda m: m.group(1) + '=***', text)
+            else:
+                text, n = pat.subn(r'\1 ***', text)
+        else:
+            text, n = pat.subn('***', text)
+        count += n
+    return text, count
+
+
+def has_secret(text):
+    return any(p.search(text) for p in SECRET_PATTERNS)
+
+
+def iso_now():
+    return datetime.datetime.now(datetime.timezone.utc).strftime('%Y-%m-%dT%H:%M:%S.000Z')
+
+
+def select_sources(recent_days, max_docs, include_index=False):
+    """Noise control: recent dated handoff docs only (optional MEMORY.md index); skip tiny/temp/backup/old-date files."""
+    if not MEMORY_DIR.is_dir():
+        return []
+    now_ts = datetime.datetime.now().timestamp()
+    today = datetime.date.today()
+    cands = []
+    for p in sorted(MEMORY_DIR.rglob('*.md')):
+        if p.name.endswith('.bak') or p.name.startswith('.'):
+            continue
+        raw = p.read_text(encoding='utf-8', errors='replace').strip()
+        if len(raw) < 120:
+            continue
+        rel = p.relative_to(REPO).as_posix()
+        is_index = p.name == 'MEMORY.md'
+        if is_index and not include_index:
+            continue
+        # 文件名带日期时以文件名日期为准（避免旧日志因 mtime 变更被误当作近期文档）
+        mdate = re.match(r'^(\d{4}-\d{2}-\d{2})', p.name)
+        if not is_index:
+            mtime = p.stat().st_mtime
+            if mdate:
+                try:
+                    d = datetime.date.fromisoformat(mdate.group(1))
+                    if (today - d).days > recent_days:
+                        continue
+                except ValueError:
+                    pass
+            elif (now_ts - mtime) > recent_days * 86400:
+                continue
+        mtime = p.stat().st_mtime
+        # strip HTML metadata comment, keep markdown body
+        body = re.sub(r'^<!--.*?-->\s*', '', raw, count=1, flags=re.S).strip()
+        if len(body) < 80:
+            continue
+        cands.append(dict(path=p, rel=rel, body=body, mtime=mtime, is_index=is_index,
+                          digest=hashlib.sha256(raw.encode('utf-8')).hexdigest()))
+    cands.sort(key=lambda x: (not x['is_index'], -x['mtime']))
+    return cands[:max_docs]
+
+
+def load_manifest():
+    if MANIFEST.exists():
+        try:
+            return json.loads(MANIFEST.read_text(encoding='utf-8'))
+        except Exception:
+            pass
+    return {'sources': {}}
+
+
+def pick_mdc_id(rel, manifest, existing_ids):
+    base = hashlib.sha256(('car-monit-memory-sync:' + rel).encode('utf-8')).hexdigest()[:8]
+    for salt in range(100):
+        cand = base if salt == 0 else hashlib.sha256(('car-monit-memory-sync:%s:%d' % (rel, salt)).encode('utf-8')).hexdigest()[:8]
+        owned = any(v.get('mdc_id') == cand and k != rel for k, v in manifest.get('sources', {}).items())
+        if not owned and (cand not in existing_ids or manifest.get('sources', {}).get(rel, {}).get('mdc_id') == cand):
+            return cand
+    raise RuntimeError('cannot allocate mdc id for ' + rel)
+
+
+def build_mdc_text(src, text):
+    return (
+        '---\n'
+        'enabled: true\n'
+        'updatedAt: ' + iso_now() + '\n'
+        '---\n\n'
+        + text.rstrip() + '\n\n'
+        + '<!-- managed-by: runtime-logs/session-context/sync_memory.py source=%s -->\n' % src
+    )
+
+
+def build_context_pack(sources, redact_count):
+    ts = max((s['mtime'] for s in sources), default=datetime.datetime.now().timestamp())
+    lines = [
+        '<!--',
+        '@description 跨 Agent 上下文包：由 .workbuddy/memory 最近记忆文档自动生成（已脱敏），供 CodeBuddy/WorkBuddy AI 任一 Agent 快速加载',
+        '@author Tencent Hunyuan Hy',
+        '@date ' + datetime.datetime.fromtimestamp(ts).strftime('%Y-%m-%d %H:%M:%S'),
+        '-->',
+        '',
+        '# Context Pack（跨 Agent 共享）',
+        '',
+        '> 生成方式：`python3 runtime-logs/session-context/sync_memory.py --apply`；源：`.workbuddy/memory`（Git 管理）。',
+        '> 使用：新 Agent 启动时依次阅读本文件、`MEMORY.md`、最近会话交接包与 `git log -5`。',
+        '',
+        '## 记忆索引',
+        '',
+        '- `.workbuddy/memory/MEMORY.md` — 长期事实/索引（人工维护，按需查阅）',
+    ]
+    for s in sources:
+        desc = ''
+        for line in s['body'].splitlines():
+            line = line.strip()
+            if line.startswith('# '):
+                desc = line[2:].strip()
+                break
+        lines.append('- `%s`%s' % (s['rel'], (' — ' + desc) if desc else ''))
+    lines += ['', '## 最新记忆摘要（按最近更新排序，节选）', '']
+    for s in sources[:2]:
+        body = s['body']
+        if len(body) > 2200:
+            body = body[:2200].rstrip() + '\n...[truncated]'
+        lines.append('### ' + s['rel'])
+        lines.append('')
+        lines.append(body)
+        lines.append('')
+    return '\n'.join(lines).rstrip() + '\n', redact_count
+
+
+def update_workbuddy_memory(block_body, apply):
+    files = sorted(WB_ROOT.glob('user-*-personal/MEMORY.md'), key=lambda p: p.stat().st_mtime, reverse=True) if WB_ROOT.is_dir() else []
+    if not files:
+        return None, 'no WorkBuddy personal MEMORY.md found'
+    target = files[0]
+    old = target.read_text(encoding='utf-8', errors='replace')
+    new_block = WB_START + '\n' + block_body.strip() + '\n' + WB_END
+    if WB_START in old and WB_END in old:
+        pre = old[:old.index(WB_START)]
+        post = old[old.index(WB_END) + len(WB_END):]
+        new_text = pre + new_block + post
+    else:
+        new_text = old.rstrip() + '\n\n' + new_block + '\n'
+    if apply and new_text != old:
+        tmp = target.with_suffix('.md.tmp-sync')
+        tmp.write_text(new_text, encoding='utf-8')
+        tmp.replace(target)
+    return target, ('updated' if new_text != old else 'unchanged')
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument('--apply', action='store_true', help='write targets; default dry-run')
+    ap.add_argument('--targets', default='codebuddy,workbuddy,context-pack')
+    ap.add_argument('--recent-days', type=int, default=14)
+    ap.add_argument('--max-docs', type=int, default=4)
+    ap.add_argument('--max-chars', type=int, default=3200)
+    ap.add_argument('--include-index', action='store_true', help='also sync .workbuddy/memory/MEMORY.md')
+    args = ap.parse_args()
+    targets = set(x.strip() for x in args.targets.split(',') if x.strip())
+    sources = select_sources(args.recent_days, args.max_docs, args.include_index)
+    print('selected memory docs:', [s['rel'] for s in sources])
+    manifest = load_manifest()
+    existing = {p.stem for p in CB_MEMORIES.glob('*.mdc')} if CB_MEMORIES.is_dir() else set()
+    total_redact = 0
+    new_manifest = {'updatedAt': iso_now(), 'sources': {}}
+    for s in sources:
+        text, n = redact(s['body'])
+        total_redact += n
+        if len(text) > args.max_chars:
+            text = text[:args.max_chars].rstrip() + '\n...[truncated]'
+        if has_secret(text):
+            raise SystemExit('SECURITY: generated memory still matches secret pattern: ' + s['rel'])
+        old = manifest.get('sources', {}).get(s['rel'], {})
+        mdc_id = old.get('mdc_id') or pick_mdc_id(s['rel'], manifest, existing)
+        mdc_file = CB_MEMORIES / (mdc_id + '.mdc')
+        rec = dict(mdc_id=mdc_id, source_sha256=s['digest'], bytes=len(text),
+                   source_mtime=s['mtime'], mtime=s['mtime'])
+        new_manifest['sources'][s['rel']] = rec
+        if 'codebuddy' in targets:
+            unchanged = (old.get('source_sha256') == s['digest'] and mdc_file.exists())
+            if unchanged:
+                print('  [codebuddy] %s -> %s (unchanged)' % (s['rel'], mdc_file.name))
+            else:
+                mdc_text = build_mdc_text(s['rel'], text)
+                if has_secret(mdc_text):
+                    raise SystemExit('SECURITY: mdc content secret check failed')
+                print('  [codebuddy] %s -> %s (write)' % (s['rel'], mdc_file.name))
+                if args.apply:
+                    CB_MEMORIES.mkdir(parents=True, exist_ok=True)
+                    tmp = mdc_file.with_suffix('.mdc.tmp-sync')
+                    tmp.write_text(mdc_text, encoding='utf-8')
+                    tmp.replace(mdc_file)
+        s['redacted_body'] = text
+    if 'context-pack' in targets:
+        # context-pack uses redacted source bodies
+        pack_sources = [dict(s, body=s.get('redacted_body', s['body'])) for s in sources]
+        pack, n = build_context_pack(pack_sources, total_redact)
+        if has_secret(pack):
+            raise SystemExit('SECURITY: context-pack secret check failed')
+        old_pack = PACK.read_text(encoding='utf-8', errors='replace') if PACK.exists() else None
+        changed = old_pack != pack
+        print('  [context-pack] -> %s (%s, %d bytes)' % (PACK, 'write' if changed else 'unchanged', len(pack)))
+        if changed and args.apply:
+            PACK.write_text(pack, encoding='utf-8')
+    if 'workbuddy' in targets:
+        # concise managed block: index + paths, not full docs (noise control)
+        lines = ['## 自动同步记忆索引（.workbuddy/memory）', '',
+                 '- 唯一事实源：`D:\\work\\IdeaProjects\\car-monit-backend-new\\.workbuddy\\memory\\`（git 管理）',
+                 '- 最近记忆文档：']
+        for s in sources:
+            lines.append('  - `%s`（%s）' % (s['rel'], datetime.datetime.fromtimestamp(s['mtime']).strftime('%Y-%m-%d %H:%M')))
+        lines.append('- 跨 Agent 上下文包：`runtime-logs/session-context/context-pack.md`')
+        lines.append('- 会话全量清单：`runtime-logs/session-context/sessions-inventory.md`')
+        block, n = redact('\n'.join(lines))
+        if has_secret(block):
+            raise SystemExit('SECURITY: workbuddy block secret check failed')
+        res, status = update_workbuddy_memory(block, args.apply)
+        print('  [workbuddy] %s -> %s' % (res, status))
+    # stale cleanup for managed mdc files whose source disappeared
+    if 'codebuddy' in targets:
+        for rel, old in manifest.get('sources', {}).items():
+            if rel not in new_manifest['sources']:
+                print('  [codebuddy] stale managed memory for removed source:', rel, '(left untouched in dry-run; not deleted)')
+    print('redactions applied:', total_redact)
+    if args.apply:
+        if manifest.get('sources') == new_manifest['sources'] and manifest.get('updatedAt'):
+            new_manifest['updatedAt'] = manifest['updatedAt']
+        new_text = json.dumps(new_manifest, ensure_ascii=False, indent=2)
+        old_text = MANIFEST.read_text(encoding='utf-8', errors='replace') if MANIFEST.exists() else None
+        if new_text != old_text:
+            MANIFEST.write_text(new_text, encoding='utf-8')
+            print('manifest updated:', MANIFEST)
+        else:
+            print('manifest unchanged:', MANIFEST)
+
+
+if __name__ == '__main__':
+    main()
