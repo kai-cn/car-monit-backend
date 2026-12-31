@@ -1,0 +1,44 @@
+# @description Loki 7.8.0 SingleBinary 最小配置（适配 chart 7.x 校验：关闭 test/canary/caches/gateway、read/write/backend 副本归零、useTestSchema、关闭 PVC）
+# @author Tencent Hunyuan Hy
+# @date 2027-01-01 02:45:00
+# @usage helm install loki grafana/loki --version 7.8.0 -n monitoring -f loki-values.yaml
+# @dependencies 已添加 grafana helm 仓库；docker.io 上的 grafana/loki 镜像需宿主预拉并 kind load
+deploymentMode: SingleBinary
+singleBinary:
+  replicas: 1
+  # NOTE: 关闭持久化时 chart 不为 /var/loki 挂卷，容器内 mkdir /var/loki 报 read-only file system；
+  # Kind v0.27 默认带 local-path-provisioner 的 standard StorageClass，开启 PVC 即可落盘
+  persistence:
+    enabled: true
+    size: 5Gi
+read:
+  replicas: 0
+write:
+  replicas: 0
+backend:
+  replicas: 0
+test:
+  enabled: false
+lokiCanary:
+  enabled: false
+chunksCache:
+  enabled: false
+resultsCache:
+  enabled: false
+gateway:
+  enabled: false
+loki:
+  auth_enabled: false
+  # NOTE: chart 7.x 强制要求 schema_config；实验环境使用内置测试 schema（无持久化）
+  useTestSchema: true
+  storage:
+    type: filesystem
+  commonConfig:
+    replication_factor: 1
+  resources:
+    requests:
+      cpu: "50m"
+      memory: "128Mi"
+    limits:
+      cpu: "300m"
+      memory: "384Mi"

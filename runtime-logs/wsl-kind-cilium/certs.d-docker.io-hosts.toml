@@ -1,0 +1,15 @@
+# @description Kind 节点内 containerd 的 docker.io 拉取配置（WSL 直连 registry-1.docker.io 超时，走镜像加速）
+# @author Tencent Hunyuan Hy
+# @date 2027-01-01 00:30:00
+# @usage 复制到 WSL /srv/car-monit/kind/certs.d/docker.io/hosts.toml，并由 kind-config.yaml extraMounts 挂载到 /etc/containerd/certs.d
+# @dependencies containerd 2.0（config_path=/etc/containerd/certs.d）；镜像源需网络可达
+server = "https://registry-1.docker.io"
+
+[host."https://docker.1ms.run"]
+  capabilities = ["pull", "resolve"]
+
+[host."https://docker.m.daocloud.io"]
+  capabilities = ["pull", "resolve"]
+
+[host."https://docker.1panel.live"]
+  capabilities = ["pull", "resolve"]

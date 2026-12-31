@@ -1,0 +1,13 @@
+[wsl2]
+memory=8GB
+swap=4GB
+processors=6
+swapFile=D:\\wsl\\swap\\swap.vhdx
+kernelCommandLine=vsyscall=emulate
+networkingMode=mirrored
+dnsTunneling=true
+firewall=true
+autoProxy=false
+
+[general]
+instanceIdleTimeout=-1

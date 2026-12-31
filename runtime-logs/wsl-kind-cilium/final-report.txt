@@ -1,0 +1,121 @@
+===== final verification 2027-01-01 00:54:34 =====
+
+## nodes
+NAME                       STATUS   ROLES           AGE   VERSION   INTERNAL-IP   EXTERNAL-IP   OS-IMAGE                         KERNEL-VERSION                      CONTAINER-RUNTIME
+cilium-lab-control-plane   Ready    control-plane   69m   v1.32.2   172.19.0.4    <none>        Debian GNU/Linux 12 (bookworm)   6.18.58.1-microsoft-standard-WSL2   containerd://2.0.3
+cilium-lab-worker          Ready    <none>          69m   v1.32.2   172.19.0.3    <none>        Debian GNU/Linux 12 (bookworm)   6.18.58.1-microsoft-standard-WSL2   containerd://2.0.3
+cilium-lab-worker2         Ready    <none>          69m   v1.32.2   172.19.0.2    <none>        Debian GNU/Linux 12 (bookworm)   6.18.58.1-microsoft-standard-WSL2   containerd://2.0.3
+
+## cilium status (stripped ansi)
+    /¯¯\
+ /¯¯\__/¯¯\    Cilium:             OK
+ \__/¯¯\__/    Operator:           OK
+ /¯¯\__/¯¯\    Envoy DaemonSet:    OK
+ \__/¯¯\__/    Hubble Relay:       disabled
+    \__/       ClusterMesh:        disabled
+
+DaemonSet              cilium                   Desired: 3, Ready: 3/3, Available: 3/3
+DaemonSet              cilium-envoy             Desired: 3, Ready: 3/3, Available: 3/3
+Deployment             cilium-operator          Desired: 1, Ready: 1/1, Available: 1/1
+Containers:            cilium                   Running: 3
+                       cilium-envoy             Running: 3
+                       cilium-operator          Running: 1
+                       clustermesh-apiserver    
+                       hubble-relay             
+Cluster Pods:          25/25 managed by Cilium
+Helm chart version:    1.20.6
+Image versions         cilium             quay.io/cilium/cilium:v1.20.6@sha256:1c74d06a0214bb81b427a4b1f975834664348aad8519b0a1b070b90a0db6fee7: 3
+                       cilium-envoy       quay.io/cilium/cilium-envoy:v1.39.6-1797429936-be3ad306cce229ce1db92133f22896ce20ebaae8@sha256:1e8c95f83ea8b4837790e8277d0cacf585e8dfca29bcb0807967bc1a2c6e8411: 3
+                       cilium-operator    quay.io/cilium/operator-generic:v1.20.6@sha256:f921e4fa5085f5b9f4d58778e41abe523c67ddc06903968c28554506fb37ad6c: 1
+
+## helm releases
+NAME          	NAMESPACE  	REVISION	UPDATED                                	STATUS  	CHART                          	APP VERSION
+cilium        	kube-system	1       	2026-12-31 23:45:25.999980646 +0800 CST	deployed	cilium-1.20.6                  	1.20.6     
+keda          	keda       	1       	2027-01-01 00:53:43.286454568 +0800 CST	deployed	keda-2.21.2                    	2.21.2     
+kps           	monitoring 	3       	2027-01-01 00:38:57.990587941 +0800 CST	deployed	kube-prometheus-stack-97.2.0   	v0.96.0    
+kyverno       	kyverno    	1       	2026-12-31 23:50:45.456484185 +0800 CST	deployed	kyverno-3.10.0                 	v1.20.0    
+loki          	monitoring 	1       	2027-01-01 00:50:36.706641725 +0800 CST	deployed	loki-7.8.0                     	3.6.21     
+otel-collector	monitoring 	2       	2026-12-31 23:58:20.590161161 +0800 CST	deployed	opentelemetry-collector-0.185.1	0.167.0    
+
+## all pods
+NAMESPACE            NAME                                                  READY   STATUS    RESTARTS      AGE     IP            NODE                       NOMINATED NODE   READINESS GATES
+argocd               argocd-application-controller-0                       1/1     Running   0             64m     10.42.1.203   cilium-lab-worker2         <none>           <none>
+argocd               argocd-applicationset-controller-777b8cf774-29q5j     1/1     Running   0             65m     10.42.1.51    cilium-lab-worker2         <none>           <none>
+argocd               argocd-dex-server-7d986744f6-shpw5                    1/1     Running   0             65m     10.42.2.181   cilium-lab-worker          <none>           <none>
+argocd               argocd-notifications-controller-66cf74868f-wqstr      1/1     Running   0             64m     10.42.1.186   cilium-lab-worker2         <none>           <none>
+argocd               argocd-redis-848f9f6d7d-lj57q                         1/1     Running   0             64m     10.42.2.68    cilium-lab-worker          <none>           <none>
+argocd               argocd-repo-server-7f6f5b8d4f-6fgf9                   1/1     Running   0             64m     10.42.1.132   cilium-lab-worker2         <none>           <none>
+argocd               argocd-server-979884b4-mfrxd                          1/1     Running   0             64m     10.42.2.164   cilium-lab-worker          <none>           <none>
+keda                 keda-admission-webhooks-6845b9d9f5-87fvm              1/1     Running   0             50s     10.42.2.223   cilium-lab-worker          <none>           <none>
+keda                 keda-operator-6769876475-cpkkm                        1/1     Running   1 (43s ago)   50s     10.42.2.42    cilium-lab-worker          <none>           <none>
+keda                 keda-operator-metrics-apiserver-694778b576-hhvvx      1/1     Running   0             50s     10.42.2.78    cilium-lab-worker          <none>           <none>
+kube-system          cilium-envoy-6qs7p                                    1/1     Running   0             69m     172.19.0.4    cilium-lab-control-plane   <none>           <none>
+kube-system          cilium-envoy-q2hnl                                    1/1     Running   0             69m     172.19.0.2    cilium-lab-worker2         <none>           <none>
+kube-system          cilium-envoy-qzk6j                                    1/1     Running   0             69m     172.19.0.3    cilium-lab-worker          <none>           <none>
+kube-system          cilium-lqvq6                                          1/1     Running   0             69m     172.19.0.3    cilium-lab-worker          <none>           <none>
+kube-system          cilium-operator-5958fcdb66-66jzc                      1/1     Running   0             69m     172.19.0.3    cilium-lab-worker          <none>           <none>
+kube-system          cilium-qr49f                                          1/1     Running   0             69m     172.19.0.4    cilium-lab-control-plane   <none>           <none>
+kube-system          cilium-xzr86                                          1/1     Running   0             69m     172.19.0.2    cilium-lab-worker2         <none>           <none>
+kube-system          coredns-668d6bf9bc-nsj9f                              1/1     Running   0             69m     10.42.0.100   cilium-lab-control-plane   <none>           <none>
+kube-system          coredns-668d6bf9bc-nxj6k                              1/1     Running   0             69m     10.42.0.157   cilium-lab-control-plane   <none>           <none>
+kube-system          etcd-cilium-lab-control-plane                         1/1     Running   0             69m     172.19.0.4    cilium-lab-control-plane   <none>           <none>
+kube-system          kube-apiserver-cilium-lab-control-plane               1/1     Running   0             69m     172.19.0.4    cilium-lab-control-plane   <none>           <none>
+kube-system          kube-controller-manager-cilium-lab-control-plane      1/1     Running   0             69m     172.19.0.4    cilium-lab-control-plane   <none>           <none>
+kube-system          kube-scheduler-cilium-lab-control-plane               1/1     Running   0             69m     172.19.0.4    cilium-lab-control-plane   <none>           <none>
+kyverno              kyverno-admission-controller-b8cb64bc9-v62pq          1/1     Running   0             63m     10.42.2.51    cilium-lab-worker          <none>           <none>
+kyverno              kyverno-background-controller-6cf4699c94-5m4cg        1/1     Running   0             63m     10.42.2.194   cilium-lab-worker          <none>           <none>
+kyverno              kyverno-cleanup-controller-7fbd6857b4-bbcch           1/1     Running   0             63m     10.42.1.223   cilium-lab-worker2         <none>           <none>
+kyverno              kyverno-reports-controller-7fccb47f49-rspmv           1/1     Running   0             63m     10.42.1.137   cilium-lab-worker2         <none>           <none>
+local-path-storage   local-path-provisioner-7dc846544d-745sj               1/1     Running   0             69m     10.42.0.16    cilium-lab-control-plane   <none>           <none>
+monitoring           kps-grafana-85d555cccd-stv4d                          3/3     Running   0             15m     10.42.1.191   cilium-lab-worker2         <none>           <none>
+monitoring           kps-kube-prometheus-stack-operator-774d44b467-zf6jm   1/1     Running   0             29m     10.42.1.144   cilium-lab-worker2         <none>           <none>
+monitoring           kps-kube-state-metrics-8568d9cc9f-zxcxh               1/1     Running   0             29m     10.42.1.162   cilium-lab-worker2         <none>           <none>
+monitoring           kps-prometheus-node-exporter-7vqq9                    1/1     Running   0             29m     172.19.0.3    cilium-lab-worker          <none>           <none>
+monitoring           kps-prometheus-node-exporter-pgxdk                    1/1     Running   0             29m     172.19.0.4    cilium-lab-control-plane   <none>           <none>
+monitoring           kps-prometheus-node-exporter-t5vh2                    1/1     Running   0             29m     172.19.0.2    cilium-lab-worker2         <none>           <none>
+monitoring           loki-0                                                2/2     Running   0             3m58s   10.42.2.150   cilium-lab-worker          <none>           <none>
+monitoring           otel-collector-opentelemetry-collector-agent-jzstb    1/1     Running   0             56m     10.42.1.252   cilium-lab-worker2         <none>           <none>
+monitoring           otel-collector-opentelemetry-collector-agent-ptvwm    1/1     Running   0             56m     10.42.2.28    cilium-lab-worker          <none>           <none>
+monitoring           otel-collector-opentelemetry-collector-agent-zz98k    1/1     Running   0             56m     10.42.0.82    cilium-lab-control-plane   <none>           <none>
+monitoring           prometheus-kps-kube-prometheus-stack-prometheus-0     2/2     Running   0             29m     10.42.1.13    cilium-lab-worker2         <none>           <none>
+
+## non-ready pods
+No resources found
+
+## kyverno policy
+NAME                  AGE   READY
+disallow-latest-tag   62m   true
+
+## otel ds
+NAME                                           DESIRED   CURRENT   READY   UP-TO-DATE   AVAILABLE   NODE SELECTOR   AGE
+otel-collector-opentelemetry-collector-agent   3         3         3       3            3           <none>          61m
+
+## storageclass & loki pvc
+NAME                 PROVISIONER             RECLAIMPOLICY   VOLUMEBINDINGMODE      ALLOWVOLUMEEXPANSION   AGE
+standard (default)   rancher.io/local-path   Delete          WaitForFirstConsumer   false                  69m
+NAME             STATUS   VOLUME                                     CAPACITY   ACCESS MODES   STORAGECLASS   VOLUMEATTRIBUTESCLASS   AGE
+storage-loki-0   Bound    pvc-f1e46415-ea1c-4c01-b6f3-1bb36662cf81   5Gi        RWO            standard       <unset>                 3m59s
+
+## grafana datasources (via NodePort 30080)
+[{"id":2,"uid":"alertmanager","orgId":1,"name":"Alertmanager","type":"alertmanager","typeName":"Alertmanager","typeLogoUrl":"public/plugins/alertmanager/img/logo.svg","access":"proxy","url":"http://kps-kube-prometheus-stack-alertmanager.monitoring:9093/","user":"","database":"","basicAuth":false,"isDefault":false,"jsonData":{"handleGrafanaManagedAlerts":false,"implementation":"prometheus"},"readOnly":true},{"id":1,"uid":"prometheus","orgId":1,"name":"Prometheus","type":"prometheus","typeName":"Prometheus","typeLogoUrl":"public/plugins/prometheus/img/prometheus_logo.svg","access":"proxy","url":
+
+## ensure loki datasource exists in grafana
+{"datasource":{"id":3,"uid":"fg8yavalam4u8f","orgId":1,"name":"Loki","type":"loki","typeLogoUrl":"public/plugins/loki/img/loki_icon.svg","access":"proxy","url":"http://loki.monitoring.svc.cluster.local:3100","user":"","database":"","basicAuth":false,"basicAuthUser":"","withCredentials":false,"isDefa
+{"id":3,"uid":"fg8yavalam4u8f","orgId":1,"name":"Loki","type":"loki","typeLogoUrl":"public/plugins/loki/img/loki_icon.svg","access":"proxy","url":"http://loki.monitoring.svc.cluster.local:3100","user":"","database":"","basicAuth":false,"basicAuthUser":"","withCredentials":false,"isDefault":false,"js
+
+## prometheus up count
+{"status":"success","data":{"resultType":"vector","result":[{"metric":{},"value":[1798736079.527,"20"]}]}}
+
+## argocd health via port-forward
+ok
+
+
+## memory
+               total        used        free      shared  buff/cache   available
+Mem:            11Gi       4.6Gi       110Mi        49Mi       7.2Gi       7.0Gi
+Swap:          4.0Gi        57Mi       3.9Gi
+
+## docker stats
+cilium-lab-control-plane 2.913GiB / 11.68GiB 26.20%
+cilium-lab-worker2 3.033GiB / 11.68GiB 8.24%
+cilium-lab-worker 2.348GiB / 11.68GiB 8.04%

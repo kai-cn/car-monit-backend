@@ -1,0 +1,25 @@
+# @description OpenTelemetry Collector 单 DaemonSet 轻量配置（chart 0.185.1 必须显式设置 image.repository）
+# @author Tencent Hunyuan Hy
+# @date 2027-01-01 01:12:00
+# @usage helm install otel-collector open-telemetry/opentelemetry-collector --version 0.185.1 -n monitoring --create-namespace -f otel-values.yaml
+# @dependencies 已添加 open-telemetry helm 仓库；docker.io 镜像需先在宿主 docker 拉取并 kind load
+mode: daemonset
+image:
+  repository: otel/opentelemetry-collector-contrib
+presets:
+  kubernetesAttributes:
+    enabled: true
+  kubeletMetrics:
+    enabled: true
+resources:
+  requests:
+    cpu: "50m"
+    memory: "128Mi"
+  limits:
+    cpu: "200m"
+    memory: "256Mi"
+# NOTE: DaemonSet 默认不会调度到带 NoSchedule taint 的 control-plane；加容忍后才能覆盖 3 个节点
+tolerations:
+  - key: node-role.kubernetes.io/control-plane
+    operator: Exists
+    effect: NoSchedule

@@ -1,0 +1,42 @@
+# @description kube-prometheus-stack 97.2.0 轻量配置（关闭 Alertmanager、缩短保留、降低资源、Grafana NodePort 30080）
+# @author Tencent Hunyuan Hy
+# @date 2027-01-01 01:15:00
+# @usage helm install kps prometheus-community/kube-prometheus-stack --version 97.2.0 -n monitoring -f kps-values.yaml
+# @dependencies 已添加 prometheus-community helm 仓库；docker.io 上的 grafana 镜像需宿主预拉并 kind load
+alertmanager:
+  enabled: false
+prometheus:
+  prometheusSpec:
+    retention: 6h
+    resources:
+      requests:
+        cpu: "100m"
+        memory: "256Mi"
+      limits:
+        cpu: "500m"
+        memory: "768Mi"
+    serviceMonitorSelectorNilUsesHelmValues: false
+    podMonitorSelectorNilUsesHelmValues: false
+grafana:
+  service:
+    type: NodePort
+    nodePort: 30080
+  resources:
+    requests:
+      cpu: "200m"
+      memory: "256Mi"
+    limits:
+      cpu: "1000m"
+      memory: "768Mi"
+  adminPassword: "kind-lab-admin"
+  # NOTE: Grafana 13 镜像默认后台从 grafana.com 下载预装插件，本机网络访问超时导致就绪探针超时，
+  # 关闭预装插件下载以加快启动；同时放宽探针超时以适配慢启动
+  env:
+    GF_PLUGINS_PREINSTALL_DISABLED: "true"
+  livenessProbe:
+    initialDelaySeconds: 120
+    timeoutSeconds: 10
+    failureThreshold: 12
+  readinessProbe:
+    timeoutSeconds: 10
+    failureThreshold: 6

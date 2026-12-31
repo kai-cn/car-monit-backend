@@ -1,0 +1,73 @@
+# @description Kind 集群配置（WSL2 实测修正版）：1 control-plane + 2 worker，禁用默认 CNI 与 kube-proxy，由 Cilium 接管
+# @author Tencent Hunyuan Hy
+# @date 2027-01-01 00:30:00
+# @usage 先在 WSL 放置 /srv/car-monit/kind/certs.d/docker.io/hosts.toml，再执行 kind create cluster --name cilium-lab --image kindest/node:v1.32.2 --config kind-config.yaml
+# @dependencies kind v0.27.0+、WSL 内 Docker、已预加载 sch_ingress/cls_bpf/act_bpf 模块
+kind: Cluster
+apiVersion: kind.x-k8s.io/v1alpha4
+# NOTE: kindest/node v1.32.2 内置 containerd 2.0.3，registry mirrors 的旧路径
+# [plugins."io.containerd.grpc.v1.cri"] 会被忽略（实测 Pod 卡在 Pulling image），
+# 必须改用 config_path + hosts.toml 方式指定 docker.io 镜像源
+containerdConfigPatches:
+  - |-
+    [plugins."io.containerd.cri.v1.images".registry]
+      config_path = "/etc/containerd/certs.d"
+nodes:
+  - role: control-plane
+    extraMounts:
+      - hostPath: /srv/car-monit/kind/certs.d
+        containerPath: /etc/containerd/certs.d
+    # NOTE: Kind 不支持节点级 resources 字段（v0.27.0 严格解码会报 field resources not found）；
+    # 资源约束由 kubeReserved/systemReserved（仅调度侧 Allocatable）+ Pod requests/limits + 总预算控制
+    kubeadmConfigPatches:
+      - |
+        kind: KubeletConfiguration
+        apiVersion: kubelet.config.k8s.io/v1beta1
+        kubeReserved:
+          cpu: "100m"
+          memory: "256Mi"
+        systemReserved:
+          cpu: "100m"
+          memory: "256Mi"
+        evictionHard:
+          memory.available: "300Mi"
+    extraPortMappings:
+      - containerPort: 30080
+        hostPort: 30080
+        listenAddress: "0.0.0.0"
+      - containerPort: 30443
+        hostPort: 30443
+        listenAddress: "0.0.0.0"
+  - role: worker
+    extraMounts:
+      - hostPath: /srv/car-monit/kind/certs.d
+        containerPath: /etc/containerd/certs.d
+    kubeadmConfigPatches:
+      - |
+        kind: KubeletConfiguration
+        apiVersion: kubelet.config.k8s.io/v1beta1
+        kubeReserved:
+          cpu: "100m"
+          memory: "128Mi"
+        systemReserved:
+          cpu: "100m"
+          memory: "128Mi"
+  - role: worker
+    extraMounts:
+      - hostPath: /srv/car-monit/kind/certs.d
+        containerPath: /etc/containerd/certs.d
+    kubeadmConfigPatches:
+      - |
+        kind: KubeletConfiguration
+        apiVersion: kubelet.config.k8s.io/v1beta1
+        kubeReserved:
+          cpu: "100m"
+          memory: "128Mi"
+        systemReserved:
+          cpu: "100m"
+          memory: "128Mi"
+networking:
+  disableDefaultCNI: true
+  kubeProxyMode: "none"
+  podSubnet: "10.42.0.0/16"
+  serviceSubnet: "10.43.0.0/16"
