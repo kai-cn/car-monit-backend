@@ -1,8 +1,8 @@
-# @description car-monit-api Deployment 与 Service（JDK21 镜像，DB/Redis/Kafka/ES 指向 WSL 宿主 172.19.0.1，backend 走 Service DNS）
+# @description car-monit-api Deployment 与 Service（Jib 构建的 jlink 精简镜像，集群内 PG/Redis/Kafka/ES，backend 走 Service DNS）
 # @author Tencent Hunyuan Hy
-# @date 2027-01-01 01:10:00
+# @date 2027-01-01 04:32:00
 # @usage kubectl apply -f 10-api.yaml（先创建 secret car-monit-env）
-# @dependencies 镜像 car-monit/api:<tag> 已 kind load；secret car-monit-env 来自 /srv/env/wsl-prod.env（不落仓库）
+# @dependencies 镜像 car-monit/api:jib-80ecb43b 已 kind load；secret car-monit-env 来自 /srv/env/wsl-prod.env（不落仓库）
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -29,7 +29,7 @@ spec:
       terminationGracePeriodSeconds: 30
       containers:
         - name: api
-          image: car-monit/api:kind-80ecb43b
+          image: car-monit/api:jib-80ecb43b
           imagePullPolicy: IfNotPresent
           ports:
             - name: http
@@ -38,29 +38,28 @@ spec:
             - secretRef:
                 name: car-monit-env
           env:
-            # 宿主 Postgres18(5433) / Redis(6379) 绑定在 WSL 0.0.0.0，kind 网桥网关 172.19.0.1 可直达
+            # 集群内 PostgreSQL opt3 服务（schema jl_data01）
             - name: SPRING_DATASOURCE_DYNAMIC_DATASOURCE_MASTER_URL
-              value: "jdbc:postgresql://172.19.0.1:5433/traffic?currentSchema=jl_data01&characterEncoding=UTF-8&useUnicode=true&useSSL=false&serverTimezone=Asia/Shanghai"
+              value: "jdbc:postgresql://car-monit-pg18:5433/traffic?currentSchema=jl_data01&characterEncoding=UTF-8&useUnicode=true&useSSL=false&serverTimezone=Asia/Shanghai"
             - name: SPRING_DATA_REDIS_HOST
-              value: "172.19.0.1"
+              value: "car-monit-redis"
             - name: SPRING_DATA_REDIS_PORT
               value: "6379"
             - name: SPRING_KAFKA_BOOTSTRAP_SERVERS
-              value: "172.19.0.1:9092"
+              value: "car-monit-kafka:9092"
             - name: ELASTICSEARCH_HOST
-              value: "172.19.0.1"
+              value: "car-monit-es"
             - name: ELASTICSEARCH_PORT
               value: "9200"
-            # api → backend 内部调用（原 systemd 用 127.0.0.1:9989，容器内需走 Service DNS）
+            # api → backend 内部调用
             - name: SYSBASE_URL
               value: "http://car-monit-backend:9989"
-            # 禁止启动全量同步（与 systemd 启动参数一致的保守开关）
             - name: SYNC_FULL_SYNC_ENABLED
               value: "false"
           resources:
             requests:
               cpu: "200m"
-              memory: "512Mi"
+              memory: "384Mi"
             limits:
               cpu: "1000m"
               memory: "1024Mi"

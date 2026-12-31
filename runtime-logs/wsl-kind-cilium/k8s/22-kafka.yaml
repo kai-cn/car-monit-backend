@@ -1,0 +1,149 @@
+# @description Kafka 4.4.0（KRaft 单节点，topic device-raw-data 入口）Deployment、PVC 与 Service
+# @author Tencent Hunyuan Hy
+# @date 2027-01-01 04:30:00
+# @usage kubectl apply -f 22-kafka.yaml
+# @dependencies 镜像 apache/kafka:4.4.0 已 kind load
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: car-monit-kafka-data
+  namespace: car-monit
+  labels:
+    app: car-monit-kafka
+spec:
+  accessModes:
+    - ReadWriteOnce
+  storageClassName: standard
+  resources:
+    requests:
+      storage: 5Gi
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: car-monit-kafka
+  namespace: car-monit
+  labels:
+    app: car-monit-kafka
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: car-monit-kafka
+  template:
+    metadata:
+      labels:
+        app: car-monit-kafka
+    spec:
+      terminationGracePeriodSeconds: 30
+      # Kafka 镜像以 appuser(1000) 运行，local-path PVC 先由 root 初始化归属
+      initContainers:
+        - name: pvc-chown
+          image: apache/kafka:4.4.0
+          imagePullPolicy: IfNotPresent
+          securityContext:
+            runAsUser: 0
+          command: ["sh", "-c", "chown -R 1000:1000 /var/lib/kafka/data"]
+          volumeMounts:
+            - name: data
+              mountPath: /var/lib/kafka/data
+      containers:
+        - name: kafka
+          image: apache/kafka:4.4.0
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: kafka
+              containerPort: 9092
+            - name: controller
+              containerPort: 9093
+          env:
+            - name: KAFKA_NODE_ID
+              value: "1"
+            - name: KAFKA_PROCESS_ROLES
+              value: broker,controller
+            - name: KAFKA_LISTENERS
+              value: PLAINTEXT://0.0.0.0:9092,CONTROLLER://0.0.0.0:9093
+            - name: KAFKA_ADVERTISED_LISTENERS
+              value: PLAINTEXT://car-monit-kafka:9092
+            # NOTE: 单 Pod KRaft 控制器与本进程同网络命名空间；Service 在 Pod 未 Ready 前无 Endpoints，
+            # 用 Service DNS 会让 quorum voter 连接失败（NoRouteToHost），必须用回环地址
+            - name: KAFKA_CONTROLLER_QUORUM_VOTERS
+              value: 1@127.0.0.1:9093
+            - name: KAFKA_CONTROLLER_LISTENER_NAMES
+              value: CONTROLLER
+            - name: KAFKA_LISTENER_SECURITY_PROTOCOL_MAP
+              value: CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT
+            - name: KAFKA_INTER_BROKER_LISTENER_NAME
+              value: PLAINTEXT
+            - name: KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR
+              value: "1"
+            - name: KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR
+              value: "1"
+            - name: KAFKA_TRANSACTION_STATE_LOG_MIN_ISR
+              value: "1"
+            - name: KAFKA_AUTO_CREATE_TOPICS_ENABLE
+              value: "true"
+            - name: KAFKA_NUM_PARTITIONS
+              value: "4"
+            - name: KAFKA_LOG_RETENTION_HOURS
+              value: "6"
+            - name: KAFKA_AUTO_FORMAT
+              value: "true"
+            - name: KAFKA_HEAP_OPTS
+              value: -Xms256m -Xmx384m
+            - name: KAFKA_LOG_DIRS
+              value: /var/lib/kafka/data
+            - name: TZ
+              value: Asia/Shanghai
+          volumeMounts:
+            - name: data
+              mountPath: /var/lib/kafka/data
+          resources:
+            requests:
+              cpu: "200m"
+              memory: "384Mi"
+            limits:
+              cpu: "1000m"
+              memory: "900Mi"
+          startupProbe:
+            tcpSocket:
+              port: kafka
+            periodSeconds: 3
+            failureThreshold: 80
+          readinessProbe:
+            tcpSocket:
+              port: kafka
+            periodSeconds: 5
+            failureThreshold: 6
+          livenessProbe:
+            tcpSocket:
+              port: kafka
+            periodSeconds: 20
+            failureThreshold: 6
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: car-monit-kafka-data
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: car-monit-kafka
+  namespace: car-monit
+  labels:
+    app: car-monit-kafka
+spec:
+  type: ClusterIP
+  selector:
+    app: car-monit-kafka
+  ports:
+    - name: kafka
+      port: 9092
+      targetPort: kafka
+      protocol: TCP
+    - name: controller
+      port: 9093
+      targetPort: controller
+      protocol: TCP

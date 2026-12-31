@@ -1,0 +1,73 @@
+# @description Redis 8.2（api/backend 共享缓存，对应原 host 网络 redis-single）Deployment 与 Service
+# @author Tencent Hunyuan Hy
+# @date 2027-01-01 04:30:00
+# @usage kubectl apply -f 21-redis.yaml
+# @dependencies 镜像 redis:8.2 已 kind load
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: car-monit-redis
+  namespace: car-monit
+  labels:
+    app: car-monit-redis
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: car-monit-redis
+  template:
+    metadata:
+      labels:
+        app: car-monit-redis
+    spec:
+      containers:
+        - name: redis
+          image: redis:8.2
+          imagePullPolicy: IfNotPresent
+          args:
+            - redis-server
+            - --appendonly
+            - "no"
+            - --save
+            - ""
+            - --maxmemory
+            - 128mb
+            - --maxmemory-policy
+            - allkeys-lru
+          ports:
+            - name: redis
+              containerPort: 6379
+          resources:
+            requests:
+              cpu: "20m"
+              memory: "32Mi"
+            limits:
+              cpu: "200m"
+              memory: "256Mi"
+          readinessProbe:
+            tcpSocket:
+              port: redis
+            periodSeconds: 5
+            failureThreshold: 3
+          livenessProbe:
+            tcpSocket:
+              port: redis
+            periodSeconds: 20
+            failureThreshold: 6
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: car-monit-redis
+  namespace: car-monit
+  labels:
+    app: car-monit-redis
+spec:
+  type: ClusterIP
+  selector:
+    app: car-monit-redis
+  ports:
+    - name: redis
+      port: 6379
+      targetPort: redis
+      protocol: TCP

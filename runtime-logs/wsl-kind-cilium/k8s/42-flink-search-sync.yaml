@@ -1,0 +1,59 @@
+# @description Flink SearchSyncJob（Kafka outbox 事件 → ES 三表索引）Deployment，复用 flink-tools 镜像的 classpath（tools + search-sync）
+# @author Tencent Hunyuan Hy
+# @date 2027-01-01 04:38:00
+# @usage kubectl apply -f 42-flink-search-sync.yaml
+# @dependencies 镜像 car-monit/flink-tools:kind；Kafka search-sync-v2-* topics；ES car-monit-es:9200；secret car-monit-env
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: car-monit-flink-search-sync
+  namespace: car-monit
+  labels:
+    app: car-monit-flink-search-sync
+spec:
+  replicas: 1
+  revisionHistoryLimit: 2
+  selector:
+    matchLabels:
+      app: car-monit-flink-search-sync
+  template:
+    metadata:
+      labels:
+        app: car-monit-flink-search-sync
+    spec:
+      containers:
+        - name: search-sync
+          image: car-monit/flink-tools:kind
+          imagePullPolicy: IfNotPresent
+          env:
+            - name: PG_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: car-monit-env
+                  key: SPRING_DATASOURCE_DRUID_MASTER_PASSWORD
+          args:
+            - "-cp"
+            - "/app/flink-trail-tools-1.0.0.jar:/app/flink-trail-search-sync-1.0.0.jar"
+            - "com.ruoyi.flink.sync.SearchSyncJob"
+            - "--bootstrap-servers=car-monit-kafka:9092"
+            - "--topics=search-sync-v2-flow,search-sync-v2-fee,search-sync-v2-trail,search-sync-v2-dlq"
+            - "--group=flink-search-sync-kind"
+            - "--es=http://car-monit-es:9200"
+            - "--sink-parallelism=1"
+            - "--jdbc-url=jdbc:postgresql://car-monit-pg18:5433/traffic?currentSchema=jl_data01"
+            - "--jdbc-user=postgres"
+            - "--jdbc-password=$(PG_PASSWORD)"
+            - "--schema=jl_data01"
+          resources:
+            requests:
+              cpu: "100m"
+              memory: "256Mi"
+            limits:
+              cpu: "800m"
+              memory: "900Mi"
+          livenessProbe:
+            exec:
+              command: ["sh", "-c", "ps | grep -v grep | grep -q SearchSyncJob"]
+            initialDelaySeconds: 40
+            periodSeconds: 20
+            failureThreshold: 6

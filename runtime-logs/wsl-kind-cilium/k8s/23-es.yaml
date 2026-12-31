@@ -1,0 +1,93 @@
+# @description Elasticsearch 9.5.7（单节点，关闭安全认证，对应原 host 网络 es9）Deployment 与 Service
+# @author Tencent Hunyuan Hy
+# @date 2027-01-01 04:30:00
+# @usage kubectl apply -f 23-es.yaml（需宿主 vm.max_map_count >= 262144，本机已为 262144）
+# @dependencies 镜像 elasticsearch:9.5.7 已 kind load
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: car-monit-es
+  namespace: car-monit
+  labels:
+    app: car-monit-es
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: car-monit-es
+  template:
+    metadata:
+      labels:
+        app: car-monit-es
+    spec:
+      terminationGracePeriodSeconds: 30
+      securityContext:
+        fsGroup: 1000
+      containers:
+        - name: es
+          image: elasticsearch:9.5.7
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: http
+              containerPort: 9200
+          env:
+            - name: discovery.type
+              value: single-node
+            - name: xpack.security.enabled
+              value: "false"
+            - name: xpack.ml.enabled
+              value: "false"
+            - name: ES_JAVA_OPTS
+              value: -Xms512m -Xmx512m
+            - name: TZ
+              value: Asia/Shanghai
+          volumeMounts:
+            - name: data
+              mountPath: /usr/share/elasticsearch/data
+          resources:
+            requests:
+              cpu: "300m"
+              memory: "768Mi"
+            limits:
+              cpu: "1500m"
+              memory: "1600Mi"
+          startupProbe:
+            httpGet:
+              path: /
+              port: http
+            periodSeconds: 3
+            failureThreshold: 90
+          readinessProbe:
+            httpGet:
+              path: /
+              port: http
+            periodSeconds: 5
+            failureThreshold: 6
+          livenessProbe:
+            httpGet:
+              path: /
+              port: http
+            periodSeconds: 20
+            failureThreshold: 6
+      volumes:
+        - name: data
+          emptyDir: {}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: car-monit-es
+  namespace: car-monit
+  labels:
+    app: car-monit-es
+spec:
+  type: ClusterIP
+  selector:
+    app: car-monit-es
+  ports:
+    - name: http
+      port: 9200
+      targetPort: http
+      protocol: TCP

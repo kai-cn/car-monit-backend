@@ -1,0 +1,87 @@
+# @description Flink TrailPipelineJob（MiniCluster 常驻）Deployment：消费 Kafka device-raw-data → 写入 PG opt3 ODS/锚点/轨迹表 + Outbox
+# @author Tencent Hunyuan Hy
+# @date 2027-01-01 04:36:00
+# @usage kubectl apply -f 40-flink-job.yaml
+# @dependencies 镜像 car-monit/flink-tools:kind；PG opt3 已就绪；Kafka topic device-raw-data 已创建；secret car-monit-env（PG 密码）
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: car-monit-flink-job
+  namespace: car-monit
+  labels:
+    app: car-monit-flink-job
+spec:
+  replicas: 1
+  revisionHistoryLimit: 2
+  selector:
+    matchLabels:
+      app: car-monit-flink-job
+  strategy:
+    type: Recreate
+  template:
+    metadata:
+      labels:
+        app: car-monit-flink-job
+    spec:
+      terminationGracePeriodSeconds: 30
+      containers:
+        - name: flink-job
+          image: car-monit/flink-tools:kind
+          imagePullPolicy: IfNotPresent
+          env:
+            - name: PG_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: car-monit-env
+                  key: SPRING_DATASOURCE_DRUID_MASTER_PASSWORD
+          args:
+            - "-jar"
+            - "/app/flink-trail-tools-1.0.0.jar"
+            - "job"
+            - "--kafka-bootstrap=car-monit-kafka:9092"
+            - "--kafka-topic=device-raw-data"
+            - "--group-id=flink-trail-kind-opt3-v1"
+            - "--startup-mode=earliest"
+            - "--jdbc-url=jdbc:postgresql://car-monit-pg18:5433/traffic?currentSchema=jl_data01&reWriteBatchedInserts=true"
+            - "--jdbc-user=postgres"
+            - "--jdbc-password=$(PG_PASSWORD)"
+            - "--schema=jl_data01"
+            - "--parallelism=2"
+            - "--checkpoint-dir=file:///data/flink-ckpt"
+            - "--job.checkpoint.interval.ms=120000"
+            - "--redis.enabled=true"
+            - "--redis.host=car-monit-redis"
+            - "--redis.port=6379"
+            - "--sink.outbox.enabled=true"
+            - "--sink.raw.archive.enabled=false"
+            - "--jdbc.batch.size=2000"
+            - "--jdbc.flush.interval.ms=2000"
+            - "--sink.raw.native-bulk.enabled=true"
+            - "--sink.raw.native-bulk.chunk-rows=500"
+            - "--sink.raw.predelete.enabled=false"
+            - "--trail.state.cleanup-closed.enabled=true"
+            - "--trail.close.debounce.ms=10000"
+            - "--trail.split.idle-close.ms=30000"
+            - "--trail.publish.idle.ms=45000"
+            - "--trail.publish.interval.ms=45000"
+            - "--trail.dedup.ttl.ms=1800000"
+            - "--sink.trail.sql.chunk.size=500"
+          volumeMounts:
+            - name: flink-data
+              mountPath: /data
+          resources:
+            requests:
+              cpu: "400m"
+              memory: "512Mi"
+            limits:
+              cpu: "2000m"
+              memory: "1100Mi"
+          livenessProbe:
+            exec:
+              command: ["sh", "-c", "ps | grep -v grep | grep -q flink-trail-tools"]
+            initialDelaySeconds: 60
+            periodSeconds: 20
+            failureThreshold: 6
+      volumes:
+        - name: flink-data
+          emptyDir: {}

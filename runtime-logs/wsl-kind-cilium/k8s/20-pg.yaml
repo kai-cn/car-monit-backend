@@ -1,0 +1,135 @@
+# @description PostgreSQL 18（opt3 schema/seed/索引/注释 + carmonit 管理库自动初始化）StatefulSet、PVC 与 Service
+# @author Tencent Hunyuan Hy
+# @date 2027-01-01 04:30:00
+# @usage kubectl apply -f 20-pg.yaml（需先创建 secret car-monit-pg-auth）
+# @dependencies 镜像 car-monit/pg-opt3:kind；secret car-monit-pg-auth key POSTGRES_PASSWORD
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: car-monit-pg18-data
+  namespace: car-monit
+  labels:
+    app: car-monit-pg18
+spec:
+  accessModes:
+    - ReadWriteOnce
+  storageClassName: standard
+  resources:
+    requests:
+      storage: 8Gi
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: car-monit-pg18
+  namespace: car-monit
+  labels:
+    app: car-monit-pg18
+spec:
+  serviceName: car-monit-pg18
+  replicas: 1
+  selector:
+    matchLabels:
+      app: car-monit-pg18
+  template:
+    metadata:
+      labels:
+        app: car-monit-pg18
+    spec:
+      terminationGracePeriodSeconds: 60
+      containers:
+        - name: postgres
+          image: car-monit/pg-opt3:kind
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: pg
+              containerPort: 5433
+          env:
+            - name: POSTGRES_DB
+              value: traffic
+            - name: POSTGRES_USER
+              value: postgres
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: car-monit-pg-auth
+                  key: POSTGRES_PASSWORD
+            - name: PGPORT
+              value: "5433"
+            - name: PGDATA
+              value: /var/lib/postgresql/data/pgdata
+            - name: TZ
+              value: Asia/Shanghai
+          args:
+            - -c
+            - shared_preload_libraries=pg_stat_statements
+            - -c
+            - shared_buffers=512MB
+            - -c
+            - work_mem=16MB
+            - -c
+            - maintenance_work_mem=256MB
+            - -c
+            - effective_cache_size=2GB
+            - -c
+            - max_wal_size=2GB
+            - -c
+            - min_wal_size=256MB
+            - -c
+            - wal_level=logical
+            - -c
+            - max_wal_senders=10
+            - -c
+            - max_replication_slots=10
+            - -c
+            - max_connections=150
+            - -c
+            - synchronous_commit=off
+            - -c
+            - full_page_writes=on
+          volumeMounts:
+            - name: data
+              mountPath: /var/lib/postgresql/data
+          resources:
+            requests:
+              cpu: "200m"
+              memory: "256Mi"
+            limits:
+              cpu: "1500m"
+              memory: "1400Mi"
+          startupProbe:
+            exec:
+              command: ["sh", "-c", "pg_isready -h 127.0.0.1 -p 5433 -U postgres -d traffic"]
+            periodSeconds: 2
+            failureThreshold: 150
+          readinessProbe:
+            exec:
+              command: ["sh", "-c", "pg_isready -h 127.0.0.1 -p 5433 -U postgres -d traffic"]
+            periodSeconds: 5
+            failureThreshold: 3
+          livenessProbe:
+            exec:
+              command: ["sh", "-c", "pg_isready -h 127.0.0.1 -p 5433 -U postgres -d traffic"]
+            periodSeconds: 20
+            failureThreshold: 6
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: car-monit-pg18-data
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: car-monit-pg18
+  namespace: car-monit
+  labels:
+    app: car-monit-pg18
+spec:
+  type: ClusterIP
+  selector:
+    app: car-monit-pg18
+  ports:
+    - name: pg
+      port: 5433
+      targetPort: pg
+      protocol: TCP

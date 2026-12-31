@@ -1,8 +1,8 @@
-# @description car-monit-backend Deployment 与 Service（JDK21 镜像，Postgres/Redis 指向 WSL 宿主 172.19.0.1，api 走 Service DNS）
+# @description car-monit-backend Deployment 与 Service（Jib 构建的 jlink 精简镜像，集群内 PG/Redis，api 走 Service DNS）
 # @author Tencent Hunyuan Hy
-# @date 2027-01-01 01:10:00
+# @date 2027-01-01 04:32:00
 # @usage kubectl apply -f 11-backend.yaml（先创建 secret car-monit-env）
-# @dependencies 镜像 car-monit/backend:<tag> 已 kind load；secret car-monit-env 来自 /srv/env/wsl-prod.env（不落仓库）
+# @dependencies 镜像 car-monit/backend:jib-07fc087a 已 kind load；secret car-monit-env 来自 /srv/env/wsl-prod.env（不落仓库）
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -29,7 +29,7 @@ spec:
       terminationGracePeriodSeconds: 30
       containers:
         - name: backend
-          image: car-monit/backend:kind-07fc087a
+          image: car-monit/backend:jib-07fc087a
           imagePullPolicy: IfNotPresent
           ports:
             - name: http
@@ -38,27 +38,26 @@ spec:
             - secretRef:
                 name: car-monit-env
           env:
-            # 宿主 Postgres18(5433) / Redis(6379) 绑定在 WSL 0.0.0.0，kind 网桥网关 172.19.0.1 可直达
+            # 集群内 PostgreSQL opt3 服务（schema carmonit）
             - name: SPRING_DATASOURCE_DRUID_MASTER_URL
-              value: "jdbc:postgresql://172.19.0.1:5433/traffic?currentSchema=carmonit&stringtype=unspecified&ApplicationName=carmonit-backend"
+              value: "jdbc:postgresql://car-monit-pg18:5433/traffic?currentSchema=carmonit&stringtype=unspecified&ApplicationName=carmonit-backend"
             - name: REDIS_HOST
-              value: "172.19.0.1"
+              value: "car-monit-redis"
             - name: REDIS_PORT
               value: "6379"
-            # backend → api 内部调用（原 systemd 用 127.0.0.1:9902）
+            # backend → api 内部调用
             - name: VEHICLE_MONITOR_BASE_URL
               value: "http://car-monit-api:9902"
-            # logback.xml 默认 ${LOG_PATH:-/home/ruoyi/logs}，容器内无该目录会导致启动失败
+            # logback.xml 默认 ${LOG_PATH:-/home/ruoyi/logs}；Jib 最小镜像仅 /tmp 可写
             - name: LOG_PATH
-              value: "/app/logs"
+              value: "/tmp"
           resources:
             requests:
               cpu: "200m"
-              memory: "512Mi"
+              memory: "384Mi"
             limits:
               cpu: "1000m"
               memory: "1024Mi"
-          # /captchaImage 为 RuoYi 放行的 GET 探针端点（返回 200 JSON）
           startupProbe:
             httpGet:
               path: /captchaImage

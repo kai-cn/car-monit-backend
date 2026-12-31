@@ -8,6 +8,8 @@
 
 # car-monit api/backend 在 Kind 集群中的部署方案
 
+> **2027-01-01 更新**：全栈服务（PG18 opt3/Redis/Kafka/ES/front/api/backend/Flink job/OutboxRelay/SearchSync/模拟器）已全部迁移进 Kind 并完成 opt3 1 万轨迹全链路实测，见同目录 `../OPT3-FULLCHAIN-KIND.md` 与最终清单 `20-pg.yaml`~`43-simulator-job.yaml`、脚本 `37`~`51`；本文档保留为最初中间件复用宿主方案（已被上者取代）。
+
 ## 1. 目标与架构
 
 - 集群：`kind-cilium-lab`（Cilium 1.20.6，kubeProxyReplacement=true），命名空间 `car-monit`。

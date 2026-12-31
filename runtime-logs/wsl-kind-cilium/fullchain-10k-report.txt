@@ -1,0 +1,76 @@
+===== opt3 full-chain 10k verification 2027-01-01 02:33:19 =====
+
+## 1. Kafka consumer lag & PG quality
+kafka partitions(cur/end/lag):
+PASS kafka lag=0 | lag=0
+trail_total=10008 distinct_cid=10008 dup_cid_groups=0 v1=9729 anchors=10008 anchor_join_hit=10008 bin_nonempty=10008 points(sum/avg/min-max)=141232/14.1/4-71 trail_types=0:8016,1:1992
+PASS trail count ≈ 1万 | total=10008
+PASS distinct cid == total & dup=0 | distinct=10008 dup=0
+PASS v1 ratio >= 95% | v1=9729/10008 = 97%
+PASS anchors match trail cid | anchors=10008 join=10008
+PASS trailpoints_bin all non-empty | bin=10008/10008
+version dist: 1:9729,2:275,3:4
+patch reasons: LATE_POINT:283
+ODS rows:
+  ods_rt_szdn_snapshot_flow_addcode = 43744
+  ods_lwzxsfsj_fee_records_01 = 38938
+  ods_lwzxsfsj_fee_station_enter_01 = 10008
+  ods_lwzxsfsj_fee_station_exit_01 = 10008
+  ods_rt_szdn_snapshot_flow_stationcapture_addcode = 20016
+  ods_rt_szdn_snapshot_flow_provcapture_addcode = 14357
+  ods_szdn_province_border_vehicle_weight_newstructure = 3857
+
+## 2. Outbox -> Kafka -> SearchSync -> ES
+outbox total=10291 sent=10291 pending=0 retry>0=0
+PASS outbox all SENT | sent=10291/10291 pending=0 retry=0
+PASS ES trail docs == PG trails | es=10008 pg=10008
+ES indices:
+yellow trail-fitting-v2-202701 1 1 10008 283
+PASS ES sample doc matches PG | cid=799ec140ebe61f9428f6914ce3b830a4 found=True es_plate=鄂EFX75T pg_plate=鄂EFX75T
+
+## 3. API internal endpoints (api:19902)
+PASS external /base/** no token -> 200 (TRAFFIC_AUTH_ENABLED=false) | http=200
+PASS internal no token -> 403 | http=403
+PASS api internal feerecords list 200 | http=200 code=200 total=38938
+PASS api internal snapshotflow list 200 | http=200 code=200 total=43744
+PASS api internal fitting list 200 | http=200 code=200 total=10008
+PASS api fitting detail(cid) 200 | http=200 code=200 cid=799ec140ebe61f9428f6914ce3b830a4
+PASS pointUuid回查 data non-null | http=200 pointUuid=01a2ccd5-1ac6-7a7f-8f9f-5dfcf6687bc5 code=200 stateType=GantryCapture
+
+## 4. Backend login + query + front proxy
+PASS backend captcha+login 200 | http=200 code=200 token_len=184
+PASS backend fitting list 200 | http=200 total=10008 rows=10
+PASS backend fitting detail(cid) 200 | http=200 code=200 cid=799ec140ebe61f9428f6914ce3b830a4
+PASS backend snapshotflow list 200 | http=200 code=200 total=11282 db=43744
+PASS front / 200 | http=200 bytes=6671
+PASS front /prod-api fitting list 200 | http=200 code=200 total=10008
+PASS front /prod-api getInfo 200 | http=200 code=200 user=admin
+Windows localhost:18080 => HTTP=200
+
+## 5. logs errors summary
+flink-job ERROR lines: 0
+outbox-relay ERROR lines (non-telemetry): 0
+search-sync ERROR lines: 0
+api ERROR lines: 0
+backend ERROR lines: 0
+
+## SUMMARY pass=23 fail=0
+
+## pods
+NAME                                           READY   STATUS      RESTARTS   AGE     IP            NODE                 NOMINATED NODE   READINESS GATES
+car-monit-api-d7bc8d64f-p4r98                  1/1     Running     0          19m     10.42.2.40    cilium-lab-worker    <none>           <none>
+car-monit-backend-7487f55d4b-zd897             1/1     Running     0          19m     10.42.2.94    cilium-lab-worker    <none>           <none>
+car-monit-es-bc8654bf5-qjrw5                   1/1     Running     0          35m     10.42.1.138   cilium-lab-worker2   <none>           <none>
+car-monit-flink-cdc-67b58cdb4d-8nvhk           1/1     Running     0          18m     10.42.2.31    cilium-lab-worker    <none>           <none>
+car-monit-flink-job-5cf587678f-5xng8           1/1     Running     0          20m     10.42.1.175   cilium-lab-worker2   <none>           <none>
+car-monit-flink-search-sync-74457476fd-5h4p6   1/1     Running     0          18m     10.42.2.49    cilium-lab-worker    <none>           <none>
+car-monit-front-6485dc86c5-bdrqs               1/1     Running     0          20m     10.42.1.176   cilium-lab-worker2   <none>           <none>
+car-monit-front-6485dc86c5-lmd7t               1/1     Running     0          20m     10.42.2.137   cilium-lab-worker    <none>           <none>
+car-monit-kafka-8556c4bf74-bxbmw               1/1     Running     0          29m     10.42.2.82    cilium-lab-worker    <none>           <none>
+car-monit-pg18-0                               1/1     Running     0          35m     10.42.1.29    cilium-lab-worker2   <none>           <none>
+car-monit-redis-86f6b9958-w5w9d                1/1     Running     0          35m     10.42.2.90    cilium-lab-worker    <none>           <none>
+car-monit-simulator-10k-lj5f7                  0/1     Completed   0          7m46s   10.42.1.108   cilium-lab-worker2   <none>           <none>
+
+               total        used        free      shared  buff/cache   available
+Mem:            11Gi       6.8Gi       151Mi       183Mi       5.1Gi       4.9Gi
+Swap:          4.0Gi       117Mi       3.9Gi

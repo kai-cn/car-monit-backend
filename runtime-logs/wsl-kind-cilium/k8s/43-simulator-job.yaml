@@ -1,0 +1,61 @@
+# @description 造数模拟器 produce 模式 Job：按业务节拍向 Kafka device-raw-data 产出 1 万条轨迹（约 33 万逻辑事件）
+# @author Tencent Hunyuan Hy
+# @date 2027-01-01 04:40:00
+# @usage kubectl apply -f 43-simulator-job.yaml（重复执行前先删除同名 Job）
+# @dependencies 镜像 car-monit/flink-simulator:kind；PG opt3 字典基础表（路径/门架/收费站）已初始化；Kafka topic 已创建
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: car-monit-simulator-10k
+  namespace: car-monit
+  labels:
+    app: car-monit-simulator-10k
+spec:
+  backoffLimit: 0
+  activeDeadlineSeconds: 900
+  ttlSecondsAfterFinished: 3600
+  template:
+    metadata:
+      labels:
+        app: car-monit-simulator-10k
+    spec:
+      restartPolicy: Never
+      containers:
+        - name: simulator
+          image: car-monit/flink-simulator:kind
+          imagePullPolicy: IfNotPresent
+          env:
+            - name: PG_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: car-monit-env
+                  key: SPRING_DATASOURCE_DRUID_MASTER_PASSWORD
+          args:
+            - "-jar"
+            - "/app/flink-trail-simulator-1.0.0.jar"
+            - "--mode=produce"
+            - "--bootstrap=car-monit-kafka:9092"
+            - "--topic=device-raw-data"
+            - "--network-source=db"
+            - "--jdbc-url=jdbc:postgresql://car-monit-pg18:5433/traffic"
+            - "--jdbc-user=postgres"
+            - "--jdbc-password=$(PG_PASSWORD)"
+            - "--schema=jl_data01"
+            - "--trips=10000"
+            - "--rate=200"
+            - "--duration=900"
+            - "--time-scale=600"
+            - "--start=2026-12-31T16:00:00Z"
+            - "--dup-rate=0.02"
+            - "--late-rate=0"
+            - "--drain-seconds=180"
+            - "--vehicle-pool=20000"
+            - "--seed=20270101"
+            - "--metrics-csv=/tmp/produce_10k_metrics.csv"
+          resources:
+            requests:
+              cpu: "200m"
+              memory: "256Mi"
+            limits:
+              cpu: "1000m"
+              memory: "700Mi"

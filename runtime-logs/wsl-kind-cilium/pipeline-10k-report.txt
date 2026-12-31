@@ -1,0 +1,90 @@
+===== opt3 10k pipeline verification 2027-01-01 02:27:08 =====
+[poll 1] group=flink-trail-kind-opt3-v1 current=0 end=0 lag=0
+[poll 2] group=flink-trail-kind-opt3-v1 current=0 end=0 lag=0
+[poll 3] group=flink-trail-kind-opt3-v1 current=0 end=0 lag=0
+[poll 4] group=flink-trail-kind-opt3-v1 current=0 end=0 lag=0
+[poll 5] group=flink-trail-kind-opt3-v1 current=0 end=0 lag=0
+[poll 6] group=flink-trail-kind-opt3-v1 current=0 end=0 lag=0
+[poll 7] group=flink-trail-kind-opt3-v1 current=0 end=0 lag=0
+[poll 8] group=flink-trail-kind-opt3-v1 current=0 end=0 lag=0
+[poll 9] group=flink-trail-kind-opt3-v1 current=0 end=0 lag=0
+[poll 10] group=flink-trail-kind-opt3-v1 current=0 end=0 lag=0
+[poll 11] group=flink-trail-kind-opt3-v1 current=0 end=0 lag=0
+[poll 12] group=flink-trail-kind-opt3-v1 current=0 end=0 lag=0
+[poll 13] group=flink-trail-kind-opt3-v1 current=0 end=0 lag=0
+[poll 14] group=flink-trail-kind-opt3-v1 current=0 end=0 lag=0
+[poll 15] group=flink-trail-kind-opt3-v1 current=0 end=0 lag=0
+[poll 16] group=flink-trail-kind-opt3-v1 current=0 end=0 lag=0
+[poll 17] group=flink-trail-kind-opt3-v1 current=0 end=0 lag=0
+[poll 18] group=flink-trail-kind-opt3-v1 current=0 end=0 lag=0
+[poll 19] group=flink-trail-kind-opt3-v1 current=0 end=0 lag=0
+[poll 20] group=flink-trail-kind-opt3-v1 current=0 end=0 lag=0
+[poll 21] group=flink-trail-kind-opt3-v1 current=0 end=0 lag=0
+[poll 22] group=flink-trail-kind-opt3-v1 current=0 end=0 lag=0
+[poll 23] group=flink-trail-kind-opt3-v1 current=0 end=0 lag=0
+[poll 24] group=flink-trail-kind-opt3-v1 current=0 end=0 lag=0
+
+== kafka consumer group detail ==
+
+GROUP                    TOPIC           PARTITION  CURRENT-OFFSET  LOG-END-OFFSET  LAG             CONSUMER-ID     HOST            CLIENT-ID
+flink-trail-kind-opt3-v1 device-raw-data 0          36772           36772           0               -               -               -
+flink-trail-kind-opt3-v1 device-raw-data 1          35947           35947           0               -               -               -
+flink-trail-kind-opt3-v1 device-raw-data 2          35919           35919           0               -               -               -
+flink-trail-kind-opt3-v1 device-raw-data 3          35479           35479           0               -               -               -
+
+== PG opt3 tables & key rows ==
+ERROR:  relation "jl_data01.ods_rt_gantry_vehicle_flow" does not exist
+LINE 7: ...elect 'ods_rt_gantry_vehicle_flow', count(*) from jl_data01....
+                                                             ^
+command terminated with exit code 1
+
+== zdata_trail_fitting columns ==
+big_id|bigint
+entime|timestamp without time zone
+extime|timestamp without time zone
+en_station_id|smallint
+ex_station_id|smallint
+en_lane_id|smallint
+ex_lane_id|smallint
+en_axle_count|smallint
+en_vehicle_class|smallint
+ex_vehicle_class|smallint
+en_vehicle_type|smallint
+ex_vehicle_type|smallint
+en_weight|integer
+ex_weight|integer
+trail_type|smallint
+point_count|smallint
+plate|character varying
+trailpoints_bin|bytea
+cid|uuid
+version_no|smallint
+updated_at|timestamp without time zone
+
+== version distribution ==
+1|9729|9729
+2|275|275
+3|4|4
+duplicate cid groups:
+0
+patch types:
+ERROR:  column "patch_type" does not exist
+LINE 1: select patch_type, count(*) from jl_data01.zdata_trail_fitti...
+               ^
+command terminated with exit code 1
+
+== outbox status ==
+1|10291
+
+== ES indices ==
+health status index                   uuid                   pri rep docs.count docs.deleted store.size pri.store.size dataset.size
+yellow open   trail-fitting-v2-202701 fhQUI2XGRNSKRPJ1uFg0rw   1   1      10008          283      5.4mb          5.4mb        5.4mb
+
+== flink job errors sample ==
+== cdc logs errors sample ==
+      8 Exception: The node does not support GET_TELEMETRY_SUBSCRIPTIONS
+== search-sync errors sample ==
+
+               total        used        free      shared  buff/cache   available
+Mem:            11Gi       6.8Gi       178Mi       182Mi       5.1Gi       4.9Gi
+Swap:          4.0Gi       117Mi       3.9Gi
