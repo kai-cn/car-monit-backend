@@ -93,3 +93,12 @@ Windows 侧 `127.0.0.1` 直达，不需要在 Windows 再装一套：
   大批量导入前先 `docker stop kafka4.0 es7`。
 - 完整清单与操作方式：`car-monit-api/docs/flink/07-WSL环境与服务清单.md`；
   服务盘点与优化方案：本仓库 `docs/wsl-stateful-services-optimization.md`。
+
+## 最新交接：2026-12-29~31 会话（sessionId 90b31f87e6ab456ea6ff5ad2e7a7d2ad）
+
+详见当日日志 [`2026-12-29.md`](2026-12-29.md)：
+
+- backend 升级 JDK21 / Spring Boot 4.1.2，与 api 对齐全部共用中间件版本；清理 ES/Kafka/CDC/ShardingSphere/全量同步等数据面后 `ruoyi-admin.jar` 161.72MB→110.93MB（-31.4%）。
+- 单一本地仓库改为 Windows `D:\work\IdeaProjects\car-monit-{backend-new,api}`（WSL 旧仓库已删）；`runtime-logs` 统一到 backend 仓库并建 junction；构建/运行/日志迁至 WSL ext4 `/srv/car-monit/{build,runtime,logs}`；新增 Flink/Lakehouse WSL 构建部署脚本与文档。
+- legacy 种子对比：以 J 为主补入 C 独有 32 门架 + 6 收费站（`000_legacy_seed_merge_c.sql` / 新模型 `008_seed_merge_newmodel_sync.sql`）；`zdata_trail_fitting.trailpoints` 格式一致、`zdata_trail_tracks.trail_points` 版本不一致；J `ods_szdn_service` 完整覆盖 C `dwd_lczt_fwqjcxx`。
+- 最新 legacy 导出：api `docs/jl_data01-2026-12-29.sql`（29 表/157 INSERT/14,171 行，含补入 `zdata_trail_unfitting` 1000 行）、backend `docs/sql/carmonitdb-2026-12-29.7z`；历史基准 `docs/jl_data01-26-02-11.sql`、`docs/jl_data01-26-11-30.sql`；均已推送（api `aa78f2dd`、backend `2bc42f8a`）。
