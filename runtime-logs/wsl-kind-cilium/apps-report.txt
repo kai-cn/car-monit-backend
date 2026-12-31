@@ -1,0 +1,71 @@
+===== car-monit api/backend Kind deployment verification 2027-01-01 01:18:22 =====
+
+## pods/deploy/svc/endpoints
+NAME                                READY   UP-TO-DATE   AVAILABLE   AGE    CONTAINERS   IMAGES                            SELECTOR
+deployment.apps/car-monit-api       1/1     1            1           7m6s   api          car-monit/api:kind-80ecb43b       app=car-monit-api
+deployment.apps/car-monit-backend   1/1     1            1           7m6s   backend      car-monit/backend:kind-07fc087a   app=car-monit-backend
+
+NAME                                     READY   STATUS    RESTARTS   AGE    IP           NODE                 NOMINATED NODE   READINESS GATES
+pod/car-monit-api-c9bfcbcb5-bmlxb        1/1     Running   0          7m6s   10.42.2.33   cilium-lab-worker    <none>           <none>
+pod/car-monit-backend-6fbdb86f6b-fxc62   1/1     Running   0          56s    10.42.1.44   cilium-lab-worker2   <none>           <none>
+
+NAME                        TYPE        CLUSTER-IP     EXTERNAL-IP   PORT(S)    AGE    SELECTOR
+service/car-monit-api       ClusterIP   10.43.66.172   <none>        9902/TCP   7m6s   app=car-monit-api
+service/car-monit-backend   ClusterIP   10.43.247.49   <none>        9989/TCP   7m6s   app=car-monit-backend
+
+NAME                          ENDPOINTS         AGE
+endpoints/car-monit-api       10.42.2.33:9902   7m6s
+endpoints/car-monit-backend   10.42.1.44:9989   7m6s
+
+## pod images & env sources
+car-monit-api-c9bfcbcb5-bmlxb image=car-monit/api:kind-80ecb43b node=cilium-lab-worker
+car-monit-backend-6fbdb86f6b-fxc62 image=car-monit/backend:kind-07fc087a node=cilium-lab-worker2
+
+## cross-service ClusterIP/DNS test (from inside pods, bash /dev/tcp)
+--- api pod -> backend:9989 /captchaImage
+HTTP/1.1 200 
+Vary: Origin
+Vary: Access-Control-Request-Method
+
+--- backend pod -> api:9902 /base/vehicleweight/list (first bytes)
+HTTP/1.1 200 
+X-Content-Type-Options: nosniff
+X-XSS-Protection: 0
+
+## api startup & errors
+api error classes:
+     31 ERROR: operator does not exist: character varying = smallint
+     16 ExceptionTranslator.java:111)
+     16 ExceptionTranslationInterceptor.java:135)
+      8 ExceptionTranslator.java:95)
+      8 ExceptionTranslator.java:134)
+      8 ExceptionTranslator.java:102)
+      8 Exception: 
+      1 ERROR[0;39m [36mdruid.sql.Statement:157[0;39m - {conn-10002, pstmt-20022} execute error. SELECT
+
+## backend startup & errors
+01:17:59.887 [main] INFO  [] c.r.RuoYiApplication - Started RuoYiApplication in 29.207 seconds (process running for 32.327)
+backend error classes:
+
+## smoke via port-forward
+api  /base/vehicleweight/list => HTTP=200 code=200 total=5000 rows=10 msg=查询成功
+backend /captchaImage => HTTP=200 {"msg":"操作成功","img":"/9j/4AAQSkZJRgABAgAAAQABAAD/2wB
+backend /getInfo => HTTP=200 {"msg":"请求访问：/getInfo，认证失败，无法访问系统资源","code":401}
+Windows->api(19902) /base/vehicleweight/list => HTTP=200
+Windows->backend(19989) /captchaImage => HTTP=200
+
+## DB (cmt-pg18) connections by app_name
+carmonit-backend|172.19.0.2|idle|5
+PostgreSQL JDBC Driver|172.19.0.3|idle|5
+psql||active|1
+
+## Redis clients by client addr
+      2 127.0.0.1
+      2 172.19.0.1
+      1 172.19.0.2
+      1 172.19.0.3
+
+## memory
+               total        used        free      shared  buff/cache   available
+Mem:            11Gi       5.6Gi       144Mi       166Mi       6.3Gi       6.1Gi
+Swap:          4.0Gi        91Mi       3.9Gi

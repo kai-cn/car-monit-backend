@@ -1,0 +1,11 @@
+# @description car-monit 应用命名空间
+# @author Tencent Hunyuan Hy
+# @date 2027-01-01 01:10:00
+# @usage kubectl apply -f 00-namespace.yaml
+# @dependencies 无
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: car-monit
+  labels:
+    app.kubernetes.io/part-of: car-monit
