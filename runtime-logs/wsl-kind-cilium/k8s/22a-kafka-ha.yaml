@@ -1,0 +1,161 @@
+# @description Kafka 4.4.0 生产高可用（KRaft 3 节点 combined controller+broker，副本因子 3 / min.insync.replicas 2 / acks=all / unclean leader election 关闭，每节点 3Gi PVC）
+# @author Tencent Hunyuan Hy
+# @date 2027-01-02 05:00:00
+# @usage kubectl apply -f 22a-kafka-ha.yaml；模式切换使用脚本 144-kafka-mode.sh ha|single（自动切换 Service car-monit-kafka 选择器）
+# @dependencies 镜像 apache/kafka:4.4.0 已 kind load 至三节点
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: kafka-ha-scripts
+  namespace: car-monit
+  labels:
+    app: car-monit-kafka-ha
+data:
+  kafka-start.sh: |
+    #!/bin/sh
+    # KRaft 3 节点启动脚本：按 StatefulSet 序号生成 node.id / 节点 FQDN / 三节点 quorum voters
+    set -eu
+    ORDINAL=${HOSTNAME##*-}
+    export KAFKA_NODE_ID=$((ORDINAL + 1))
+    HOST="${HOSTNAME}.kafka-ha-headless.car-monit.svc.cluster.local"
+    export KAFKA_PROCESS_ROLES=broker,controller
+    export KAFKA_LISTENERS=PLAINTEXT://0.0.0.0:9092,CONTROLLER://0.0.0.0:9093
+    export KAFKA_ADVERTISED_LISTENERS="PLAINTEXT://${HOST}:9092"
+    export KAFKA_CONTROLLER_LISTENER_NAMES=CONTROLLER
+    export KAFKA_LISTENER_SECURITY_PROTOCOL_MAP=CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT
+    export KAFKA_INTER_BROKER_LISTENER_NAME=PLAINTEXT
+    export KAFKA_CONTROLLER_QUORUM_VOTERS="1@kafka-ha-0.kafka-ha-headless.car-monit.svc.cluster.local:9093,2@kafka-ha-1.kafka-ha-headless.car-monit.svc.cluster.local:9093,3@kafka-ha-2.kafka-ha-headless.car-monit.svc.cluster.local:9093"
+    export KAFKA_DEFAULT_REPLICATION_FACTOR=3
+    export KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR=3
+    export KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR=3
+    export KAFKA_TRANSACTION_STATE_LOG_MIN_ISR=2
+    export KAFKA_MIN_INSYNC_REPLICAS=2
+    export KAFKA_UNCLEAN_LEADER_ELECTION_ENABLE=false
+    export KAFKA_AUTO_CREATE_TOPICS_ENABLE=true
+    export KAFKA_NUM_PARTITIONS=4
+    export KAFKA_LOG_RETENTION_HOURS=6
+    export KAFKA_AUTO_FORMAT=true
+    export KAFKA_LOG_DIRS=/var/lib/kafka/data
+    export KAFKA_HEAP_OPTS="-Xms256m -Xmx384m"
+    export TZ=Asia/Shanghai
+    exec /etc/kafka/docker/run
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: kafka-ha-headless
+  namespace: car-monit
+  labels:
+    app: car-monit-kafka-ha
+spec:
+  clusterIP: None
+  publishNotReadyAddresses: true
+  selector:
+    app: car-monit-kafka-ha
+  ports:
+    - name: kafka
+      port: 9092
+      targetPort: kafka
+    - name: controller
+      port: 9093
+      targetPort: controller
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: kafka-ha
+  namespace: car-monit
+  labels:
+    app: car-monit-kafka-ha
+spec:
+  serviceName: kafka-ha-headless
+  replicas: 3
+  podManagementPolicy: Parallel
+  revisionHistoryLimit: 2
+  selector:
+    matchLabels:
+      app: car-monit-kafka-ha
+  template:
+    metadata:
+      labels:
+        app: car-monit-kafka-ha
+    spec:
+      automountServiceAccountToken: false
+      terminationGracePeriodSeconds: 30
+      affinity:
+        podAntiAffinity:
+          preferredDuringSchedulingIgnoredDuringExecution:
+            - weight: 100
+              podAffinityTerm:
+                labelSelector:
+                  matchLabels:
+                    app: car-monit-kafka-ha
+                topologyKey: kubernetes.io/hostname
+      initContainers:
+        - name: pvc-chown
+          image: apache/kafka:4.4.0
+          imagePullPolicy: IfNotPresent
+          securityContext:
+            runAsUser: 0
+          command: ["sh", "-c", "chown -R 1000:1000 /var/lib/kafka/data"]
+          volumeMounts:
+            - name: data
+              mountPath: /var/lib/kafka/data
+      containers:
+        - name: kafka
+          image: apache/kafka:4.4.0
+          imagePullPolicy: IfNotPresent
+          command: ["/scripts/kafka-start.sh"]
+          env:
+            # 固定 22 字符 cluster id（KRaft 格式化使用，所有节点必须一致）
+            - name: CLUSTER_ID
+              value: MkU3OEVBNTcwNTJENDM2Qk
+          ports:
+            - name: kafka
+              containerPort: 9092
+            - name: controller
+              containerPort: 9093
+          volumeMounts:
+            - name: data
+              mountPath: /var/lib/kafka/data
+            - name: scripts
+              mountPath: /scripts
+              readOnly: true
+          resources:
+            requests:
+              cpu: "150m"
+              memory: "384Mi"
+            limits:
+              cpu: "800m"
+              memory: "640Mi"
+          startupProbe:
+            tcpSocket:
+              port: kafka
+            periodSeconds: 5
+            failureThreshold: 60
+          readinessProbe:
+            tcpSocket:
+              port: kafka
+            periodSeconds: 5
+            failureThreshold: 6
+          livenessProbe:
+            tcpSocket:
+              port: kafka
+            periodSeconds: 20
+            failureThreshold: 6
+      volumes:
+        - name: scripts
+          configMap:
+            name: kafka-ha-scripts
+            defaultMode: 0755
+  volumeClaimTemplates:
+    - metadata:
+        name: data
+        labels:
+          app: car-monit-kafka-ha
+      spec:
+        accessModes: ["ReadWriteOnce"]
+        storageClassName: standard
+        resources:
+          requests:
+            storage: 3Gi

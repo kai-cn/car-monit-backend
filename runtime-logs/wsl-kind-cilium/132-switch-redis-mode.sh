@@ -28,6 +28,8 @@ if [ "$MODE" = "cluster" ]; then
     --from-literal=SPRING_DATA_REDIS_CLUSTER_NODES="$NODES" \
     --from-literal=TRAIL_REDIS_CLUSTER_NODES="$NODES" \
     --from-literal=TRAIL_REDIS_ENABLED=true \
+    --from-literal=SPRING_DATA_REDIS_SSL_ENABLED=true \
+    --from-literal=TRAIL_REDIS_SSL_ENABLED=true \
     --dry-run=client -o yaml | kubectl --context "$CTX" -n "$NS" apply -f - 2>&1
   echo "--- start cluster, stop sentinel/ha/single ---"
   kubectl --context "$CTX" apply -f "$BASE/k8s/21c-redis-cluster.yaml" >/dev/null 2>&1
@@ -39,7 +41,7 @@ if [ "$MODE" = "cluster" ]; then
   # 集群从 0 副本恢复时 Pod IP 变化、nodes.conf 仍是旧 IP：全互为 CLUSTER MEET 刷新地址，等待 cluster_state=ok
   bash "$BASE/136-repair-cluster-meet.sh" >/tmp/redis-cluster-meet.log 2>&1 || true
   sleep 4
-  echo "cluster_state=$(kubectl --context "$CTX" -n "$NS" exec redis-cluster-0 -- sh -c 'REDISCLI_AUTH=$REDIS_PASSWORD redis-cli --raw CLUSTER INFO' 2>/dev/null | tr -d '\r' | grep ^cluster_state:)"
+  echo "cluster_state=$(kubectl --context "$CTX" -n "$NS" exec redis-cluster-0 -- sh -c 'REDISCLI_AUTH=$REDIS_PASSWORD redis-cli --tls --cacert /tls/ca.crt --raw CLUSTER INFO' 2>/dev/null | tr -d '\r' | grep ^cluster_state:)"
 else
   kubectl --context "$CTX" -n "$NS" create configmap redis-client-config \
     --from-literal=SPRING_DATA_REDIS_HOST=car-monit-redis \
@@ -58,7 +60,7 @@ else
 fi
 
 echo "===== 3. kind load & apply updated app manifests ====="
-for img in car-monit/api:jib-cb69a3ff car-monit/flink-tools:kind-cluster; do
+for img in car-monit/api:jib-cb69a3ff car-monit/flink-tools:kind-ha; do
   if ! docker image inspect "$img" >/dev/null 2>&1; then echo "MISSING host image $img"; exit 1; fi
   kind load docker-image "$img" --name cilium-lab 2>&1 | tail -1
 done
@@ -85,7 +87,7 @@ sleep 6
 echo -n "backend_captcha="; curl -s -m 10 -o /tmp/sw_cap.json -w '%{http_code}\n' http://127.0.0.1:19989/captchaImage
 UUID=$(python3 -c "import json;print(json.load(open('/tmp/sw_cap.json')).get('uuid',''))" 2>/dev/null)
 if [ "$MODE" = "cluster" ]; then
-  RAW=$(kubectl --context "$CTX" -n "$NS" exec redis-cluster-0 -- sh -c "REDISCLI_AUTH=\$REDIS_PASSWORD redis-cli -c --raw GET captcha_codes:$UUID" 2>/dev/null | tr -d '\r')
+  RAW=$(kubectl --context "$CTX" -n "$NS" exec redis-cluster-0 -- sh -c "REDISCLI_AUTH=\$REDIS_PASSWORD redis-cli --tls --cacert /tls/ca.crt -c --raw GET captcha_codes:$UUID" 2>/dev/null | tr -d '\r')
 else
   RAW=$(kubectl --context "$CTX" -n "$NS" exec deploy/car-monit-redis -- sh -c "REDISCLI_AUTH=\$REDIS_PASSWORD redis-cli --raw GET captcha_codes:$UUID" 2>/dev/null | tr -d '\r')
 fi

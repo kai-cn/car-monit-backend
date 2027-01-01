@@ -1,8 +1,8 @@
-# @description Redis 8.2 Cluster 生产模式（6 节点：3 主 3 从，哈希槽自动分片 + 副本自动故障转移，AOF everysec + RDB + 每节点 2Gi PVC + requirepass 认证）
+# @description Redis 8.2 Cluster 生产模式（6 节点：3 主 3 从，TLS 传输加密 + 主机名端点 cluster-preferred-endpoint-type hostname + requirepass 认证 + AOF/RDB + 每节点 2Gi PVC + volatile-lru）
 # @author Tencent Hunyuan Hy
-# @date 2027-01-02 02:25:00
-# @usage 先确保 secret redis-auth 已创建（password 键），再 kubectl apply -f 21c-redis-cluster.yaml；随后由脚本 131 执行 cluster create 建环
-# @dependencies 镜像 redis:8.2 已 kind load 至三节点；secret redis-auth（REDIS_PASSWORD）；local-path storageClass
+# @date 2027-01-02 06:20:00
+# @usage 先由 152-gen-redis-tls.sh 生成 Secret redis-tls / redis-tls-client 与 redis-auth，再 apply；建环见 153-bootstrap-tls-cluster.sh
+# @dependencies 镜像 redis:8.2 已 kind load；Secret redis-auth(password)、redis-tls(ca.crt/redis.crt/redis.key)；local-path storageClass
 apiVersion: v1
 kind: ConfigMap
 metadata:
@@ -13,16 +13,27 @@ metadata:
 data:
   cluster-start.sh: |
     #!/bin/sh
-    # Redis Cluster 节点启动脚本：pod 内网络自动计算 announce IP，密码来自 redis-auth Secret
+    # Redis Cluster 节点启动脚本：TLS（redis-cli/tls-port 6379）+ 主机名端点（Pod FQDN）解决 Pod IP 变化问题
     set -u
+    MY_HOST=$(hostname)
     MY_IP=$(hostname -i | awk '{print $1}')
+    MY_FQDN="${MY_HOST}.redis-cluster-headless.car-monit.svc.cluster.local"
     exec redis-server \
-      --port 6379 \
+      --port 0 \
+      --tls-port 6379 \
+      --tls-cert-file /tls/redis.crt \
+      --tls-key-file /tls/redis.key \
+      --tls-ca-cert-file /tls/ca.crt \
+      --tls-auth-clients no \
+      --tls-cluster yes \
+      --tls-replication yes \
       --cluster-enabled yes \
       --cluster-config-file /data/nodes.conf \
       --cluster-node-timeout 5000 \
       --cluster-require-full-coverage no \
       --cluster-announce-ip "$MY_IP" \
+      --cluster-announce-hostname "$MY_FQDN" \
+      --cluster-preferred-endpoint-type hostname \
       --cluster-announce-port 6379 \
       --cluster-announce-bus-port 16379 \
       --appendonly yes --appendfsync everysec \
@@ -106,6 +117,9 @@ spec:
             - name: scripts
               mountPath: /scripts
               readOnly: true
+            - name: tls
+              mountPath: /tls
+              readOnly: true
           resources:
             requests:
               cpu: "50m"
@@ -115,12 +129,12 @@ spec:
               memory: "640Mi"
           startupProbe:
             exec:
-              command: ["sh", "-c", "redis-cli --no-auth-warning -a \"$REDIS_PASSWORD\" ping | grep -q PONG"]
+              command: ["sh", "-c", "redis-cli --tls --cacert /tls/ca.crt --no-auth-warning -a \"$REDIS_PASSWORD\" ping | grep -q PONG"]
             periodSeconds: 5
             failureThreshold: 36
           readinessProbe:
             exec:
-              command: ["sh", "-c", "redis-cli --no-auth-warning -a \"$REDIS_PASSWORD\" ping | grep -q PONG"]
+              command: ["sh", "-c", "redis-cli --tls --cacert /tls/ca.crt --no-auth-warning -a \"$REDIS_PASSWORD\" ping | grep -q PONG"]
             periodSeconds: 5
             failureThreshold: 3
           livenessProbe:
@@ -133,6 +147,10 @@ spec:
           configMap:
             name: redis-cluster-scripts
             defaultMode: 0755
+        - name: tls
+          secret:
+            secretName: redis-tls
+            defaultMode: 0444
   volumeClaimTemplates:
     - metadata:
         name: data

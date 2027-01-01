@@ -1,0 +1,341 @@
+# @description Flink 2.2.1 真集群 + Kubernetes HA（JobManager 2 副本 Leader 选举、TaskManager 独立部署、共享 PVC 持久化 checkpoint/savepoint、Redis/PG/Kafka 生产配置）
+# @author Tencent Hunyuan Hy
+# @date 2027-01-02 06:45:00
+# @usage kubectl apply -f 40a-flink-ha.yaml（依赖 flink-ha-config CM、flink-ha-data PVC、redis-client-config/secret、redis-tls-client）；用 156-flink-mode.sh ha 切换
+# @dependencies 镜像 car-monit/flink-tools:kind-ha（含 flink-kubernetes 与 Flink 2.2.1 运行时）；共享 PVC 挂载节点 cilium-lab-worker
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: flink-ha
+  namespace: car-monit
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: flink-ha
+  namespace: car-monit
+rules:
+  - apiGroups: [""]
+    resources: ["configmaps", "pods", "services", "events"]
+    verbs: ["get", "list", "watch", "create", "update", "patch", "delete"]
+  - apiGroups: ["coordination.k8s.io"]
+    resources: ["leases"]
+    verbs: ["get", "list", "watch", "create", "update", "patch", "delete"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: flink-ha
+  namespace: car-monit
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: flink-ha
+subjects:
+  - kind: ServiceAccount
+    name: flink-ha
+    namespace: car-monit
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: flink-ha-config
+  namespace: car-monit
+  labels:
+    app: car-monit-flink-ha
+data:
+  config.yaml: |
+    jobmanager:
+      rpc:
+        address: 0.0.0.0
+        port: 6123
+        bind-host: 0.0.0.0
+      bind-host: 0.0.0.0
+      memory:
+        process:
+          size: 768m
+      heap:
+        size: 384m
+    taskmanager:
+      memory:
+        task:
+          heap:
+            size: 256m
+          off-heap:
+            size: 0b
+        framework:
+          heap:
+            size: 128m
+          off-heap:
+            size: 64m
+        managed:
+          size: 64m
+        network:
+          min: 64m
+          max: 64m
+        jvm-metaspace:
+          size: 128m
+        jvm-overhead:
+          min: 140m
+          max: 140m
+      numberOfTaskSlots: 4
+      cpu:
+        cores: 2
+      bind-host: 0.0.0.0
+    blob:
+      server:
+        address: 0.0.0.0
+        bind-host: 0.0.0.0
+        port: 6124
+    rest:
+      address: 0.0.0.0
+      bind-address: 0.0.0.0
+      port: 8081
+      bind-port: 8081
+    high-availability:
+      type: kubernetes
+      cluster-id: car-monit-flink
+      storageDir: file:///flink/data/ha
+    kubernetes:
+      cluster-id: car-monit-flink
+      namespace: car-monit
+    state:
+      checkpoint-storage: filesystem
+      checkpoints:
+        directory: file:///flink/data/checkpoints
+      savepoints:
+        directory: file:///flink/data/savepoints
+    restart-strategy:
+      type: fixed-delay
+      fixed-delay:
+        attempts: "10"
+        delay: 10s
+    execution:
+      checkpointing:
+        interval: 120s
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: flink-ha-data
+  namespace: car-monit
+  labels:
+    app: car-monit-flink-ha
+spec:
+  accessModes:
+    - ReadWriteOnce
+  storageClassName: standard
+  resources:
+    requests:
+      storage: 5Gi
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: flink-jobmanager
+  namespace: car-monit
+  labels:
+    app: car-monit-flink-ha
+    component: jobmanager
+spec:
+  replicas: 2
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxUnavailable: 1
+      maxSurge: 0
+  selector:
+    matchLabels:
+      app: car-monit-flink-ha
+      component: jobmanager
+  template:
+    metadata:
+      labels:
+        app: car-monit-flink-ha
+        component: jobmanager
+    spec:
+      serviceAccountName: flink-ha
+      terminationGracePeriodSeconds: 30
+      # RWO 共享 PVC 需同节点挂载；生产请替换为 S3/OSS 或 RWX 存储后移除 nodeSelector
+      nodeSelector:
+        kubernetes.io/hostname: cilium-lab-worker
+      containers:
+        - name: jobmanager
+          image: car-monit/flink-tools:kind-ha
+          imagePullPolicy: IfNotPresent
+          command: ["/scripts/flink-jm-start.sh"]
+          envFrom:
+            - configMapRef:
+                name: redis-client-config
+            - secretRef:
+                name: redis-client-auth
+          env:
+            - name: JAVA_TOOL_OPTIONS
+              value: "-Djavax.net.ssl.trustStore=/etc/redis-tls/truststore.jks -Djavax.net.ssl.trustStorePassword=changeit"
+            - name: POD_NAME
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.name
+          ports:
+            - name: rest
+              containerPort: 8081
+            - name: rpc
+              containerPort: 6123
+            - name: blob
+              containerPort: 6124
+          volumeMounts:
+            - name: flink-conf
+              mountPath: /flink/conf
+              readOnly: true
+            - name: flink-data
+              mountPath: /flink/data
+            - name: flink-scripts
+              mountPath: /scripts
+              readOnly: true
+            - name: redis-tls
+              mountPath: /etc/redis-tls
+              readOnly: true
+          resources:
+            requests:
+              cpu: "200m"
+              memory: "512Mi"
+            limits:
+              cpu: "1000m"
+              memory: "896Mi"
+          readinessProbe:
+            tcpSocket:
+              port: rpc
+            periodSeconds: 5
+            failureThreshold: 12
+          livenessProbe:
+            tcpSocket:
+              port: rpc
+            periodSeconds: 15
+            failureThreshold: 6
+      volumes:
+        - name: flink-conf
+          configMap:
+            name: flink-ha-config
+        - name: flink-data
+          persistentVolumeClaim:
+            claimName: flink-ha-data
+        - name: flink-scripts
+          configMap:
+            name: flink-ha-scripts
+            defaultMode: 0755
+        - name: redis-tls
+          secret:
+            secretName: redis-tls-client
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: flink-taskmanager
+  namespace: car-monit
+  labels:
+    app: car-monit-flink-ha
+    component: taskmanager
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: car-monit-flink-ha
+      component: taskmanager
+  template:
+    metadata:
+      labels:
+        app: car-monit-flink-ha
+        component: taskmanager
+    spec:
+      serviceAccountName: flink-ha
+      terminationGracePeriodSeconds: 30
+      nodeSelector:
+        kubernetes.io/hostname: cilium-lab-worker
+      containers:
+        - name: taskmanager
+          image: car-monit/flink-tools:kind-ha
+          imagePullPolicy: IfNotPresent
+          command: ["/scripts/flink-tm-start.sh"]
+          envFrom:
+            - configMapRef:
+                name: redis-client-config
+            - secretRef:
+                name: redis-client-auth
+          env:
+            - name: JAVA_TOOL_OPTIONS
+              value: "-Djavax.net.ssl.trustStore=/etc/redis-tls/truststore.jks -Djavax.net.ssl.trustStorePassword=changeit"
+          volumeMounts:
+            - name: flink-conf
+              mountPath: /flink/conf
+              readOnly: true
+            - name: flink-data
+              mountPath: /flink/data
+            - name: flink-scripts
+              mountPath: /scripts
+              readOnly: true
+            - name: redis-tls
+              mountPath: /etc/redis-tls
+              readOnly: true
+          resources:
+            requests:
+              cpu: "200m"
+              memory: "512Mi"
+            limits:
+              cpu: "1000m"
+              memory: "896Mi"
+          livenessProbe:
+            tcpSocket:
+              port: 6122
+            periodSeconds: 15
+            failureThreshold: 6
+      volumes:
+        - name: flink-conf
+          configMap:
+            name: flink-ha-config
+        - name: flink-data
+          persistentVolumeClaim:
+            claimName: flink-ha-data
+        - name: flink-scripts
+          configMap:
+            name: flink-ha-scripts
+            defaultMode: 0755
+        - name: redis-tls
+          secret:
+            secretName: redis-tls-client
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: flink-ha-scripts
+  namespace: car-monit
+  labels:
+    app: car-monit-flink-ha
+data:
+  flink-jm-start.sh: |
+    #!/bin/sh
+    set -u
+    POD_IP=$(hostname -i | awk '{print $1}')
+    exec java --add-opens=java.base/java.lang=ALL-UNNAMED -Xms256m -Xmx640m \
+      -cp /app/flink-trail-tools-1.0.0.jar \
+      org.apache.flink.runtime.entrypoint.StandaloneSessionClusterEntrypoint \
+      -c /flink/conf \
+      -D jobmanager.rpc.address="$POD_IP" \
+      -D jobmanager.bind-host=0.0.0.0 \
+      -D rest.address="$POD_IP" \
+      -D rest.bind-address=0.0.0.0 \
+      -D blob.server.address="$POD_IP" \
+      -D blob.server.bind-host=0.0.0.0
+  flink-tm-start.sh: |
+    #!/bin/sh
+    set -u
+    POD_IP=$(hostname -i | awk '{print $1}')
+    exec java --add-opens=java.base/java.lang=ALL-UNNAMED -Xms256m -Xmx640m \
+      -cp /app/flink-trail-tools-1.0.0.jar \
+      org.apache.flink.runtime.taskexecutor.TaskManagerRunner \
+      -c /flink/conf \
+      -D taskmanager.host="$POD_IP" \
+      -D taskmanager.bind-host=0.0.0.0 \
+      -D taskmanager.rpc.port=6122 \
+      -D blob.server.address="$POD_IP"

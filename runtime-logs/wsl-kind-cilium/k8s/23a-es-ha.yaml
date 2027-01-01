@@ -1,0 +1,143 @@
+# @description Elasticsearch 9.5.7 生产高可用（3 节点 master+data 集群，discovery DNS 组播发现，每节点 4Gi PVC，索引默认副本可分配，关闭 ML 降低内存）
+# @author Tencent Hunyuan Hy
+# @date 2027-01-02 05:25:00
+# @usage kubectl apply -f 23a-es-ha.yaml；模式切换使用脚本 147-es-mode.sh ha|single（自动切换 Service car-monit-es 选择器）
+# @dependencies 镜像 elasticsearch:9.5.7 已 kind load 至三节点；宿主 vm.max_map_count>=262144
+apiVersion: v1
+kind: Service
+metadata:
+  name: es-ha-headless
+  namespace: car-monit
+  labels:
+    app: car-monit-es-ha
+spec:
+  clusterIP: None
+  publishNotReadyAddresses: true
+  selector:
+    app: car-monit-es-ha
+  ports:
+    - name: http
+      port: 9200
+      targetPort: http
+    - name: transport
+      port: 9300
+      targetPort: transport
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: es-ha
+  namespace: car-monit
+  labels:
+    app: car-monit-es-ha
+spec:
+  serviceName: es-ha-headless
+  replicas: 3
+  podManagementPolicy: Parallel
+  revisionHistoryLimit: 2
+  selector:
+    matchLabels:
+      app: car-monit-es-ha
+  template:
+    metadata:
+      labels:
+        app: car-monit-es-ha
+    spec:
+      terminationGracePeriodSeconds: 40
+      automountServiceAccountToken: false
+      securityContext:
+        fsGroup: 1000
+      affinity:
+        podAntiAffinity:
+          preferredDuringSchedulingIgnoredDuringExecution:
+            - weight: 100
+              podAffinityTerm:
+                labelSelector:
+                  matchLabels:
+                    app: car-monit-es-ha
+                topologyKey: kubernetes.io/hostname
+      initContainers:
+        - name: pvc-chown
+          image: elasticsearch:9.5.7
+          imagePullPolicy: IfNotPresent
+          securityContext:
+            runAsUser: 0
+          command: ["bash", "-c", "chown -R 1000:0 /usr/share/elasticsearch/data && chmod -R g+rwX /usr/share/elasticsearch/data"]
+          volumeMounts:
+            - name: data
+              mountPath: /usr/share/elasticsearch/data
+      containers:
+        - name: es
+          image: elasticsearch:9.5.7
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: http
+              containerPort: 9200
+            - name: transport
+              containerPort: 9300
+          env:
+            - name: cluster.name
+              value: car-monit-es-ha
+            - name: node.name
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.name
+            - name: node.roles
+              value: master,data
+            - name: discovery.seed_hosts
+              value: "es-ha-0.es-ha-headless.car-monit.svc.cluster.local:9300,es-ha-1.es-ha-headless.car-monit.svc.cluster.local:9300,es-ha-2.es-ha-headless.car-monit.svc.cluster.local:9300"
+            - name: cluster.initial_master_nodes
+              value: "es-ha-0,es-ha-1,es-ha-2"
+            - name: network.host
+              value: "0.0.0.0"
+            - name: http.port
+              value: "9200"
+            - name: transport.port
+              value: "9300"
+            - name: xpack.security.enabled
+              value: "false"
+            - name: xpack.ml.enabled
+              value: "false"
+            - name: ES_JAVA_OPTS
+              value: "-Xms384m -Xmx384m"
+            - name: TZ
+              value: Asia/Shanghai
+          volumeMounts:
+            - name: data
+              mountPath: /usr/share/elasticsearch/data
+          resources:
+            requests:
+              cpu: "200m"
+              memory: "512Mi"
+            limits:
+              cpu: "1200m"
+              memory: "1200Mi"
+          startupProbe:
+            httpGet:
+              path: /
+              port: http
+            periodSeconds: 5
+            failureThreshold: 60
+          readinessProbe:
+            httpGet:
+              path: /
+              port: http
+            periodSeconds: 5
+            failureThreshold: 6
+          livenessProbe:
+            httpGet:
+              path: /
+              port: http
+            periodSeconds: 20
+            failureThreshold: 6
+  volumeClaimTemplates:
+    - metadata:
+        name: data
+        labels:
+          app: car-monit-es-ha
+      spec:
+        accessModes: ["ReadWriteOnce"]
+        storageClassName: standard
+        resources:
+          requests:
+            storage: 4Gi

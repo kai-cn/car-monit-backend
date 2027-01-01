@@ -19,7 +19,7 @@ echo "===== 2. all-pairs CLUSTER MEET ====="
 for i in 0 1 2 3 4 5; do
   for j in 0 1 2 3 4 5; do
     [ "$i" = "$j" ] && continue
-    out=$(kubectl --context "$CTX" -n "$NS" exec "redis-cluster-$i" -- sh -c "REDISCLI_AUTH=\$REDIS_PASSWORD redis-cli --raw CLUSTER MEET ${IPS[$j]} 6379" 2>&1 | tr -d '\r')
+    out=$(kubectl --context "$CTX" -n "$NS" exec "redis-cluster-$i" -- sh -c "REDISCLI_AUTH=\$REDIS_PASSWORD redis-cli --tls --cacert /tls/ca.crt --raw CLUSTER MEET ${IPS[$j]} 6379" 2>&1 | tr -d '\r')
     echo "meet $i -> ${IPS[$j]}: $out"
   done
 done
@@ -29,7 +29,7 @@ for t in $(seq 1 30); do
   states=""
   ok=0
   for i in 0 1 2 3 4 5; do
-    s=$(kubectl --context "$CTX" -n "$NS" exec "redis-cluster-$i" -- sh -c 'REDISCLI_AUTH=$REDIS_PASSWORD redis-cli --raw CLUSTER INFO' 2>/dev/null | tr -d '\r' | grep '^cluster_state:' | cut -d: -f2)
+    s=$(kubectl --context "$CTX" -n "$NS" exec "redis-cluster-$i" -- sh -c 'REDISCLI_AUTH=$REDIS_PASSWORD redis-cli --tls --cacert /tls/ca.crt --raw CLUSTER INFO' 2>/dev/null | tr -d '\r' | grep '^cluster_state:' | cut -d: -f2)
     states="$states $s"
     [ "$s" = "ok" ] && ok=$((ok+1))
   done
@@ -39,4 +39,5 @@ for t in $(seq 1 30); do
 done
 
 echo "===== 4. final topology ====="
-kubectl --context "$CTX" -n "$NS" exec redis-cluster-0 -- sh -c 'REDISCLI_AUTH=$REDIS_PASSWORD redis-cli --raw CLUSTER NODES' 2>/dev/null | tr -d '\r' | awk '{print $2, $3, $9}' | sort
+kubectl --context "$CTX" -n "$NS" exec redis-cluster-0 -- sh -c 'REDISCLI_AUTH=$REDIS_PASSWORD redis-cli --tls --cacert /tls/ca.crt --raw CLUSTER NODES' 2>/dev/null | tr -d '\r' | awk '{print $2, $3, $9}' | sort
+

@@ -38,7 +38,7 @@ echo "===== 4. probes (mode=$MODE) ====="
 echo -n "backend_captcha="; curl -s -m 10 -o /tmp/vc_cap.json -w '%{http_code}\n' http://127.0.0.1:19989/captchaImage
 UUID=$(python3 -c "import json;print(json.load(open('/tmp/vc_cap.json')).get('uuid',''))" 2>/dev/null)
 if [ "$MODE" = "cluster" ]; then
-  RAW=$(kubectl --context "$CTX" -n "$NS" exec redis-cluster-0 -- sh -c "REDISCLI_AUTH=\$REDIS_PASSWORD redis-cli -c --raw GET captcha_codes:$UUID" 2>/dev/null | tr -d '\r')
+  RAW=$(kubectl --context "$CTX" -n "$NS" exec redis-cluster-0 -- sh -c "REDISCLI_AUTH=\$REDIS_PASSWORD redis-cli --tls --cacert /tls/ca.crt -c --raw GET captcha_codes:$UUID" 2>/dev/null | tr -d '\r')
 else
   RAW=$(kubectl --context "$CTX" -n "$NS" exec deploy/car-monit-redis -- sh -c "REDISCLI_AUTH=\$REDIS_PASSWORD redis-cli --raw GET captcha_codes:$UUID" 2>/dev/null | tr -d '\r')
 fi
@@ -51,8 +51,8 @@ echo -n "front="; curl -s -m 8 -o /dev/null -w '%{http_code}\n' http://127.0.0.1
 
 echo "===== 5. redis topology ====="
 if [ "$MODE" = "cluster" ]; then
-  kubectl --context "$CTX" -n "$NS" exec redis-cluster-0 -- sh -c 'REDISCLI_AUTH=$REDIS_PASSWORD redis-cli -c --raw CLUSTER INFO' 2>/dev/null | tr -d '\r' | grep -E 'cluster_state|cluster_known_nodes|cluster_size'
-  kubectl --context "$CTX" -n "$NS" exec redis-cluster-0 -- sh -c 'REDISCLI_AUTH=$REDIS_PASSWORD redis-cli -c --raw DBSIZE' 2>/dev/null | tr -d '\r' | xargs -I{} echo "node0_dbsize={}"
+  kubectl --context "$CTX" -n "$NS" exec redis-cluster-0 -- sh -c 'REDISCLI_AUTH=$REDIS_PASSWORD redis-cli --tls --cacert /tls/ca.crt --raw CLUSTER INFO' 2>/dev/null | tr -d '\r' | grep -E 'cluster_state|cluster_known_nodes|cluster_size'
+  kubectl --context "$CTX" -n "$NS" exec redis-cluster-0 -- sh -c 'REDISCLI_AUTH=$REDIS_PASSWORD redis-cli --tls --cacert /tls/ca.crt --raw DBSIZE' 2>/dev/null | tr -d '\r' | xargs -I{} echo "node0_dbsize={}"
 else
   kubectl --context "$CTX" -n "$NS" exec deploy/car-monit-redis -- sh -c 'REDISCLI_AUTH=$REDIS_PASSWORD redis-cli --raw DBSIZE' 2>/dev/null | tr -d '\r' | xargs -I{} echo "single_dbsize={}"
   kubectl --context "$CTX" -n "$NS" exec deploy/car-monit-redis -- sh -c 'REDISCLI_AUTH=$REDIS_PASSWORD redis-cli --raw INFO persistence' 2>/dev/null | tr -d '\r' | grep -E 'aof_enabled|rdb_last_bgsave_status'
@@ -61,3 +61,4 @@ fi
 echo "===== 6. backend/flink error scan ====="
 kubectl --context "$CTX" -n "$NS" logs deploy/car-monit-backend --tail=300 2>&1 | grep -aE 'ERROR|Exception|Caused by' | grep -avE '验证码|Captcha' | tail -8 || true
 kubectl --context "$CTX" -n "$NS" logs deploy/car-monit-flink-job --tail=300 2>&1 | grep -aiE 'ERROR|Exception' | grep -avE 'GET_TELEMETRY|UnsupportedVersion|deprecated' | tail -8 || true
+

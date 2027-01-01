@@ -26,7 +26,7 @@ spec:
       terminationGracePeriodSeconds: 30
       containers:
         - name: flink-job
-          image: car-monit/flink-tools:kind-cluster
+          image: car-monit/flink-tools:kind-ha
           imagePullPolicy: IfNotPresent
           envFrom:
             # Redis 模式配置（Cluster/Sentinel/单机）+ 密码，由 132 统一维护
@@ -35,6 +35,8 @@ spec:
             - secretRef:
                 name: redis-client-auth
           env:
+            - name: JAVA_TOOL_OPTIONS
+              value: "-Djavax.net.ssl.trustStore=/etc/redis-tls/truststore.jks -Djavax.net.ssl.trustStorePassword=changeit"
             - name: PG_PASSWORD
               valueFrom:
                 secretKeyRef:
@@ -72,6 +74,9 @@ spec:
           volumeMounts:
             - name: flink-data
               mountPath: /data
+            - name: redis-tls
+              mountPath: /etc/redis-tls
+              readOnly: true
           resources:
             requests:
               cpu: "400m"
@@ -88,3 +93,6 @@ spec:
       volumes:
         - name: flink-data
           emptyDir: {}
+        - name: redis-tls
+          secret:
+            secretName: redis-tls-client

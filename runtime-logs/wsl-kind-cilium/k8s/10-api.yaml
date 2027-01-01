@@ -43,6 +43,10 @@ spec:
           ports:
             - name: http
               containerPort: 9902
+          volumeMounts:
+            - name: redis-tls
+              mountPath: /etc/redis-tls
+              readOnly: true
           envFrom:
             - secretRef:
                 name: car-monit-env
@@ -52,6 +56,9 @@ spec:
             - secretRef:
                 name: redis-client-auth
           env:
+            # Redis TLS：信任库挂载自 Secret redis-tls-client（CA 自签），JVM 默认 SSLContext 使用该 trustStore
+            - name: JAVA_TOOL_OPTIONS
+              value: "-Djavax.net.ssl.trustStore=/etc/redis-tls/truststore.jks -Djavax.net.ssl.trustStorePassword=changeit"
             # CNPG 高可用主库读写服务（schema jl_data01）；-rw 服务自动指向当前 primary
             - name: SPRING_DATASOURCE_DYNAMIC_DATASOURCE_MASTER_URL
               value: "jdbc:postgresql://car-monit-pg-ha-rw:5432/traffic?currentSchema=jl_data01&characterEncoding=UTF-8&useUnicode=true&useSSL=false&serverTimezone=Asia/Shanghai"
@@ -88,6 +95,10 @@ spec:
               port: http
             periodSeconds: 10
             failureThreshold: 6
+      volumes:
+        - name: redis-tls
+          secret:
+            secretName: redis-tls-client
 ---
 apiVersion: v1
 kind: Service
