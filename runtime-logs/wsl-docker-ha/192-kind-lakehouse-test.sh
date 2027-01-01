@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
-# @description kind 集群 Lakehouse 单机与高可用实机验收：
-#              先在 CNPG PG 建 iceberg 库/角色；单机 apply common+single（iceberg-rest/ingest/api 各 1 副本），
+# @description kind 集群 Lakehouse 单机与高可用实机验收（RustFS S3 warehouse）：
+#              先在 CNPG PG 建 iceberg 库/角色；apply common（含 RustFS）+single（iceberg-rest/ingest/api 各 1 副本），
 #              生产 12 条样本→API committedOffsets=12 且表 12 行；再 apply HA（各 2 副本+PDB），生产第二批 12 条→24 行；
 #              强杀一个 ingest Pod 期间生产第三批 12 条→36 行并恢复 2/2；强杀一个 api Pod 验证 Service 仍可用；
-#              不清理 lakehouse 命名空间（保留最终 HA 部署）。
+#              不清理 lakehouse 命名空间（保留最终 HA 部署 + RustFS 对象存储数据）。
 # @author Tencent Hunyuan Hy
-# @date 2027-01-02 17:10:00
+# @date 2027-01-01 23:00:00
 # @usage bash /mnt/d/work/IdeaProjects/car-monit-backend-new/runtime-logs/wsl-docker-ha/192-kind-lakehouse-test.sh
-# @dependencies kubectl(kind-cilium-lab)、镜像 car-monit-lakehouse:kind / tabulario/iceberg-rest:1.6.0（已 kind load）、Kafka HA、CNPG PG HA
+# @dependencies kubectl(kind-cilium-lab)、镜像 car-monit-lakehouse:kind（含 boto3）/ tabulario/iceberg-rest:1.6.0 / rustfs/rustfs:latest（已 kind load）、Kafka HA、CNPG PG HA
 set -u
 CTX=kind-cilium-lab
 NS=lakehouse
@@ -30,9 +30,10 @@ get_status() {
 total_records() {
   local ap; ap=$(api_pod); [ -z "$ap" ] && { echo 0; return 0; }
   k -n "$NS" exec -i "$ap" -- python - <<'PY' 2>/dev/null | tail -1
-import os, json
+from lakehouse.config import Config
 from pyiceberg.catalog.rest import RestCatalog
-cat = RestCatalog(os.environ.get('LAKEHOUSE_CATALOG_NAME','lake'), uri=os.environ['LAKEHOUSE_CATALOG_URI'], **json.loads(os.environ.get('LAKEHOUSE_CATALOG_PROPERTIES') or '{}'))
+cfg = Config.load()
+cat = RestCatalog(cfg.catalog.name, uri=cfg.catalog.uri, **cfg.catalog_properties())
 t = cat.load_table('bronze.bronze_raw_event')
 print(t.scan().to_arrow().num_rows)
 PY
@@ -74,14 +75,24 @@ echo "pg_primary=$PGPOD"
 if [ "$(psql_g postgres "select count(*) from pg_roles where rolname='iceberg'" | tr -d '\r')" = "0" ]; then
   psql_g postgres "CREATE ROLE iceberg LOGIN PASSWORD 'iceberg'" >/dev/null; echo "role iceberg created"
 else echo "role iceberg exists"; fi
-if [ "$(psql_g postgres "select count(*) from pg_database where datname='iceberg'" | tr -d '\r')" = "0" ]; then
-  psql_g postgres "CREATE DATABASE iceberg OWNER iceberg" >/dev/null; echo "database iceberg created"
-else echo "database iceberg exists"; fi
+if [ "$(psql_g postgres "select count(*) from pg_database where datname='iceberg'" | tr -d '\r')" = "1" ]; then
+  # 仓库路径从 file:// 切到 s3:// 后，旧 catalog 里表 location 仍指向本地目录；验收前重建 catalog 库，
+  # 由 bootstrap 在 RustFS S3 上创建新的 bronze.bronze_raw_event（旧演示数据随 T3/T5 迁移清理）。
+  psql_g postgres "DROP DATABASE iceberg WITH (FORCE)" >/dev/null && echo "database iceberg dropped for S3 warehouse re-init"
+fi
+psql_g postgres "CREATE DATABASE iceberg OWNER iceberg" >/dev/null; echo "database iceberg created"
 psql_g iceberg "select 1" | tr -d '\r' | sed 's/^/pg_iceberg_conn=/'
 
 mkdir -p "$SAMPLE_DIR"; chmod 777 "$SAMPLE_DIR"
 rm -f "$SAMPLE_DIR"/sample3.jsonl "$SAMPLE_DIR"/kind-batch*.txt
 docker run --rm -v "$SAMPLE_DIR:/samples" car-monit-lakehouse:kind sample --out /samples/sample3.jsonl --per-source 3 2>&1 | tail -1
+# 每次验收重建 topic（在部署新 ingest Pod 之前完成，避免消费过程中 topic 被删导致 consumer 元数据失效）；
+# 历史消息会按 earliest 被重放，必须清理才能让行数断言稳定。
+k -n "$CNS" exec kafka-ha-0 -c kafka -- /opt/kafka/bin/kafka-topics.sh --bootstrap-server car-monit-kafka:9092 \
+  --delete --if-exists --topic "$TOPIC" 2>&1 | tail -1 || true
+sleep 2
+k -n "$CNS" exec kafka-ha-0 -c kafka -- /opt/kafka/bin/kafka-topics.sh --bootstrap-server car-monit-kafka:9092 \
+  --create --if-not-exists --topic "$TOPIC" --partitions 6 --replication-factor 3 2>&1 | tail -1
 python3 - "$SAMPLE_DIR/sample3.jsonl" "$SAMPLE_DIR" <<'PY'
 import json, sys, os
 src, outdir = sys.argv[1], sys.argv[2]
@@ -105,16 +116,17 @@ for i in $(seq 1 60); do
   sleep 1
 done
 if k get ns "$NS" >/dev/null 2>&1; then echo "namespace $NS still terminating"; exit 1; fi
-k apply -f "$KDIR/50-lakehouse-common.yaml" 2>&1 | tail -6
+k apply -f "$KDIR/50-lakehouse-common.yaml" 2>&1 | tail -8
+wait_deploy rustfs 1 120 || { fail_dump; exit 1; }
 k apply -f "$KDIR/50-lakehouse-single.yaml" 2>&1 | tail -4
 wait_deploy lakehouse-iceberg-rest 1 180 || { fail_dump; exit 1; }
 wait_deploy lakehouse-ingest 1 180 || { fail_dump; exit 1; }
 wait_deploy lakehouse-api 1 180 || { fail_dump; exit 1; }
 k -n "$NS" get pods,pvc --no-headers | awk '{print " ", $1, $2, $3}'
+RF=$(k -n "$NS" get pods -l app=rustfs --no-headers | awk '$3=="Running"{print $1}' | head -1)
+echo "rustfs_pod=$RF"; k -n "$NS" exec "$RF" -- sh -c 'ls /data 2>/dev/null | tr "\n" ","; echo' 2>/dev/null || true
 
-echo "===== 2. topic + produce batch1 (12 events) ====="
-k -n "$CNS" exec kafka-ha-0 -c kafka -- /opt/kafka/bin/kafka-topics.sh --bootstrap-server car-monit-kafka:9092 \
-  --create --if-not-exists --topic "$TOPIC" --partitions 6 --replication-factor 3 2>&1 | tail -1
+echo "===== 2. produce batch1 (12 events) ====="
 produce "$SAMPLE_DIR/kind-batch0.txt"
 M=""; OFF=0; SNAP=0; ROWS=0
 for i in $(seq 1 60); do
@@ -167,9 +179,13 @@ echo "healthz_via_service_during_api_kill=$code"
 wait_deploy lakehouse-api 2 180 || { fail_dump; exit 1; }
 
 echo "===== 6. final state ====="
-k -n "$NS" get deploy,pods --no-headers 2>&1 | tail -14
+k -n "$NS" get deploy,pods --no-headers 2>&1 | tail -16
 read -r OFF SNAP ROWS <<< "$(metrics)"
 TOT=$(total_records)
+RF=$(k -n "$NS" get pods -l app=rustfs --no-headers | awk '$3=="Running"{print $1}' | head -1)
+echo "rustfs_buckets=$(k -n "$NS" exec "$RF" -- sh -c 'ls /data 2>/dev/null | tr "\n" ","' 2>/dev/null)"
+echo "rustfs_warehouse_files=$(k -n "$NS" exec "$RF" -- sh -c 'find /data -type f 2>/dev/null | wc -l' 2>/dev/null)"
+echo "lakehouse_api_nodeport=$(k -n "$NS" get svc lakehouse-api -o jsonpath='{.spec.ports[0].nodePort}' 2>/dev/null)"
 echo "final committed_offsets=${OFF:-0} snapshots=${SNAP:-0} total_records=${TOT:-0}"
 if [ "${TOT:-0}" -ge 36 ] && [ "$code" = "200" ]; then echo "LAKEHOUSE_KIND_OK total_records=$TOT"; else echo "LAKEHOUSE_KIND_FAILED total_records=${TOT:-0} healthz=$code"; fi
 free -m | head -2

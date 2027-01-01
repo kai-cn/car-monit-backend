@@ -1,9 +1,10 @@
-# @description kind Lakehouse 公共资源：namespace lakehouse、共享环境 ConfigMap、Catalog 数据库 Secret、
-#              共享 warehouse PVC（RWO + 节点固定）、Service（iceberg-rest / lakehouse-api）。
+# @description kind Lakehouse 公共资源：namespace lakehouse、RustFS S3 兼容对象存储（替代本地 RWO warehouse PVC）、
+#              共享环境 ConfigMap、S3/Catalog 凭据 Secret、Service（rustfs / iceberg-rest / lakehouse-api）。
 # @author Tencent Hunyuan Hy
-# @date 2027-01-02 16:45:00
+# @date 2027-01-01 22:40:00
 # @usage kubectl --context kind-cilium-lab apply -f 50-lakehouse-common.yaml
-# @dependencies kind 集群 Kafka(car-monit-kafka:9092) 与 CNPG PG(car-monit-pg-ha-rw:5432，需预先建 iceberg 库/角色)
+# @dependencies kind 集群 Kafka(car-monit-kafka:9092) 与 CNPG PG(car-monit-pg-ha-rw:5432，需预先建 iceberg 库/角色)；
+#               镜像 rustfs/rustfs:latest 与 car-monit-lakehouse:kind、tabulario/iceberg-rest:1.6.0 已 kind load
 apiVersion: v1
 kind: Namespace
 metadata:
@@ -19,8 +20,17 @@ data:
   LAKEHOUSE_CATALOG_TYPE: rest
   LAKEHOUSE_CATALOG_NAME: lake
   LAKEHOUSE_CATALOG_URI: http://iceberg-rest:8181
-  LAKEHOUSE_WAREHOUSE: file:///warehouse/
+  # T3 修复：warehouse 从节点本地 file:///warehouse/（RWO PVC 单点）切到 RustFS S3，
+  # 应用 Pod 不再绑定 worker 节点；后续迁移 OBS/S3 只需改 LAKEHOUSE_S3_* 环境变量。
+  LAKEHOUSE_WAREHOUSE: s3://lakehouse/warehouse
   LAKEHOUSE_CATALOG_PROPERTIES: "{}"
+  LAKEHOUSE_S3_CLIENT: boto3
+  LAKEHOUSE_S3_ENDPOINT: http://rustfs:9000
+  LAKEHOUSE_S3_REGION: us-east-1
+  LAKEHOUSE_S3_PATH_STYLE: "true"
+  LAKEHOUSE_MEDIA_ENDPOINT: http://rustfs:9000
+  LAKEHOUSE_MEDIA_BUCKET: car-monit-media
+  LAKEHOUSE_MEDIA_REGION: us-east-1
   LAKEHOUSE_KAFKA_BOOTSTRAP: car-monit-kafka.car-monit.svc.cluster.local:9092
   LAKEHOUSE_KAFKA_TOPIC: traffic.raw.v1
   LAKEHOUSE_KAFKA_GROUP: lakehouse-archive-v1
@@ -51,9 +61,20 @@ stringData:
   password: iceberg
 ---
 apiVersion: v1
+kind: Secret
+metadata:
+  name: lakehouse-s3
+  namespace: lakehouse
+type: Opaque
+stringData:
+  # 仅本地/演示集群使用；生产应由 KMS/ExternalSecrets 注入，不在仓库保存真实凭据。
+  access-key: lakeadmin
+  secret-key: lakeadmin123
+---
+apiVersion: v1
 kind: PersistentVolumeClaim
 metadata:
-  name: lakehouse-warehouse
+  name: rustfs-data
   namespace: lakehouse
 spec:
   accessModes:
@@ -62,6 +83,115 @@ spec:
   resources:
     requests:
       storage: 5Gi
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: rustfs
+  namespace: lakehouse
+  labels:
+    app: rustfs
+spec:
+  replicas: 1
+  # RWO 卷不能滚动升级两副本并存；对象存储升级需短暂停机，去掉 Recreate 会卡在 Multi-Attach
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: rustfs
+  template:
+    metadata:
+      labels:
+        app: rustfs
+    spec:
+      enableServiceLinks: false
+      initContainers:
+        # local-path 挂载目录属主为 root，而 rustfs 镜像默认以 uid 10001 运行；
+        # 用同镜像 root 身份做一次属主修正，避免引入额外的 init 镜像。
+        - name: chown-data
+          image: rustfs/rustfs:latest
+          imagePullPolicy: IfNotPresent
+          command: ["sh", "-c", "mkdir -p /data && chown -R 10001:10001 /data"]
+          securityContext:
+            runAsUser: 0
+          volumeMounts:
+            - name: data
+              mountPath: /data
+      containers:
+        - name: rustfs
+          image: rustfs/rustfs:latest
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: s3
+              containerPort: 9000
+            - name: console
+              containerPort: 9001
+          env:
+            - name: RUSTFS_VOLUMES
+              value: /data
+            - name: RUSTFS_ADDRESS
+              value: ":9000"
+            - name: RUSTFS_CONSOLE_ADDRESS
+              value: ":9001"
+            - name: RUSTFS_OBS_LOGGER_LEVEL
+              value: warn
+            - name: RUSTFS_ACCESS_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: lakehouse-s3
+                  key: access-key
+            - name: RUSTFS_SECRET_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: lakehouse-s3
+                  key: secret-key
+          securityContext:
+            runAsUser: 10001
+            runAsGroup: 10001
+            allowPrivilegeEscalation: false
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 9000
+            initialDelaySeconds: 2
+            periodSeconds: 3
+            failureThreshold: 30
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: 9000
+            initialDelaySeconds: 10
+            periodSeconds: 10
+          resources:
+            requests:
+              cpu: "50m"
+              memory: "128Mi"
+            limits:
+              cpu: "500m"
+              memory: "256Mi"
+          volumeMounts:
+            - name: data
+              mountPath: /data
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: rustfs-data
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: rustfs
+  namespace: lakehouse
+spec:
+  selector:
+    app: rustfs
+  ports:
+    - name: s3
+      port: 9000
+      targetPort: 9000
+    - name: console
+      port: 9001
+      targetPort: 9001
 ---
 apiVersion: v1
 kind: Service
@@ -82,9 +212,12 @@ metadata:
   name: lakehouse-api
   namespace: lakehouse
 spec:
+  type: NodePort
   selector:
     app: lakehouse-api
   ports:
     - name: http
       port: 8080
       targetPort: 8080
+      # T4：补对外暴露出口（kind 节点容器 IP:30081 或端口转发均可达）；30080 已被 monitoring/kps-grafana 占用
+      nodePort: 30081

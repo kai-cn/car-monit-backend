@@ -1,11 +1,11 @@
 # @description WSL Docker Compose Lakehouse 高可用部署（应用层多副本 + 负载均衡）：
-#              Kafka 4.4.0 单节点 / PostgreSQL 18.7 Catalog 为共享后端；Iceberg REST x2 + ingest x2 + api x2，
-#              warehouse 使用宿主机共享目录（/srv/compose/wsl-ha/lakehouse/warehouse -> /warehouse），
+#              RustFS(S3 兼容对象存储) + Kafka 4.4.0 单节点 / PostgreSQL 18.7 Catalog 为共享后端；
+#              Iceberg REST x2 + ingest x2 + api x2，warehouse=s3://lakehouse/warehouse（S3 抽象客户端可切换），
 #              Nginx 统一暴露 API(18088->8080) 与 Catalog(18181->8181)；ingest 同一 Kafka group 分片消费。
 # @author Tencent Hunyuan Hy
-# @date 2027-01-02 15:55:00
+# @date 2027-01-01 22:52:00
 # @usage docker compose -p wsl-lakehouse-ha -f /srv/compose/wsl-ha/lakehouse-ha-compose.yml up -d
-# @dependencies 镜像 car-monit-lakehouse:1.0.0、docker.1ms.run/apache/kafka:4.4.0、postgres:18.7、tabulario/iceberg-rest:1.6.0、nginx:alpine
+# @dependencies 镜像 car-monit-lakehouse:1.0.0（含 boto3）、rustfs/rustfs:latest、docker.1ms.run/apache/kafka:4.4.0、postgres:18.7、tabulario/iceberg-rest:1.6.0、nginx:alpine
 name: wsl-lakehouse-ha
 
 x-lakehouse-env: &lakehouse-env
@@ -13,8 +13,19 @@ x-lakehouse-env: &lakehouse-env
   LAKEHOUSE_CATALOG_TYPE: rest
   LAKEHOUSE_CATALOG_NAME: lake
   LAKEHOUSE_CATALOG_URI: http://nginx:8181
-  LAKEHOUSE_WAREHOUSE: file:///warehouse/
+  LAKEHOUSE_WAREHOUSE: s3://lakehouse/warehouse
   LAKEHOUSE_CATALOG_PROPERTIES: "{}"
+  LAKEHOUSE_S3_CLIENT: boto3
+  LAKEHOUSE_S3_ENDPOINT: http://rustfs:9000
+  LAKEHOUSE_S3_REGION: us-east-1
+  LAKEHOUSE_S3_PATH_STYLE: "true"
+  LAKEHOUSE_S3_ACCESS_KEY: lakeadmin
+  LAKEHOUSE_S3_SECRET_KEY: lakeadmin123
+  LAKEHOUSE_MEDIA_ENDPOINT: http://rustfs:9000
+  LAKEHOUSE_MEDIA_BUCKET: car-monit-media
+  LAKEHOUSE_MEDIA_REGION: us-east-1
+  LAKEHOUSE_MEDIA_ACCESS_KEY: lakeadmin
+  LAKEHOUSE_MEDIA_SECRET_KEY: lakeadmin123
   LAKEHOUSE_KAFKA_BOOTSTRAP: kafka:9092
   LAKEHOUSE_KAFKA_TOPIC: traffic.raw.v1
   LAKEHOUSE_KAFKA_GROUP: lakehouse-archive-v1
@@ -35,6 +46,27 @@ x-lakehouse-env: &lakehouse-env
   LAKEHOUSE_CONTRACTS_DIR: /etc/lakehouse/contracts
 
 services:
+  rustfs:
+    image: rustfs/rustfs:latest
+    container_name: wsl-lh-ha-rustfs
+    ports:
+      - "19002:9000"
+      - "19003:9001"
+    environment:
+      RUSTFS_VOLUMES: /data
+      RUSTFS_ADDRESS: ":9000"
+      RUSTFS_CONSOLE_ADDRESS: ":9001"
+      RUSTFS_OBS_LOGGER_LEVEL: warn
+      RUSTFS_ACCESS_KEY: lakeadmin
+      RUSTFS_SECRET_KEY: lakeadmin123
+    volumes:
+      - /srv/compose/wsl-ha/rustfs/ha-data:/data
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:9000/health >/dev/null || exit 1"]
+      interval: 3s
+      timeout: 3s
+      retries: 30
+
   kafka:
     image: docker.1ms.run/apache/kafka:4.4.0
     container_name: wsl-lh-ha-kafka
@@ -82,13 +114,19 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
+      rustfs:
+        condition: service_healthy
     environment:
-      CATALOG_WAREHOUSE: file:///warehouse/
+      CATALOG_WAREHOUSE: s3://lakehouse/warehouse
+      CATALOG_IO__IMPL: org.apache.iceberg.aws.s3.S3FileIO
+      CATALOG_S3_ENDPOINT: http://rustfs:9000
+      CATALOG_S3_PATH__STYLE__ACCESS: "true"
+      AWS_ACCESS_KEY_ID: lakeadmin
+      AWS_SECRET_ACCESS_KEY: lakeadmin123
+      AWS_REGION: us-east-1
       CATALOG_URI: jdbc:postgresql://postgres:5432/iceberg
       CATALOG_JDBC_USER: iceberg
       CATALOG_JDBC_PASSWORD: iceberg
-    volumes:
-      - /srv/compose/wsl-ha/lakehouse/warehouse:/warehouse
     healthcheck:
       test: ["CMD-SHELL", "bash -c 'exec 3<>/dev/tcp/127.0.0.1/8181'"]
       interval: 5s
@@ -101,13 +139,19 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
+      rustfs:
+        condition: service_healthy
     environment:
-      CATALOG_WAREHOUSE: file:///warehouse/
+      CATALOG_WAREHOUSE: s3://lakehouse/warehouse
+      CATALOG_IO__IMPL: org.apache.iceberg.aws.s3.S3FileIO
+      CATALOG_S3_ENDPOINT: http://rustfs:9000
+      CATALOG_S3_PATH__STYLE__ACCESS: "true"
+      AWS_ACCESS_KEY_ID: lakeadmin
+      AWS_SECRET_ACCESS_KEY: lakeadmin123
+      AWS_REGION: us-east-1
       CATALOG_URI: jdbc:postgresql://postgres:5432/iceberg
       CATALOG_JDBC_USER: iceberg
       CATALOG_JDBC_PASSWORD: iceberg
-    volumes:
-      - /srv/compose/wsl-ha/lakehouse/warehouse:/warehouse
     healthcheck:
       test: ["CMD-SHELL", "bash -c 'exec 3<>/dev/tcp/127.0.0.1/8181'"]
       interval: 5s
@@ -138,11 +182,12 @@ services:
         condition: service_healthy
       nginx:
         condition: service_started
+      rustfs:
+        condition: service_healthy
     environment:
       <<: *lakehouse-env
     volumes: &lakehouse-volumes
       - lakehouse-state:/var/lib/lakehouse
-      - /srv/compose/wsl-ha/lakehouse/warehouse:/warehouse
       - /srv/compose/wsl-ha/lakehouse/registry.json:/etc/lakehouse/registry.json:ro
       - /srv/compose/wsl-ha/lakehouse/contracts:/etc/lakehouse/contracts:ro
       - /srv/compose/wsl-ha/lakehouse/examples:/etc/lakehouse/examples:ro
@@ -158,6 +203,8 @@ services:
         condition: service_healthy
       nginx:
         condition: service_started
+      rustfs:
+        condition: service_healthy
     environment:
       <<: *lakehouse-env
     volumes: *lakehouse-volumes
@@ -171,6 +218,8 @@ services:
     depends_on:
       nginx:
         condition: service_started
+      rustfs:
+        condition: service_healthy
     environment:
       <<: *lakehouse-env
       LAKEHOUSE_API_PORT: "8080"
@@ -185,6 +234,8 @@ services:
     depends_on:
       nginx:
         condition: service_started
+      rustfs:
+        condition: service_healthy
     environment:
       <<: *lakehouse-env
       LAKEHOUSE_API_PORT: "8080"

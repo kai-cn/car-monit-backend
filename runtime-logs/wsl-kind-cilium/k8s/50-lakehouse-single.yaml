@@ -1,8 +1,8 @@
-# @description kind Lakehouse 单机部署：Iceberg REST x1 + ingest x1 + api x1（全部固定 cilium-lab-worker 复用 RWO warehouse PVC）
+# @description kind Lakehouse 单机部署：Iceberg REST x1 + ingest x1 + api x1（warehouse 使用 RustFS S3，不再绑定节点与 RWO PVC）
 # @author Tencent Hunyuan Hy
-# @date 2027-01-02 16:50:00
+# @date 2027-01-01 22:42:00
 # @usage kubectl --context kind-cilium-lab apply -f 50-lakehouse-common.yaml -f 50-lakehouse-single.yaml
-# @dependencies 镜像 car-monit-lakehouse:kind、tabulario/iceberg-rest:1.6.0（均已 kind load）；common 资源已创建
+# @dependencies 镜像 car-monit-lakehouse:kind、tabulario/iceberg-rest:1.6.0、rustfs/rustfs:latest（均已 kind load）；common 资源已创建
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -20,8 +20,6 @@ spec:
       labels:
         app: lakehouse-iceberg-rest
     spec:
-      nodeSelector:
-        kubernetes.io/hostname: cilium-lab-worker
       enableServiceLinks: false
       containers:
         - name: iceberg-rest
@@ -32,7 +30,25 @@ spec:
               containerPort: 8181
           env:
             - name: CATALOG_WAREHOUSE
-              value: file:///warehouse/
+              value: s3://lakehouse/warehouse
+            - name: CATALOG_IO__IMPL
+              value: org.apache.iceberg.aws.s3.S3FileIO
+            - name: CATALOG_S3_ENDPOINT
+              value: http://rustfs:9000
+            - name: CATALOG_S3_PATH__STYLE__ACCESS
+              value: "true"
+            - name: AWS_REGION
+              value: us-east-1
+            - name: AWS_ACCESS_KEY_ID
+              valueFrom:
+                secretKeyRef:
+                  name: lakehouse-s3
+                  key: access-key
+            - name: AWS_SECRET_ACCESS_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: lakehouse-s3
+                  key: secret-key
             - name: CATALOG_URI
               value: jdbc:postgresql://car-monit-pg-ha-rw.car-monit.svc.cluster.local:5432/iceberg
             - name: CATALOG_JDBC_USER
@@ -47,9 +63,6 @@ spec:
                   key: password
             - name: JAVA_TOOL_OPTIONS
               value: "-Xms128m -Xmx256m"
-          volumeMounts:
-            - name: warehouse
-              mountPath: /warehouse
           readinessProbe:
             httpGet:
               path: /v1/config
@@ -64,10 +77,6 @@ spec:
             limits:
               cpu: "1000m"
               memory: "512Mi"
-      volumes:
-        - name: warehouse
-          persistentVolumeClaim:
-            claimName: lakehouse-warehouse
 ---
 apiVersion: apps/v1
 kind: Deployment
@@ -86,8 +95,6 @@ spec:
       labels:
         app: lakehouse-ingest
     spec:
-      nodeSelector:
-        kubernetes.io/hostname: cilium-lab-worker
       enableServiceLinks: false
       securityContext:
         runAsUser: 0
@@ -99,9 +106,28 @@ spec:
           envFrom:
             - configMapRef:
                 name: lakehouse-env
+          env:
+            - name: LAKEHOUSE_S3_ACCESS_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: lakehouse-s3
+                  key: access-key
+            - name: LAKEHOUSE_S3_SECRET_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: lakehouse-s3
+                  key: secret-key
+            - name: LAKEHOUSE_MEDIA_ACCESS_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: lakehouse-s3
+                  key: access-key
+            - name: LAKEHOUSE_MEDIA_SECRET_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: lakehouse-s3
+                  key: secret-key
           volumeMounts:
-            - name: warehouse
-              mountPath: /warehouse
             - name: state
               mountPath: /var/lib/lakehouse
       containers:
@@ -112,9 +138,18 @@ spec:
           envFrom:
             - configMapRef:
                 name: lakehouse-env
+          env:
+            - name: LAKEHOUSE_S3_ACCESS_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: lakehouse-s3
+                  key: access-key
+            - name: LAKEHOUSE_S3_SECRET_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: lakehouse-s3
+                  key: secret-key
           volumeMounts:
-            - name: warehouse
-              mountPath: /warehouse
             - name: state
               mountPath: /var/lib/lakehouse
           resources:
@@ -125,9 +160,6 @@ spec:
               cpu: "1000m"
               memory: "512Mi"
       volumes:
-        - name: warehouse
-          persistentVolumeClaim:
-            claimName: lakehouse-warehouse
         - name: state
           emptyDir: {}
 ---
@@ -148,8 +180,6 @@ spec:
       labels:
         app: lakehouse-api
     spec:
-      nodeSelector:
-        kubernetes.io/hostname: cilium-lab-worker
       enableServiceLinks: false
       securityContext:
         runAsUser: 0
@@ -185,12 +215,30 @@ spec:
           env:
             - name: LAKEHOUSE_API_PORT
               value: "8080"
+            - name: LAKEHOUSE_S3_ACCESS_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: lakehouse-s3
+                  key: access-key
+            - name: LAKEHOUSE_S3_SECRET_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: lakehouse-s3
+                  key: secret-key
+            - name: LAKEHOUSE_MEDIA_ACCESS_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: lakehouse-s3
+                  key: access-key
+            - name: LAKEHOUSE_MEDIA_SECRET_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: lakehouse-s3
+                  key: secret-key
           ports:
             - name: http
               containerPort: 8080
           volumeMounts:
-            - name: warehouse
-              mountPath: /warehouse
             - name: state
               mountPath: /var/lib/lakehouse
           readinessProbe:
@@ -214,8 +262,5 @@ spec:
               cpu: "1000m"
               memory: "512Mi"
       volumes:
-        - name: warehouse
-          persistentVolumeClaim:
-            claimName: lakehouse-warehouse
         - name: state
           emptyDir: {}

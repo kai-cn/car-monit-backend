@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
-# @description WSL Docker Compose Lakehouse 高可用实机验收：Iceberg REST x2 + ingest x2 + api x2 + Nginx 负载均衡；
+# @description WSL Docker Compose Lakehouse 高可用实机验收：RustFS(S3) + Iceberg REST x2 + ingest x2 + api x2 + Nginx 负载均衡；
 #              第一批 12 条事件提交后强杀 api1 验证 Nginx 仍可访问、强杀 ingest1 验证 Kafka 组再均衡后 ingest2 继续吞吐
 #              （第二批 12 条 key 分布到 6 分区）；重启后校验恢复；结束后 down -v。
 # @author Tencent Hunyuan Hy
-# @date 2027-01-02 15:20:00
+# @date 2027-01-01 22:57:00
 # @usage bash /mnt/d/work/IdeaProjects/car-monit-backend-new/runtime-logs/wsl-docker-ha/187-lakehouse-ha-test.sh
-# @dependencies WSL Docker Compose、car-monit-lakehouse:1.0.0、SeaweedFS 3.80、tabulario/iceberg-rest:1.6.0、nginx:alpine（本地）
+# @dependencies WSL Docker Compose、car-monit-lakehouse:1.0.0（含 boto3）、rustfs/rustfs:latest、tabulario/iceberg-rest:1.6.0、nginx:alpine（本地）
 set -u
 CFG=/srv/compose/wsl-ha/lakehouse-ha-compose.yml
 P=wsl-lakehouse-ha
@@ -48,17 +48,19 @@ PY
 echo "===== 1. compose up infra + 2 iceberg-rest ====="
 docker compose -p "$P" -f "$CFG" down -v --remove-orphans >/dev/null 2>&1 || true
 rm -f "$SAMPLE_DIR/sample.jsonl" "$SAMPLE_DIR/batch1.txt" "$SAMPLE_DIR/batch2.txt"
-sudo rm -rf /srv/compose/wsl-ha/lakehouse/warehouse/*
+sudo rm -rf /srv/compose/wsl-ha/rustfs/ha-data/* /srv/compose/wsl-ha/lakehouse/warehouse/*
+sudo mkdir -p /srv/compose/wsl-ha/rustfs/ha-data && sudo chown 10001:10001 /srv/compose/wsl-ha/rustfs/ha-data
 mkdir -p "$SAMPLE_DIR"; chmod 777 "$SAMPLE_DIR"
-docker compose -p "$P" -f "$CFG" up -d kafka postgres iceberg-rest1 iceberg-rest2 2>&1 | tail -4
+docker compose -p "$P" -f "$CFG" up -d rustfs kafka postgres iceberg-rest1 iceberg-rest2 2>&1 | tail -4
 for i in $(seq 1 60); do
   h1=$(docker inspect wsl-lh-ha-iceberg-rest1 --format '{{.State.Health.Status}}' 2>/dev/null || echo start)
   h2=$(docker inspect wsl-lh-ha-iceberg-rest2 --format '{{.State.Health.Status}}' 2>/dev/null || echo start)
-  echo "[$((i*2-2))s] iceberg_health rest1=$h1 rest2=$h2"
-  [ "$h1" = "healthy" ] && [ "$h2" = "healthy" ] && break
+  rh=$(docker inspect wsl-lh-ha-rustfs --format '{{.State.Health.Status}}' 2>/dev/null || echo start)
+  echo "[$((i*2-2))s] rustfs=$rh iceberg_health rest1=$h1 rest2=$h2"
+  [ "$h1" = "healthy" ] && [ "$h2" = "healthy" ] && [ "$rh" = "healthy" ] && break
   sleep 2
 done
-[ "$h1" = "healthy" ] && [ "$h2" = "healthy" ] || { echo "ICEBERG REST NOT HEALTHY"; exit 1; }
+[ "$h1" = "healthy" ] && [ "$h2" = "healthy" ] && [ "$rh" = "healthy" ] || { echo "RUSTFS/ICEBERG REST NOT HEALTHY"; exit 1; }
 
 echo "===== 2. nginx + bootstrap + ingest/api x2 ====="
 docker compose -p "$P" -f "$CFG" up -d nginx 2>&1 | tail -2
@@ -68,6 +70,7 @@ for i in $(seq 1 20); do
   [ "$c" = "200" ] && break
   sleep 1
 done
+docker compose -p "$P" -f "$CFG" run --rm --no-deps ingest1 s3-init 2>&1 | tail -12
 docker compose -p "$P" -f "$CFG" run --rm --no-deps ingest1 bootstrap 2>&1 | tail -4
 docker compose -p "$P" -f "$CFG" up -d ingest1 ingest2 api1 api2 2>&1 | tail -6
 ok=0
@@ -119,10 +122,10 @@ for i in $(seq 1 45); do
 done
 echo "ingest2 commits=$(docker logs wsl-lh-ha-ingest2 2>&1 | grep -c 'Bronze 批次已提交')"
 TOTAL=$(docker exec -i wsl-lh-ha-api2 python - <<'PY' 2>/dev/null | tail -1
-import os, json
+from lakehouse.config import Config
 from pyiceberg.catalog.rest import RestCatalog
-props = json.loads(os.environ.get('LAKEHOUSE_CATALOG_PROPERTIES') or '{}')
-cat = RestCatalog(os.environ.get('LAKEHOUSE_CATALOG_NAME','lake'), uri=os.environ['LAKEHOUSE_CATALOG_URI'], **props)
+props = Config.load().catalog_properties()
+cat = RestCatalog('lake', uri='http://nginx:8181', **props)
 t = cat.load_table('bronze.bronze_raw_event')
 print(t.scan().to_arrow().num_rows)
 PY
@@ -140,10 +143,12 @@ docker compose -p "$P" -f "$CFG" ps --format '{{.Name}} {{.Status}}' 2>&1 | tail
 read -r ROWS OFFS SNAP <<< "$(metrics)"
 echo "final_healthz=$(curl -s -m 5 -o /dev/null -w '%{http_code}' http://127.0.0.1:18088/healthz) rows=$ROWS committed_offsets=$OFFS snapshots=$SNAP"
 echo "readyz=$(curl -s -m 5 http://127.0.0.1:18088/readyz | head -c 180)"
+echo "rustfs_buckets=$(docker exec wsl-lh-ha-rustfs sh -c 'ls /data 2>/dev/null | tr "\n" ","' 2>/dev/null)"
+echo "rustfs_warehouse_files=$(docker exec wsl-lh-ha-rustfs sh -c 'find /data -type f 2>/dev/null | wc -l' 2>/dev/null)"
 
 echo "===== 7. cleanup ====="
 docker compose -p "$P" -f "$CFG" down -v 2>&1 | tail -3
-sudo rm -rf /srv/compose/wsl-ha/lakehouse/warehouse/*
+sudo rm -rf /srv/compose/wsl-ha/rustfs/ha-data/* /srv/compose/wsl-ha/lakehouse/warehouse/*
 rm -f "$SAMPLE_DIR/sample.jsonl" "$SAMPLE_DIR/batch1.txt" "$SAMPLE_DIR/batch2.txt"
 if [ "${TOTAL:-0}" -ge 24 ]; then echo "LAKEHOUSE_HA_OK committed_offsets=$OFFS snapshots=$SNAP total_records=$TOTAL"; else echo "LAKEHOUSE_HA_FAILED total_records=${TOTAL:-0}"; fi
 free -m | head -2

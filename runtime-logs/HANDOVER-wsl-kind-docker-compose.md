@@ -1,7 +1,7 @@
 <!--
 @description 交接文档：2027-01-01 会话完成 WSL Docker Compose / kind 集群全组件单机与高可用部署、实机验收、镜像管理与后续交接入口。
 @author Tencent Hunyuan Hy
-@date 2027-01-01 19:30:00
+@date 2027-01-01 23:40:00
 @usage 新会话先读本文件 → runtime-logs/TASK-STATUS-wsl-kind-docker-compose.md（任务现状/遗留项）→ runtime-logs/wsl-docker-ha/REPORT.md（验收细节）。
 @dependencies WSL openEuler-24.03-LTS-SP4、Docker/Compose、kind 集群 cilium-lab；凭据均由 /srv/compose/wsl-services/.env 或 k8s Secret 提供，不在文档中记录。
 -->
@@ -29,19 +29,20 @@
 | 应用 | api/backend/front/flink-search-sync 各 1 副本 | 全部 1/1 Running |
 | Flink CDC（OutboxRelay） | `car-monit-flink-cdc`（`k8s/41a-flink-cdc-ha.yaml`，2 副本 + podAntiAffinity + PDB） | 2/2 Running，PDB healthy 2/1 |
 | 镜像/数据 | `car-monit-kafka:9092`、`car-monit-pg-ha-rw:5432`、Kafka topic `traffic.raw.v1`（RF3，6 分区） | 正常 |
+| metrics-server | `kube-system/metrics-server`（`car-monit/metrics-server:0.7.2`，`k8s/00-metrics-server.yaml`，`--kubelet-insecure-tls`） | 1/1 Running；APIService `v1beta1.metrics.k8s.io` Available=True，`kubectl top` 正常 |
 
-### 2.2 kind 集群（namespace `lakehouse`）
+### 2.2 kind 集群（namespace `lakehouse`，RustFS S3）
 
 | 对象 | 配置 | 状态 |
 |---|---|---|
-| `lakehouse-iceberg-rest` | `tabulario/iceberg-rest:1.6.0`，replicas=2，JDBC Catalog 指向 CNPG 库 `iceberg`（角色 `iceberg`），warehouse `file:///warehouse/` + `JAVA_TOOL_OPTIONS=-Xms128m -Xmx256m` | 2/2 |
-| `lakehouse-ingest` | `car-monit-lakehouse:kind`，replicas=2，args `ingest`，initContainer `bootstrap`，Kafka 组 `lakehouse-archive-v1` | 2/2 |
-| `lakehouse-api` | `car-monit-lakehouse:kind`，replicas=2，args `serve`，initContainer `wait-table`，`/healthz` `/readyz` `/v1/status` `/metrics` | 2/2 |
+| `rustfs` | `rustfs/rustfs:latest`（Deployment 1 副本 + PVC `rustfs-data` 5Gi + Service 9000/9001；initContainer 修正 local-path 属主 10001），桶 `lakehouse` / `car-monit-media` | 1/1；`/data` 有 warehouse 对象（113 文件） |
+| `lakehouse-iceberg-rest` | `tabulario/iceberg-rest:1.6.0`，replicas=2，JDBC Catalog 指向 CNPG 库 `iceberg`（角色 `iceberg`），warehouse `s3://lakehouse/warehouse` + `S3FileIO`/`CATALOG_S3_ENDPOINT=http://rustfs:9000`；无 nodeSelector/PVC | 2/2 |
+| `lakehouse-ingest` | `car-monit-lakehouse:kind`，replicas=2，args `ingest`，initContainer `bootstrap`（自动确保 S3/media 桶），Kafka 组 `lakehouse-archive-v1` | 2/2 |
+| `lakehouse-api` | `car-monit-lakehouse:kind`，replicas=2，args `serve`，initContainer `wait-table`，`/healthz` `/readyz` `/v1/status` `/metrics`；Service NodePort **30081**（30080 被 kps-grafana 占用） | 2/2；节点 IP:30081 可达 |
 | PDB | 以上三类各一个 `minAvailable: 1` | 生效 |
-| PVC | `lakehouse-warehouse` 5Gi（standard/local-path RWO） | Bound；所有 Pod `nodeSelector: kubernetes.io/hostname=cilium-lab-worker` |
-| 数据 | 表 `bronze.bronze_raw_event` 36 行（3 个 snapshot 阶段共 4 snapshots），Kafka `traffic.raw.v1` 保留 | 演示/测试数据，待决定保留或清理 |
+| 数据 | 表 `bronze.bronze_raw_event` 41 行（Kafka 事件 36 + 强杀窗口重放重复 5，`committedOffsets=36`、snapshots=5） | 演示/测试数据，默认保留 |
 
-> 注意：lakehouse 因 RWO local-path 固定在单节点 worker，仅应用层多副本，存储非跨节点 HA；生产需改 S3/MinIO + RWX。`Service` 仅在集群内暴露（8080/8181），未建 Ingress/NodePort。
+> 说明：warehouse 已从本地文件 + RWO PVC + 固定 worker 节点切到 RustFS S3，应用 Pod 可跨 worker/worker2 调度；RustFS 演练为单副本（生产应换分布式 RustFS/云 OBS，仅改 `LAKEHOUSE_S3_*`/`LAKEHOUSE_S3_CLIENT`）。S3 访问经 `lakehouse.storage.s3` 抽象（boto3 默认、minio 可选可切换）。
 
 ### 2.3 WSL Docker / Compose
 
@@ -55,16 +56,16 @@
   - `flink-ha-compose.yml` + `flink-ha-config.yaml`：3 ZooKeeper + 2 JM（18081/18082）+ 1 TM；ZooKeeper HA latch `/flink/car-monit-flink-wsl/leader/latch`；共享 `/srv/compose/wsl-ha/flink-ha/data`。
   - `redis-ha-compose.yml` + `redis-ha/redis.conf.tpl`：6 节点 Cluster（7000-7005，bus 17000-17005）。
   - `pg-ha-compose.yml` + `pg-ha/Dockerfile` + `patroni.yml.tpl`：3 etcd（`quay.io/coreos/etcd:v3.5.15`，`--enable-v2=true`）+ 3 Patroni（镜像 `car-monit/patroni-pg18:1.0`，PG host 15441-15443，REST 18011-18013）。
-  - `lakehouse-single-compose.yml` / `lakehouse-ha-compose.yml` + `lakehouse/nginx-lb.conf`：Kafka + PG18 + Iceberg REST（本地 warehouse `/srv/compose/wsl-ha/lakehouse/warehouse`）+ ingest/api，HA 各 2 副本 + Nginx（18088→api、18181→catalog，`resolver 127.0.0.11` 动态解析）；契约/注册表/样本/warehouse 由 172 准备到 `/srv/compose/wsl-ha/lakehouse/`。
+  - `lakehouse-single-compose.yml` / `lakehouse-ha-compose.yml` + `lakehouse/nginx-lb.conf`：**RustFS** + Kafka + PG18 + Iceberg REST（warehouse `s3://lakehouse/warehouse`）+ ingest/api，HA 各 2 副本 + Nginx（18088→api、18181→catalog，`resolver 127.0.0.11` 动态解析）；契约/注册表/样本由 172 准备到 `/srv/compose/wsl-ha/lakehouse/`，RustFS 数据目录 `/srv/compose/wsl-ha/rustfs/{data,ha-data}`（属主 10001）。
   - `cdc-single-compose.yml` / `cdc-ha-compose.yml`：`car-monit/flink-cdc:kind`，host 网络直连 WSL 单机 Kafka(9092)/PG18(5433)，`--mode=outbox --batch=50`；HA 为 2 实例（`SKIP LOCKED`）。
-- 镜像构建脚本：`181e-build-pg-ha-image.sh`（Patroni 镜像）、`181g-build-lakehouse-image.sh`（`car-monit-lakehouse:1.0.0`）、`194-build-and-load-kind-lakehouse-image.sh`（`car-monit-lakehouse:kind` + kind load `tabulario/iceberg-rest:1.6.0`）。
-- 内存约束：WSL 12GB；跑 WSL Compose/kind 大负载验收前先执行 `171-kind-apps-scale.sh down`（临时把 kind 的 api/backend/front/flink-cdc/flink-search-sync 缩到 0），结束后 `171-kind-apps-scale.sh restore`。镜像治理过程中 WSL 重启一次，当前业务已恢复，available 约 2.2GB。
+- 镜像构建脚本：`181e-build-pg-ha-image.sh`（Patroni 镜像）、`181g-build-lakehouse-image.sh`（`car-monit-lakehouse:1.0.0`，含 boto3/S3 抽象）、`194-build-and-load-kind-lakehouse-image.sh`（`car-monit-lakehouse:kind` + kind load `tabulario/iceberg-rest:1.6.0`）、`213-install-metrics-server.sh`（Go 源码构建 `car-monit/metrics-server:0.7.2` 并 apply `00-metrics-server.yaml`）、`214-prepare-rustfs-image.sh`（拉取/加载 `rustfs/rustfs:latest` 到两个 worker）。
+- 内存约束：WSL 12GB；跑 WSL Compose/kind 大负载验收前先执行 `171-kind-apps-scale.sh down`（临时把 kind 的 api/backend/front/flink-cdc/flink-search-sync 缩到 0），结束后 `171-kind-apps-scale.sh restore`。本轮 WSL 又重启一次，业务全部恢复，available 约 1.8-2.1GB。
 - 镜像治理（2027-01-01 已落地，详见 `wsl-image-mgmt/IMAGE-MANAGEMENT.md` 第 6 节）：
   - 本地 registry `car-monit-registry:5000` 已接入 `kind` 网络；`/srv/car-monit/kind/certs.d/{docker.io,quay.io,ghcr.io,registry.k8s.io,reg.kyverno.io,public.ecr.aws,k8s.m.daocloud.io,docker.1ms.run}/hosts.toml` 已配置本地 registry 优先（备份 `certs.d.bak.<ts>`）；node 按需拉取已实证（kubelet 从 registry 拉 alpine 510ms）。
   - 46 个集群工作负载镜像已推本地 registry（47 repos/4.7GB）；3 个 digest 引用 cilium 镜像保留节点本地副本（Docker push 单架构 digest 与 index digest 不一致）。
   - 节点按最小集清理：control-plane 15→1.5GB（37→10 images）、worker 17→11GB（47→14）、worker2 19→4.7GB（50→17）；宿主 Docker 63→23 images、17.85→7.78GB（仅保留 WSL compose 引用镜像 + `python:3.12-slim` + 运行中容器镜像 + kindest/node + registry:2）。
   - CNCF 缩容栈镜像（grafana/loki/keda/argocd/kyverno/dex/prometheus/otel 等）宿主与 3 节点均 0 份、仅本地 registry 1 份；需要时从 registry 拉起。
-  - 注意：WSL 重启后 Redis Cluster 可能出现 CLUSTERDOWN，执行 `wsl-kind-cilium/136-repair-cluster-meet.sh` 修复后再重启 backend；见 TASK-STATUS T13。
+  - 注意：WSL 重启后 Redis Cluster 可能出现 CLUSTERDOWN（旧 nodes.conf 地址失效）；直接执行 `wsl-image-mgmt/211-post-reboot-health.sh`，其中会自动检测并调用 `136-repair-cluster-meet.sh` 修复后再重启 backend（T13 已收口）。
 
 ## 3. 资产索引
 

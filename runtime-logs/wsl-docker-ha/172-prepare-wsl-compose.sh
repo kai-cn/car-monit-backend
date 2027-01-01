@@ -55,6 +55,10 @@ sudo chown "$(id -u):$(id -g)" "$DST/pg-ha"/patroni-*.yml
 echo "[2d/3] lakehouse configs & contracts"
 sudo mkdir -p "$DST/lakehouse/contracts" "$DST/lakehouse/samples" "$DST/lakehouse/warehouse"
 sudo chmod 777 "$DST/lakehouse/samples" "$DST/lakehouse/warehouse"
+# RustFS 容器以 uid/gid 10001 运行，bind 挂载目录需属主 10001（local/path 同样由 initContainer 修正）
+sudo mkdir -p "$DST/rustfs/data" "$DST/rustfs/ha-data"
+sudo chown -R 10001:10001 "$DST/rustfs"
+sudo chmod 750 "$DST/rustfs/data" "$DST/rustfs/ha-data"
 sudo cp -f "$SRC/compose/lakehouse/"* "$DST/lakehouse/"
 sudo cp -f /mnt/d/work/IdeaProjects/car-monit-api/docs/unified-platform/appendix/D-来源注册表.json "$DST/lakehouse/registry.json"
 sudo cp -rf /mnt/d/work/IdeaProjects/car-monit-api/contracts/unified-platform/json-schema/. "$DST/lakehouse/contracts/"

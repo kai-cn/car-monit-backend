@@ -214,3 +214,62 @@ bash .../wsl-docker-ha/193-final-verify-state.sh
 - CNCF 缩容栈镜像（grafana/loki/keda/argocd/kyverno/dex/prometheus/otel 等）宿主与三节点 0 份，仅本地 registry 1 份。
 - 事件：清理过程 WSL 无响应一次并重启；Redis Cluster 出现 CLUSTERDOWN，用 `136-repair-cluster-meet.sh` 修复后将 backend 重启恢复；最终全集群无异常 Pod、Kafka quorum 3、ES green 3、Flink 作业 RUNNING（checkpoint 165/166 正常）、Lakehouse healthz=200/snapshots=4、CDC HA 2/2、backend 1/1。
 
+## 9. 2027-01-01 追加：metrics-server、RustFS S3 与 S3 客户端抽象、遗留项收口
+
+> 说明：本节变更取代第 6 节中 Lakehouse 本地文件 warehouse（`file:///warehouse/` + RWO PVC/固定 worker 节点）方案；旧方案保留为历史记录。
+
+### 9.1 kind metrics-server（kubectl top）
+
+- 现象：`kubectl -n car-monit top pods` 报 `error: Metrics API not available`（集群此前未部署 metrics-server）。
+- 镜像源：`registry.k8s.io` 重定向到 us-west2-docker.pkg.dev 超时；Docker Hub 经 docker.1ms.run 拉取时 blob 重定向到 cloudfront-docker-cf.mrs.1ms.run 超时。验证 `codeload.github.com`、`api.github.com`、`goproxy.cn` 可达，采用 **Go 源码编译 metrics-server v0.7.2 静态二进制 + alpine:3.20** 构建 `car-monit/metrics-server:0.7.2`。
+- 清单：`wsl-kind-cilium/k8s/00-metrics-server.yaml`（ServiceAccount/ClusterRole/RoleBinding/ClusterRoleBinding/Service/APIService `v1beta1.metrics.k8s.io`/Deployment；`--kubelet-insecure-tls` 适配 kind 自签 kubelet 证书；`runAsUser 1000`、readOnlyRootFilesystem、`/tmp` emptyDir；requests 20m/64Mi、limits 200m/128Mi）。
+- 脚本：`wsl-docker-ha/213-install-metrics-server.sh`（缺镜像时自动下载源码+Go 编译+构建镜像，再 kind load、apply、等待 APIService Available 并用 `kubectl top` 验证）。
+- 验收：`apiservice_available=True`、`deploy_ready=1`；`kubectl top nodes` 与 `kubectl -n car-monit top pods` 正常输出（例如 backend 466Mi/apiserver 指标正常）。
+
+### 9.2 RustFS S3 对象存储与 Lakehouse S3 化（T3/T4）
+
+- 镜像：`rustfs/rustfs:latest`（GHCR 镜像站 `ghcr.nju.edu.cn/rustfs/rustfs:latest` 可达，811MB，digest `sha256:2b7ab5b97481d4670de29826b09999ec809ad94e1825cec39642023477742620`），脚本 `214-prepare-rustfs-image.sh` 负责拉取/tag/仅加载 worker 与 worker2（控制面带 NoSchedule 污点，不重复占用 800MB）。
+- kind 资源并入 `k8s/50-lakehouse-common.yaml`：Secret `lakehouse-s3`（dev 凭据）、PVC `rustfs-data`（5Gi standard）、Deployment `rustfs`（initContainer 以 root 修正 local-path 卷属主为 10001，再以 uid 10001 运行；readiness/liveness `/health`；requests 50m/128Mi、limits 500m/256Mi；Recreate 策略）、Service `rustfs:9000/9001`。
+- 配置变更：
+  - ConfigMap `lakehouse-env`：`LAKEHOUSE_WAREHOUSE=s3://lakehouse/warehouse`、`LAKEHOUSE_S3_CLIENT=boto3`、`LAKEHOUSE_S3_ENDPOINT=http://rustfs:9000`、`LAKEHOUSE_S3_REGION/PATH_STYLE` 与 `LAKEHOUSE_MEDIA_ENDPOINT/BUCKET/REGION`；
+  - 移除 `lakehouse-warehouse` PVC、各 Deployment 的 `nodeSelector: cilium-lab-worker` 与 `/warehouse` 挂载 → lakehouse Pod 可跨节点调度；
+  - `lakehouse-iceberg-rest` 使用 `CATALOG_WAREHOUSE=s3://lakehouse/warehouse` + `CATALOG_IO__IMPL=org.apache.iceberg.aws.s3.S3FileIO` + `CATALOG_S3_ENDPOINT/PATH__STYLE__ACCESS` + `AWS_ACCESS_KEY_ID/SECRET_ACCESS_KEY`（来自 Secret）；
+  - `lakehouse-ingest` bootstrap initContainer 与 api 容器注入 S3/媒体凭据；`bootstrap` 自动 ensure warehouse+media bucket，新增 CLI 子命令 `lakehouse s3-init`；
+  - `lakehouse-api` Service 改 `NodePort 30081`（30080 已被 `monitoring/kps-grafana` 占用）。
+- 验收（192，kind）：
+  - namespace 重建 + common/single apply；RustFS 8-10s Ready；bootstrap 日志 `已确保 S3 bucket 存在 buckets=[warehouse:lakehouse, media:car-monit-media]`；RustFS `/data` 出现 `lakehouse`、`car-monit-media`；
+  - 单机 12 条样本 → `committedOffsets=12`、扫描 12 行；HA 各 2 副本+3 PDB → 24 行；强杀 ingest/api Pod 后恢复 2/2，全流程 `LAKEHOUSE_KIND_OK`；最终 `offsets=36`、表 41 行、warehouse 文件 113 个（41 行=36 去重事件+5 条强杀窗口重放重复，见 T16）；
+  - NodePort 30081 在 worker/worker2 节点 IP 上 `/healthz` 200；`/v1/status`（带令牌）200、无令牌 401；`/v1/schema`、`/v1/offsets`、`/v1/maintenance/plan` 200；`/api/v1/lake/captures` 返回 503（lh_silver 未物化，语义化错误）、`/media/*` 返回 503（未配置 LAKEHOUSE_CTL_DSN），非 404/500。
+- 验收（186/187，WSL Compose，模板含 `rustfs` 服务，数据目录 `/srv/compose/wsl-ha/rustfs/{data,ha-data}` 由 172 准备并 chown 10001）：
+  - 单机：`s3-init` 输出 warehouse+media 桶；bootstrap 建表；12 条 → `committedOffsets=12`、12 行、RustFS 43 文件；`LAKEHOUSE_SINGLE_OK`；
+  - HA：RustFS + 2 iceberg-rest + 2 ingest + 2 api + nginx；杀 api1 后 Nginx 仍可访问；杀 ingest1 后 ingest2 续传；最终 `committedOffsets=24`、表 24 行、snapshots=3、RustFS 113 文件；`LAKEHOUSE_HA_OK`。
+
+### 9.3 S3 客户端抽象（`car-monit-api` 仓库 `car-monit-lakehouse`）
+
+- 新增 `src/lakehouse/storage/s3.py` + `__init__.py`：
+  - `S3Client` 协议（`ensure_bucket`、`put_object(if_none_match)`、`head_object`、`get_object`、`delete_object`、`list_objects`、`presign_get`），统一未命中=None、条件写入冲突=False、metadata 键小写、分页 token；
+  - `S3Settings`（endpoint/bucket/access_key/secret_key/region/path_style/client/timeout/retries）→ `catalog_properties()` 生成 PyIceberg `s3.*` 属性，`validate()` 校验；
+  - `register_s3_client` / `create_s3_client` 工厂注册表：内置 `boto3`（默认，`[s3]` extra）与 `minio`（可选，`[s3-minio]` extra，未安装时仅选中才报 ImportError）；后续新增 SDK/存储只需实现协议并注册，业务代码不改；
+  - `extract_bucket_from_uri` 解析 `s3://` bucket。
+- 改造：
+  - `media/store_s3.py`：`S3MediaStore` 改为通过 `S3Client` 接口操作（支持 `client=` 注入或 `client_name=` 工厂创建），保留原有 10 个 S3 语义测试全部通过；
+  - `config.py`：新增 `s3: S3Settings`、`LAKEHOUSE_S3_*` 加载、`catalog_properties()` 与显式 `LAKEHOUSE_CATALOG_PROPERTIES` 覆盖规则、S3 warehouse 必填 endpoint/凭据校验、redacted 脱敏；
+  - `catalog.py`：`build_catalog` 改用合并后的 S3 属性；
+  - `cli.py`：`_media_ctx_kwargs` 支持 `LAKEHOUSE_MEDIA_CLIENT`/`LAKEHOUSE_S3_CLIENT` 切换；新增 `s3-init` 子命令；`bootstrap` 自动 ensure warehouse/media 桶；
+  - `pyproject.toml`/`Dockerfile`：`[s3]` extra 与镜像安装 `.[kafka,postgres,s3]`（镜像内 boto3 1.45.11）；`README.md`/`.env.example` 同步 S3 配置与抽象说明；
+  - T10 位点：`writer.py` 每批次按当前快照合并位点；`offsets.py` 的 `offsets_from_table`/`latest_batch` 改为按分区合并最近 50 个快照最大值（覆盖 PyIceberg 并发内部重试把旧属性写入新快照的场景）。
+- 验证：
+  - 单元测试（WSL `/srv/car-monit/venv-lakehouse`）：`pytest tests/` **724 passed, 10 skipped**（含新增 `tests/test_storage_s3.py` 11 例、writer/offsets 合并用例；10 skipped 为无 S3 端点时的 S3 语义测试）；
+  - 针对真实 RustFS（`127.0.0.1:9000`）：`tests/test_media_store_s3.py` **10 passed**；
+  - 本地 RustFS + venv 验证 SQL Catalog `s3://lakehouse/warehouse`：`s3-init` 建桶、`bootstrap` 在 RustFS 生成 `metadata/00000-*.metadata.json`、`catalog_properties` 生效；
+  - `car-monit-lakehouse:1.0.0` 与 `:kind` 已重建并 load 到 3 节点，kind 192 / compose 186/187 使用最终镜像通过。
+
+### 9.4 遗留项收口与运维脚本
+
+- `wsl-image-mgmt/211-post-reboot-health.sh`：新增等待节点 Ready、检查 Redis Cluster 6 节点 `cluster_state` 非 ok 时自动执行 `136-repair-cluster-meet.sh`（T13）；并补充 metrics-server、Lakehouse/RustFS 检查。
+- `193-final-verify-state.sh`：补充 metrics-server/`kubectl top`、RustFS 桶与对象数、Lakehouse S3 location/offsets、NodePort 30081 检查；修复 Flink leader Pod 匹配（`RESTARTS` 列带 `(47m ago)` 导致 `awk $6` 偏移，改为 JSONPath 按 `status.podIP` 匹配）。
+- `172-prepare-wsl-compose.sh`：创建并 chown 10001 `/srv/compose/wsl-ha/rustfs/{data,ha-data}`。
+- 本轮 WSL 因高负载/编译重启一次：节点恢复后 Redis Cluster `CLUSTERDOWN` 使 backend CrashLoop，执行 136 修复后恢复（已沉淀到 211 自动修复）。
+- 最终收尾复核（`193`）：kind 全部 Pod 健康（API/backend 1/1、CDC 2/2、Lakehouse 2/2×3、RustFS 1/1、metrics API Available=True、Flink 作业 RUNNING 7+1 finished、Kafka quorum 3、ES green 3），WSL Compose 全部 config 校验通过，无残留测试容器，内存 available 约 1.8GB。
+- 临时 WSL 日志（不入库）：`/srv/car-monit/logs/kind-lakehouse-s3-192.log`、`/srv/car-monit/logs/compose-lakehouse-s3-186.log`、`compose-lakehouse-s3-187-final.log`、`final-verify-193.log`、`build-lakehouse-image-181g.log`。
+
