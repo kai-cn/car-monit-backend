@@ -1,0 +1,49 @@
+# @description 高可用保障：PodDisruptionBudget（多副本组件最小可用 1）+ 关键单例的重建策略说明
+# @author Tencent Hunyuan Hy
+# @date 2027-01-01 07:35:00
+# @usage kubectl apply -f 60-ha.yaml
+# @dependencies 命名空间 car-monit 内已部署对应工作负载
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: car-monit-api-pdb
+  namespace: car-monit
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels:
+      app: car-monit-api
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: car-monit-backend-pdb
+  namespace: car-monit
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels:
+      app: car-monit-backend
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: car-monit-front-pdb
+  namespace: car-monit
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels:
+      app: car-monit-front
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: car-monit-pg18-pdb
+  namespace: car-monit
+spec:
+  # 单实例 PG：禁止自愿驱逐（排空节点前需人工接管）
+  maxUnavailable: 0
+  selector:
+    matchLabels:
+      app: car-monit-pg18

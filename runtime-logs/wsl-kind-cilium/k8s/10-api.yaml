@@ -11,7 +11,7 @@ metadata:
   labels:
     app: car-monit-api
 spec:
-  replicas: 1
+  replicas: 2
   revisionHistoryLimit: 2
   selector:
     matchLabels:
@@ -27,6 +27,15 @@ spec:
         app: car-monit-api
     spec:
       terminationGracePeriodSeconds: 30
+      # api 不访问 kube-apiserver，关闭 SA token 挂载（生产加固）
+      automountServiceAccountToken: false
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: kubernetes.io/hostname
+          whenUnsatisfiable: ScheduleAnyway
+          labelSelector:
+            matchLabels:
+              app: car-monit-api
       containers:
         - name: api
           image: car-monit/api:jib-80ecb43b

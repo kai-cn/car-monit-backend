@@ -1,0 +1,79 @@
+# @description PostgreSQL 每日备份 CronJob（pg_dump -Fc 到独立备份 PVC，保留 7 天）与备份 PVC
+# @author Tencent Hunyuan Hy
+# @date 2027-01-01 07:35:00
+# @usage kubectl apply -f 65-pg-backup.yaml；手动触发：kubectl -n car-monit create job --from=cronjob/car-monit-pg-backup car-monit-pg-backup-manual
+# @dependencies secret car-monit-pg-auth（POSTGRES_PASSWORD）
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: car-monit-pg-backup
+  namespace: car-monit
+  labels:
+    app: car-monit-pg-backup
+spec:
+  accessModes:
+    - ReadWriteOnce
+  storageClassName: standard
+  resources:
+    requests:
+      storage: 5Gi
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: car-monit-pg-backup
+  namespace: car-monit
+  labels:
+    app: car-monit-pg-backup
+spec:
+  # 02:30 UTC = 北京时间 10:30 每日
+  schedule: "30 2 * * *"
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      backoffLimit: 1
+      activeDeadlineSeconds: 1800
+      template:
+        metadata:
+          labels:
+            app: car-monit-pg-backup
+        spec:
+          restartPolicy: Never
+          automountServiceAccountToken: false
+          containers:
+            - name: backup
+              image: car-monit/pg-opt3:kind
+              imagePullPolicy: IfNotPresent
+              env:
+                - name: PGPASSWORD
+                  valueFrom:
+                    secretKeyRef:
+                      name: car-monit-pg-auth
+                      key: POSTGRES_PASSWORD
+              command:
+                - bash
+                - -c
+                - |
+                  set -euo pipefail
+                  STAMP=$(date +%Y%m%d-%H%M%S)
+                  pg_dump -h car-monit-pg18 -p 5433 -U postgres -d traffic -Fc \
+                    -f "/backup/traffic-${STAMP}.dump"
+                  # 保留 7 天
+                  find /backup -name 'traffic-*.dump' -mtime +7 -delete
+                  ls -lh /backup | tail -5
+              volumeMounts:
+                - name: backup
+                  mountPath: /backup
+              resources:
+                requests:
+                  cpu: "100m"
+                  memory: "128Mi"
+                limits:
+                  cpu: "500m"
+                  memory: "512Mi"
+          volumes:
+            - name: backup
+              persistentVolumeClaim:
+                claimName: car-monit-pg-backup

@@ -1,8 +1,23 @@
-# @description Elasticsearch 9.5.7（单节点，关闭安全认证，对应原 host 网络 es9）Deployment 与 Service
+# @description Elasticsearch 9.5.7（单节点，关闭安全认证，PVC 持久化）Deployment 与 Service
 # @author Tencent Hunyuan Hy
-# @date 2027-01-01 04:30:00
+# @date 2027-01-01 07:30:00
 # @usage kubectl apply -f 23-es.yaml（需宿主 vm.max_map_count >= 262144，本机已为 262144）
 # @dependencies 镜像 elasticsearch:9.5.7 已 kind load
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: car-monit-es-data
+  namespace: car-monit
+  labels:
+    app: car-monit-es
+spec:
+  accessModes:
+    - ReadWriteOnce
+  storageClassName: standard
+  resources:
+    requests:
+      storage: 5Gi
+---
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -23,8 +38,20 @@ spec:
         app: car-monit-es
     spec:
       terminationGracePeriodSeconds: 30
+      automountServiceAccountToken: false
       securityContext:
         fsGroup: 1000
+      initContainers:
+        # local-path PVC 目录为 root:root，ES(1000:0) 需可写
+        - name: pvc-chown
+          image: elasticsearch:9.5.7
+          imagePullPolicy: IfNotPresent
+          securityContext:
+            runAsUser: 0
+          command: ["bash", "-c", "chown -R 1000:0 /usr/share/elasticsearch/data && chmod -R g+rwX /usr/share/elasticsearch/data"]
+          volumeMounts:
+            - name: data
+              mountPath: /usr/share/elasticsearch/data
       containers:
         - name: es
           image: elasticsearch:9.5.7
@@ -73,7 +100,8 @@ spec:
             failureThreshold: 6
       volumes:
         - name: data
-          emptyDir: {}
+          persistentVolumeClaim:
+            claimName: car-monit-es-data
 ---
 apiVersion: v1
 kind: Service

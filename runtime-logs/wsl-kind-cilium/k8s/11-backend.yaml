@@ -11,7 +11,7 @@ metadata:
   labels:
     app: car-monit-backend
 spec:
-  replicas: 1
+  replicas: 2
   revisionHistoryLimit: 2
   selector:
     matchLabels:
@@ -27,6 +27,14 @@ spec:
         app: car-monit-backend
     spec:
       terminationGracePeriodSeconds: 30
+      automountServiceAccountToken: false
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: kubernetes.io/hostname
+          whenUnsatisfiable: ScheduleAnyway
+          labelSelector:
+            matchLabels:
+              app: car-monit-backend
       containers:
         - name: backend
           image: car-monit/backend:jib-07fc087a
