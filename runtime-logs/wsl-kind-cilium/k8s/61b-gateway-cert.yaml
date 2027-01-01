@@ -1,0 +1,21 @@
+# @description Gateway 入口证书：由 car-monit-ca-issuer 为 *.car-monit.local 与 car-monit.local 签发 TLS 证书到 secret car-monit-gateway-tls
+# @author Tencent Hunyuan Hy
+# @date 2027-01-01 23:50:00
+# @usage kubectl apply -f 61b-gateway-cert.yaml，等待 kubectl -n car-monit certificate/car-monit-gateway-cert READY=True
+# @dependencies ClusterIssuer car-monit-ca-issuer；Gateway car-monit-gateway 引用 secret car-monit-gateway-tls
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: car-monit-gateway-cert
+  namespace: car-monit
+spec:
+  secretName: car-monit-gateway-tls
+  duration: 2160h
+  renewBefore: 360h
+  commonName: car-monit.local
+  dnsNames:
+    - "*.car-monit.local"
+    - "car-monit.local"
+  issuerRef:
+    name: car-monit-ca-issuer
+    kind: ClusterIssuer

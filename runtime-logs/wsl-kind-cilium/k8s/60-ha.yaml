@@ -1,8 +1,8 @@
-# @description 高可用保障：PodDisruptionBudget（多副本组件最小可用 1）+ 关键单例的重建策略说明
+# @description car-monit 命名空间 PodDisruptionBudget 全量清单：单副本入口 PDB（禁止驱逐但允许清理不健康 Pod）+ ES/Kafka/Flink JM/TM/Redis Cluster 多副本 PDB（节点维护时保 quorum/ISR）；已移除匹配 0 Pod 的 pg18-pdb 反模式
 # @author Tencent Hunyuan Hy
-# @date 2027-01-01 07:35:00
-# @usage kubectl apply -f 60-ha.yaml
-# @dependencies 命名空间 car-monit 内已部署对应工作负载
+# @date 2027-01-01 23:50:00
+# @usage kubectl -n car-monit apply -f 60-ha.yaml
+# @dependencies 命名空间 car-monit 内已部署对应工作负载；CDC PDB 见 41a-flink-cdc-ha.yaml，Lakehouse PDB 见 50-lakehouse-ha.yaml，CNPG PDB 由 operator 自动维护
 apiVersion: policy/v1
 kind: PodDisruptionBudget
 metadata:
@@ -10,6 +10,9 @@ metadata:
   namespace: car-monit
 spec:
   minAvailable: 1
+  # NOTE: 单副本入口 minAvailable=1 时 ALLOWED=0，若不健康 Pod 被驱逐会永久阻塞节点 drain；
+  # AlwaysAllow 仅放宽“不健康 Pod”的驱逐，健康 Pod 仍严格禁止驱逐。
+  unhealthyPodEvictionPolicy: AlwaysAllow
   selector:
     matchLabels:
       app: car-monit-api
@@ -21,6 +24,7 @@ metadata:
   namespace: car-monit
 spec:
   minAvailable: 1
+  unhealthyPodEvictionPolicy: AlwaysAllow
   selector:
     matchLabels:
       app: car-monit-backend
@@ -32,18 +36,75 @@ metadata:
   namespace: car-monit
 spec:
   minAvailable: 1
+  unhealthyPodEvictionPolicy: AlwaysAllow
   selector:
     matchLabels:
       app: car-monit-front
 ---
+# ES：3 副本（app 标签为 car-monit-es-ha），允许驱逐 1 个以保持 quorum
 apiVersion: policy/v1
 kind: PodDisruptionBudget
 metadata:
-  name: car-monit-pg18-pdb
+  name: es-ha-pdb
   namespace: car-monit
 spec:
-  # 单实例 PG：禁止自愿驱逐（排空节点前需人工接管）
-  maxUnavailable: 0
+  minAvailable: 2
+  unhealthyPodEvictionPolicy: AlwaysAllow
   selector:
     matchLabels:
-      app: car-monit-pg18
+      app: car-monit-es-ha
+---
+# Kafka：3 副本（app 标签为 car-monit-kafka-ha），允许驱逐 1 个以保持 ISR
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: kafka-ha-pdb
+  namespace: car-monit
+spec:
+  minAvailable: 2
+  unhealthyPodEvictionPolicy: AlwaysAllow
+  selector:
+    matchLabels:
+      app: car-monit-kafka-ha
+---
+# Flink JobManager：2 副本，允许驱逐 1 个（Standby 接管）
+# NOTE: 实际 Pod 标签是 app=car-monit-flink-ha + component=jobmanager，不能照抄手册里的 app=flink-jobmanager（会匹配 0 Pod）
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: flink-jobmanager-pdb
+  namespace: car-monit
+spec:
+  minAvailable: 1
+  unhealthyPodEvictionPolicy: AlwaysAllow
+  selector:
+    matchLabels:
+      app: car-monit-flink-ha
+      component: jobmanager
+---
+# Flink TaskManager：2 副本，允许驱逐 1 个（剩余 TM 承接作业）
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: flink-taskmanager-pdb
+  namespace: car-monit
+spec:
+  minAvailable: 1
+  unhealthyPodEvictionPolicy: AlwaysAllow
+  selector:
+    matchLabels:
+      app: car-monit-flink-ha
+      component: taskmanager
+---
+# Redis Cluster：6 节点（app=redis-cluster），允许驱逐 2 个（每分片最多丢 1 个副本）
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: redis-cluster-pdb
+  namespace: car-monit
+spec:
+  minAvailable: 4
+  unhealthyPodEvictionPolicy: AlwaysAllow
+  selector:
+    matchLabels:
+      app: redis-cluster

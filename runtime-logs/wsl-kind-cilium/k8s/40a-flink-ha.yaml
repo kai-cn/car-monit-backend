@@ -236,7 +236,9 @@ metadata:
     app: car-monit-flink-ha
     component: taskmanager
 spec:
-  replicas: 1
+  # NOTE: 2 副本提升 TaskManager 进程级冗余（PDB minAvailable=1 -> ALLOWED=1）；
+  #       共享 RWO PVC 受 local-path 限制仍以 nodeSelector 固定 worker 节点，跨节点打散需迁移 S3/RWX 存储（v2.0 阶段 4）。
+  replicas: 2
   strategy:
     type: Recreate
   selector:

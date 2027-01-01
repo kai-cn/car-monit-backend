@@ -1,0 +1,86 @@
+# @description Cilium Gateway API 入口：Gateway（HTTP 80 / HTTPS 443 TLS 终止）与 front/api/backend 三条 HTTPRoute
+# @author Tencent Hunyuan Hy
+# @date 2027-01-01 23:50:00
+# @usage kubectl apply -f 61c-gateway-routes.yaml；NodePort 映射由 172-entry-gateway-layer.sh 处理（30080/30443）
+# @dependencies Cilium gatewayAPI.enabled=true、Gateway API CRD、cert-manager secret car-monit-gateway-tls、Service car-monit-front/car-monit-api/car-monit-backend
+apiVersion: gateway.networking.k8s.io/v1
+kind: Gateway
+metadata:
+  name: car-monit-gateway
+  namespace: car-monit
+spec:
+  gatewayClassName: cilium
+  listeners:
+    - name: http
+      protocol: HTTP
+      port: 80
+      allowedRoutes:
+        namespaces:
+          from: Same
+    - name: https
+      protocol: HTTPS
+      port: 443
+      allowedRoutes:
+        namespaces:
+          from: Same
+      tls:
+        mode: Terminate
+        certificateRefs:
+          - name: car-monit-gateway-tls
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: car-monit-front
+  namespace: car-monit
+spec:
+  parentRefs:
+    - name: car-monit-gateway
+  hostnames:
+    - "car-monit.local"
+  rules:
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /
+      backendRefs:
+        - name: car-monit-front
+          port: 80
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: car-monit-api
+  namespace: car-monit
+spec:
+  parentRefs:
+    - name: car-monit-gateway
+  hostnames:
+    - "api.car-monit.local"
+  rules:
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /
+      backendRefs:
+        - name: car-monit-api
+          port: 9902
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: car-monit-backend
+  namespace: car-monit
+spec:
+  parentRefs:
+    - name: car-monit-gateway
+  hostnames:
+    - "backend.car-monit.local"
+  rules:
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /
+      backendRefs:
+        - name: car-monit-backend
+          port: 9989

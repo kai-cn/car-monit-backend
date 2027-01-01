@@ -1,0 +1,17 @@
+# @description Cilium LB IPAM 地址池：为 Cilium Gateway 生成的 LoadBalancer Service 分配本地 VIP（Kind Docker 网段 172.19.0.0/16，避开节点 .2/.3/.4），使 Gateway 获得 addresses 并置 Programmed=True
+# @author Tencent Hunyuan Hy
+# @date 2027-01-02 00:15:00
+# @usage kubectl apply -f 61d-cilium-lb-pool.yaml（Cilium 需开启 enable-lb-ipam）
+# @dependencies Cilium LB IPAM（已开启）、Gateway Service 标签 gateway.networking.k8s.io/gateway-name=car-monit-gateway
+apiVersion: cilium.io/v2
+kind: CiliumLoadBalancerIPPool
+metadata:
+  name: car-monit-gateway-pool
+spec:
+  blocks:
+    - start: "172.19.0.100"
+      stop: "172.19.0.110"
+  # 仅对 Gateway 生成的 Service 生效，避免其他 LoadBalancer 类型 Service 争用地址池
+  serviceSelector:
+    matchLabels:
+      gateway.networking.k8s.io/gateway-name: car-monit-gateway

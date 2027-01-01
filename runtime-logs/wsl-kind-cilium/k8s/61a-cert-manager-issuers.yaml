@@ -1,0 +1,35 @@
+# @description cert-manager 自签 CA 引导：selfsigned-bootstrap ClusterIssuer 生成 car-monit-ca 根 CA，再以该 CA 创建 car-monit-ca-issuer 供业务 Certificate 签发
+# @author Tencent Hunyuan Hy
+# @date 2027-01-01 23:50:00
+# @usage kubectl apply -f 61a-cert-manager-issuers.yaml（需先安装 cert-manager 并等待其 CRD/webhook 就绪）
+# @dependencies cert-manager v1.16.2（namespace cert-manager）；secret car-monit-ca-secret 由 Certificate 控制器生成
+apiVersion: cert-manager.io/v1
+kind: ClusterIssuer
+metadata:
+  name: selfsigned-bootstrap
+spec:
+  # NOTE: 自签 bootstrap Issuer 仅用于生成根 CA，不直接签发给业务证书
+  selfSigned: {}
+---
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: car-monit-ca
+  namespace: cert-manager
+spec:
+  isCA: true
+  commonName: car-monit-ca
+  secretName: car-monit-ca-secret
+  duration: 8760h
+  renewBefore: 720h
+  issuerRef:
+    name: selfsigned-bootstrap
+    kind: ClusterIssuer
+---
+apiVersion: cert-manager.io/v1
+kind: ClusterIssuer
+metadata:
+  name: car-monit-ca-issuer
+spec:
+  ca:
+    secretName: car-monit-ca-secret

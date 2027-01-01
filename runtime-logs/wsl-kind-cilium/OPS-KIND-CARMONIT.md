@@ -169,6 +169,23 @@ kubectl --context $CTX delete namespace car-monit
 - **备份**：`kubectl -n car-monit create job --from=cronjob/car-monit-redis-backup car-monit-redis-backup-manual`（每日 03:00 自动，Cluster 逐 master 导出 RDB 到 PVC `redis-backup`，保留 7 份）。
 - **实测**：6 节点 `cluster_state:ok/slots 16384`；`CLUSTER FAILOVER` 副本升主 0s、3 主 3 从、登录 0s 恢复（脚本 139，7/7）；单节点切换后登录/接口正常；备份 Job 成功产出 3 个 RDB。详见 `REDIS-UNIFIED-HA.md` 第 6 节。
 
+## 6.4 v2.1 高可用优化（2027-01-02 已实施，详见 HA-OPTIMIZATION-V2.1-REPORT.md）
+
+- **入口层（Cilium Gateway API + cert-manager + 自签 CA）**：
+  - 版本：Gateway API v1.7.1 **standard** CRD（含 tlsroutes/backendtlspolicies/referencegrants v1，勿叠加 experimental，`safe-upgrades` VAP 会拒绝）；Cilium helm 开启 `gatewayAPI.enabled=true` 后**必须 `kubectl -n kube-system rollout restart ds/cilium`**；cert-manager v1.16.2 + 自签 CA（`selfsigned-bootstrap` → `car-monit-ca` → `car-monit-ca-issuer`）；Gateway 证书 secret `car-monit-gateway-tls`（`*.car-monit.local`）。
+  - 地址：`CiliumLoadBalancerIPPool car-monit-gateway-pool`（172.19.0.100-110，仅选 Gateway Service）使 Gateway `ADDRESS=172.19.0.100 / PROGRAMMED=True`。
+  - 路由：Gateway `car-monit/car-monit-gateway` 监听 80/443；HTTPRoute `car-monit.local`→front:80、`api.car-monit.local`→api:9902、`backend.car-monit.local`→backend:9989；Service `cilium-gateway-car-monit-gateway` NodePort **30080/30443**（原 `monitoring/kps-grafana` 已迁移至 30090）。
+  - 访问：`/etc/hosts` 已加 `127.0.0.1 car-monit.local api.car-monit.local backend.car-monit.local`；验证 `curl -H 'Host: car-monit.local' http://127.0.0.1:30080/` → 200，HTTPS 用 `--cacert`（secret `ca.crt`）访问 `https://127.0.0.1:30443` → 200。
+  - 注：api 镜像无 `/healthz`（404 来自应用），健康验证用真实业务端点 `Host: api.car-monit.local` 访问 `/base/gantry/listAll` → 200。
+  - 脚本：`172-entry-gateway-layer.sh`；清单 `k8s/61a~61d`。
+- **PDB 覆盖**：删除 `car-monit-pg18-pdb`；新增 `es-ha-pdb`(2)、`kafka-ha-pdb`(2)、`flink-jobmanager-pdb`(1)、`flink-taskmanager-pdb`(1)、`redis-cluster-pdb`(4)，均 `unhealthyPodEvictionPolicy: AlwaysAllow`；实际 Pod 标签为 `app=car-monit-es-ha / car-monit-kafka-ha / car-monit-flink-ha+component / redis-cluster`；脚本 `170-pdb-coverage-fix.sh`，清单 `k8s/60-ha.yaml`。
+- **Job TTL**：`car-monit-pg-backup` TTL=86400、`car-monit-redis-backup` TTL=3600，均 history 3/1、`concurrencyPolicy=Forbid`；4 个历史僵尸 Job 已清理；脚本 `171-job-ttl-governance.sh`。
+- **Redis 备份修复**：Cluster 为 TLS，脚本原未带 `--tls` 导致假成功；现挂载 `redis-tls` 的 `ca.crt`，逐 master 导出，任一失败退出非 0；实测 3 个 master RDB 产出成功。
+- **CNPG 3 实例 + 同步复制**：`instances: 3` + `spec.affinity.tolerations` 仅对 CNPG 放行 control-plane 污点，3 实例分布 worker2/worker/control-plane，`synchronous_standby_names=ANY 1 (...)`、2 个 standby `quorum`；PDB 由 operator 自动维护 `car-monit-pg-ha` / `car-monit-pg-ha-primary`。
+- **Flink TaskManager 2 副本**：`flink-taskmanager` replicas=2，PDB ALLOWED=1；因共享 RWO local-path PVC 仍与 JM 同固定 `cilium-lab-worker`（跨节点需阶段 4 迁 S3/RWX）。
+- **验收**：`bash runtime-logs/wsl-kind-cilium/173-verify-ha-optimization.sh` → `RESULT: PASS`。
+- **WSL 重启恢复补充**：`Unknown` Pod 强制删除重建；Redis `cluster_state:fail` 跑 `136-repair-cluster-meet.sh`；backend/CDC 因 Redis 或 CNPG 滚动中断 CrashLoop 时 `rollout restart deploy/car-monit-backend deploy/car-monit-flink-cdc`。
+
 ## 7. 磁盘清理（D 盘空间回收）
 
 ```bash

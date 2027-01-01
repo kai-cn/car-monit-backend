@@ -1,8 +1,8 @@
-# @description Redis 每日备份 CronJob：自动识别 Cluster（逐 master 导出 RDB）或单节点导出 RDB 到独立备份 PVC，保留最近 7 份
+# @description Redis 每日备份 CronJob：自动识别 Cluster（TLS 逐 master 导出 RDB）或单节点导出 RDB 到独立备份 PVC，保留最近 7 份；已启用 TTL 自动清理与禁止并发重叠备份
 # @author Tencent Hunyuan Hy
-# @date 2027-01-02 03:55:00
+# @date 2027-01-01 23:59:00
 # @usage kubectl apply -f 22-redis-backup.yaml；手动触发：kubectl -n car-monit create job --from=cronjob/car-monit-redis-backup car-monit-redis-backup-test
-# @dependencies secret redis-auth（password）；redis-cluster-headless 或 car-monit-redis 服务；PVC redis-backup
+# @dependencies secret redis-auth（password）、secret redis-tls（ca.crt）；redis-cluster-headless 或 car-monit-redis 服务；PVC redis-backup
 apiVersion: v1
 kind: PersistentVolumeClaim
 metadata:
@@ -28,27 +28,46 @@ metadata:
 data:
   backup.sh: |
     #!/bin/sh
-    # Redis RDB 备份脚本：Cluster 模式逐 master 导出（redis-cli --rdb），单节点模式直接导出；保留最近 7 份
-    set -u
+    # Redis RDB 备份脚本：Cluster 模式（TLS 6379）逐 master 导出，单节点模式直接导出；保留最近 7 份
+    # NOTE: 2027-01-01 修复：Cluster 已启用 TLS，原脚本未带 --tls 导致 CLUSTER INFO 失败误走单节点分支且 Job 假成功；
+    # 现统一使用 TLS + CA 校验，逐 Pod FQDN 探测 ROLE=master 再导出，任一 master 失败则退出非 0 让 Job 失败。
+    set -eu
     STAMP=$(date +%Y%m%d-%H%M%S)
     DIR="/backup/$STAMP"
     mkdir -p "$DIR"
+    REDIS_TLS_FLAGS="--tls --cacert /tls/ca.crt --no-auth-warning"
     CLUSTER_INFO=""
-    if [ -n "${REDIS_PASSWORD:-}" ]; then
-      CLUSTER_INFO=$(REDISCLI_AUTH="$REDIS_PASSWORD" redis-cli -h redis-cluster-0.redis-cluster-headless.car-monit.svc.cluster.local -p 6379 --raw CLUSTER INFO 2>/dev/null || true)
-    else
-      CLUSTER_INFO=$(redis-cli -h redis-cluster-0.redis-cluster-headless.car-monit.svc.cluster.local -p 6379 --raw CLUSTER INFO 2>/dev/null || true)
-    fi
+    CLUSTER_INFO=$(REDISCLI_AUTH="${REDIS_PASSWORD:-}" redis-cli $REDIS_TLS_FLAGS \
+      -h redis-cluster-0.redis-cluster-headless.car-monit.svc.cluster.local -p 6379 \
+      --raw CLUSTER INFO 2>/dev/null || true)
     if echo "$CLUSTER_INFO" | grep -q '^cluster_state:ok'; then
       echo "[backup] mode=cluster stamp=$STAMP"
-      NODES=$(REDISCLI_AUTH="$REDIS_PASSWORD" redis-cli -h redis-cluster-0.redis-cluster-headless.car-monit.svc.cluster.local -p 6379 --raw CLUSTER NODES | awk '$3 ~ /master/ {split($2,a,"@"); print a[1]}')
-      for addr in $NODES; do
-        host=${addr%%:*}
-        REDISCLI_AUTH="$REDIS_PASSWORD" redis-cli -h "$host" -p 6379 --rdb "$DIR/cluster-master-${host}.rdb" >/dev/null 2>&1 || echo "[backup] WARN rdb failed for $host" >&2
+      masters=0
+      failed=0
+      for i in 0 1 2 3 4 5; do
+        host="redis-cluster-${i}.redis-cluster-headless.car-monit.svc.cluster.local"
+        role=$(REDISCLI_AUTH="${REDIS_PASSWORD:-}" redis-cli $REDIS_TLS_FLAGS -h "$host" -p 6379 --raw ROLE 2>/dev/null | head -n1 || true)
+        if [ "$role" = "master" ]; then
+          masters=$((masters + 1))
+          if ! REDISCLI_AUTH="${REDIS_PASSWORD:-}" redis-cli $REDIS_TLS_FLAGS -h "$host" -p 6379 \
+            --rdb "$DIR/cluster-master-redis-cluster-${i}.rdb" >/dev/null 2>&1; then
+            echo "[backup] ERROR rdb failed for $host" >&2
+            failed=$((failed + 1))
+          fi
+        fi
       done
+      echo "[backup] masters=$masters failed=$failed"
+      if [ "$masters" -lt 3 ] || [ "$failed" -ne 0 ]; then
+        echo "[backup] ERROR cluster backup incomplete" >&2
+        exit 1
+      fi
     else
       echo "[backup] mode=single stamp=$STAMP"
-      REDISCLI_AUTH="$REDIS_PASSWORD" redis-cli -h car-monit-redis -p 6379 --rdb "$DIR/single.rdb" >/dev/null 2>&1 || echo "[backup] WARN single rdb failed" >&2
+      if ! REDISCLI_AUTH="${REDIS_PASSWORD:-}" redis-cli \
+        -h car-monit-redis -p 6379 --rdb "$DIR/single.rdb" >/dev/null 2>&1; then
+        echo "[backup] ERROR single rdb failed" >&2
+        exit 1
+      fi
     fi
     ls -lh "$DIR"
     # 仅保留最近 7 个时间目录，清理更早备份释放 PVC 空间
@@ -64,10 +83,14 @@ metadata:
     app: car-monit-redis-backup
 spec:
   schedule: "0 3 * * *"
+  # NOTE: 原 concurrencyPolicy=Allow 在慢备份/重试时可能并发写同一 PVC 与目录；改为 Forbid 保证同一时刻仅一个备份 Job
+  concurrencyPolicy: Forbid
   successfulJobsHistoryLimit: 3
-  failedJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 1
   jobTemplate:
     spec:
+      # 完成 1 小时后自动清理 Job/Pod，避免 etcd 长期累积已完成对象
+      ttlSecondsAfterFinished: 3600
       backoffLimit: 2
       activeDeadlineSeconds: 1800
       template:
@@ -91,6 +114,9 @@ spec:
                 - name: scripts
                   mountPath: /scripts
                   readOnly: true
+                - name: tls
+                  mountPath: /tls
+                  readOnly: true
               resources:
                 requests:
                   cpu: "50m"
@@ -106,3 +132,10 @@ spec:
               configMap:
                 name: redis-backup-script
                 defaultMode: 0755
+            - name: tls
+              secret:
+                secretName: redis-tls
+                defaultMode: 0444
+                items:
+                  - key: ca.crt
+                    path: ca.crt
