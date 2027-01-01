@@ -1,0 +1,45 @@
+# @description WSL Docker Compose Flink CDC（OutboxRelay）高可用部署：2 实例并发轮询 search_sync_outbox
+#              （SELECT ... FOR UPDATE SKIP LOCKED 行级互斥），单实例故障时另一实例继续投递。
+# @author Tencent Hunyuan Hy
+# @date 2027-01-02 16:22:00
+# @usage docker compose --env-file /srv/compose/wsl-services/.env -p wsl-cdc-ha -f /srv/compose/wsl-ha/cdc-ha-compose.yml up -d
+# @dependencies 镜像 car-monit/flink-cdc:kind；WSL 单机 Kafka(9092)/PG(5433)；.env 提供 PG18_PASSWORD
+name: wsl-cdc-ha
+
+x-cdc: &cdc
+  image: car-monit/flink-cdc:kind
+  network_mode: host
+  restart: unless-stopped
+  entrypoint: ["/bin/sh", "-c"]
+  environment:
+    PG_PASSWORD: "${PG18_PASSWORD}"
+
+services:
+  cdc1:
+    <<: *cdc
+    container_name: wsl-cdc-ha-1
+    command:
+      - >-
+        exec java -Xms128m -Xmx384m -Duser.timezone=Asia/Shanghai
+        -jar /app/flink-trail-cdc-1.0.0.jar
+        --mode=outbox
+        --bootstrap-servers=127.0.0.1:9092
+        --jdbc-url=jdbc:postgresql://127.0.0.1:5433/traffic?currentSchema=jl_data01
+        --jdbc-user=postgres
+        --jdbc-password=$$PG_PASSWORD
+        --schema=jl_data01
+        --batch=50
+  cdc2:
+    <<: *cdc
+    container_name: wsl-cdc-ha-2
+    command:
+      - >-
+        exec java -Xms128m -Xmx384m -Duser.timezone=Asia/Shanghai
+        -jar /app/flink-trail-cdc-1.0.0.jar
+        --mode=outbox
+        --bootstrap-servers=127.0.0.1:9092
+        --jdbc-url=jdbc:postgresql://127.0.0.1:5433/traffic?currentSchema=jl_data01
+        --jdbc-user=postgres
+        --jdbc-password=$$PG_PASSWORD
+        --schema=jl_data01
+        --batch=50

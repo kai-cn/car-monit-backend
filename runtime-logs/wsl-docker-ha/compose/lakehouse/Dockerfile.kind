@@ -1,0 +1,16 @@
+# @description kind 集群用 Lakehouse 镜像：在 car-monit-lakehouse:1.0.0 基础上烘焙来源注册表/契约 JSON-Schema/golden 样本与默认路径，
+#              避免 kind 内再挂载 ConfigMap 目录层级；构建上下文为 /srv/compose/wsl-ha/lakehouse
+# @author Tencent Hunyuan Hy
+# @date 2027-01-02 16:40:00
+# @usage docker build -t car-monit-lakehouse:kind -f compose/lakehouse/Dockerfile.kind /srv/compose/wsl-ha/lakehouse
+FROM car-monit-lakehouse:1.0.0
+
+USER root
+RUN mkdir -p /etc/lakehouse
+COPY registry.json /etc/lakehouse/registry.json
+COPY contracts/ /etc/lakehouse/contracts/
+COPY examples/ /etc/lakehouse/examples/
+RUN chmod -R a+rX /etc/lakehouse
+ENV LAKEHOUSE_REGISTRY_PATH=/etc/lakehouse/registry.json \
+    LAKEHOUSE_CONTRACTS_DIR=/etc/lakehouse/contracts
+USER 10001

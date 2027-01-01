@@ -78,6 +78,13 @@
 > Flink 2.2.1 单机（JM+TM，18081）与 HA（3 ZooKeeper+2 JM+TM，18081/18082）的 compose 配置位于 `/srv/compose/wsl-ha/`
 > （仓库镜像 `runtime-logs/wsl-docker-ha/compose/`），实机验收报告与复跑脚本见 `runtime-logs/wsl-docker-ha/REPORT.md`。
 > 运行集群测试前可执行 `runtime-logs/wsl-docker-ha/171-kind-apps-scale.sh down` 临时缩容 kind 业务 Deployment，测试后 `restore`。
+>
+> **Redis / PG / CDC / Lakehouse 模板（2027-01-02 后续新增）**：
+> - Redis：单机沿用 `/srv/compose/wsl-services`；HA 为 `redis-ha-compose.yml`（6 节点 Cluster 7000-7005，conf 由 172 生成）。
+> - PG：单机沿用 `wsl-services` pg18（`cmt-pg18`，5433）；HA 为 `pg-ha-compose.yml`（3 etcd + 3 Patroni + PG，镜像 `car-monit/patroni-pg18:1.0` 由 181e 构建）。
+> - Flink CDC（OutboxRelay）：`cdc-single-compose.yml` / `cdc-ha-compose.yml`（2 实例 SKIP LOCKED）；kind 对应 `k8s/41-flink-cdc.yaml` 与 `k8s/41a-flink-cdc-ha.yaml`（2 副本+反亲和+PDB）。
+> - Lakehouse：`lakehouse-single-compose.yml` / `lakehouse-ha-compose.yml`（Iceberg REST/ingest/api 多副本+Nginx，本地 warehouse 共享目录，契约/注册表/样本由 172 准备）；kind 对应 `k8s/50-lakehouse-common.yaml` + `50-lakehouse-single.yaml` / `50-lakehouse-ha.yaml`（镜像 `car-monit-lakehouse:kind` 由 194 构建并加载）。
+> - 每个组件的单机/HA 实机验收均已在 WSL 通过，详见 `runtime-logs/wsl-docker-ha/REPORT.md` 第 4-6 节。
 
 ### 3.2 原生服务（systemd）
 

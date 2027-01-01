@@ -1,0 +1,82 @@
+# @description Flink OutboxRelay（flink-trail-cdc --mode=outbox）高可用 Deployment：2 副本 + 反亲和 + PDB，
+#              轮询 search_sync_outbox 使用 FOR UPDATE SKIP LOCKED，多副本并发安全；单副本故障时其余副本继续投递 Kafka。
+# @author Tencent Hunyuan Hy
+# @date 2027-01-02 16:30:00
+# @usage kubectl --context kind-cilium-lab -n car-monit apply -f 41a-flink-cdc-ha.yaml
+# @dependencies 镜像 car-monit/flink-cdc:kind；Kafka search-sync-v2-*；secret car-monit-env（PG 口令）
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: car-monit-flink-cdc
+  namespace: car-monit
+  labels:
+    app: car-monit-flink-cdc
+spec:
+  replicas: 2
+  revisionHistoryLimit: 2
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxUnavailable: 1
+      maxSurge: 1
+  selector:
+    matchLabels:
+      app: car-monit-flink-cdc
+  template:
+    metadata:
+      labels:
+        app: car-monit-flink-cdc
+    spec:
+      affinity:
+        podAntiAffinity:
+          preferredDuringSchedulingIgnoredDuringExecution:
+            - weight: 100
+              podAffinityTerm:
+                labelSelector:
+                  matchLabels:
+                    app: car-monit-flink-cdc
+                topologyKey: kubernetes.io/hostname
+      containers:
+        - name: outbox
+          image: car-monit/flink-cdc:kind
+          imagePullPolicy: IfNotPresent
+          env:
+            - name: PG_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: car-monit-env
+                  key: SPRING_DATASOURCE_DRUID_MASTER_PASSWORD
+          args:
+            - "-jar"
+            - "/app/flink-trail-cdc-1.0.0.jar"
+            - "--mode=outbox"
+            - "--bootstrap-servers=car-monit-kafka:9092"
+            - "--jdbc-url=jdbc:postgresql://car-monit-pg-ha-rw:5432/traffic?currentSchema=jl_data01"
+            - "--jdbc-user=postgres"
+            - "--jdbc-password=$(PG_PASSWORD)"
+            - "--schema=jl_data01"
+            - "--batch=500"
+          resources:
+            requests:
+              cpu: "50m"
+              memory: "128Mi"
+            limits:
+              cpu: "500m"
+              memory: "512Mi"
+          livenessProbe:
+            exec:
+              command: ["sh", "-c", "ps | grep -v grep | grep -q flink-trail-cdc"]
+            initialDelaySeconds: 30
+            periodSeconds: 20
+            failureThreshold: 6
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: car-monit-flink-cdc-pdb
+  namespace: car-monit
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels:
+      app: car-monit-flink-cdc

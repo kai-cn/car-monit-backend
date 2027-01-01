@@ -1,0 +1,221 @@
+# @description kind Lakehouse 单机部署：Iceberg REST x1 + ingest x1 + api x1（全部固定 cilium-lab-worker 复用 RWO warehouse PVC）
+# @author Tencent Hunyuan Hy
+# @date 2027-01-02 16:50:00
+# @usage kubectl --context kind-cilium-lab apply -f 50-lakehouse-common.yaml -f 50-lakehouse-single.yaml
+# @dependencies 镜像 car-monit-lakehouse:kind、tabulario/iceberg-rest:1.6.0（均已 kind load）；common 资源已创建
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: lakehouse-iceberg-rest
+  namespace: lakehouse
+  labels:
+    app: lakehouse-iceberg-rest
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: lakehouse-iceberg-rest
+  template:
+    metadata:
+      labels:
+        app: lakehouse-iceberg-rest
+    spec:
+      nodeSelector:
+        kubernetes.io/hostname: cilium-lab-worker
+      enableServiceLinks: false
+      containers:
+        - name: iceberg-rest
+          image: tabulario/iceberg-rest:1.6.0
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: http
+              containerPort: 8181
+          env:
+            - name: CATALOG_WAREHOUSE
+              value: file:///warehouse/
+            - name: CATALOG_URI
+              value: jdbc:postgresql://car-monit-pg-ha-rw.car-monit.svc.cluster.local:5432/iceberg
+            - name: CATALOG_JDBC_USER
+              valueFrom:
+                secretKeyRef:
+                  name: lakehouse-catalog-db
+                  key: username
+            - name: CATALOG_JDBC_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: lakehouse-catalog-db
+                  key: password
+            - name: JAVA_TOOL_OPTIONS
+              value: "-Xms128m -Xmx256m"
+          volumeMounts:
+            - name: warehouse
+              mountPath: /warehouse
+          readinessProbe:
+            httpGet:
+              path: /v1/config
+              port: 8181
+            initialDelaySeconds: 5
+            periodSeconds: 5
+            failureThreshold: 24
+          resources:
+            requests:
+              cpu: "100m"
+              memory: "256Mi"
+            limits:
+              cpu: "1000m"
+              memory: "512Mi"
+      volumes:
+        - name: warehouse
+          persistentVolumeClaim:
+            claimName: lakehouse-warehouse
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: lakehouse-ingest
+  namespace: lakehouse
+  labels:
+    app: lakehouse-ingest
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: lakehouse-ingest
+  template:
+    metadata:
+      labels:
+        app: lakehouse-ingest
+    spec:
+      nodeSelector:
+        kubernetes.io/hostname: cilium-lab-worker
+      enableServiceLinks: false
+      securityContext:
+        runAsUser: 0
+      initContainers:
+        - name: bootstrap
+          image: car-monit-lakehouse:kind
+          imagePullPolicy: IfNotPresent
+          args: ["bootstrap"]
+          envFrom:
+            - configMapRef:
+                name: lakehouse-env
+          volumeMounts:
+            - name: warehouse
+              mountPath: /warehouse
+            - name: state
+              mountPath: /var/lib/lakehouse
+      containers:
+        - name: ingest
+          image: car-monit-lakehouse:kind
+          imagePullPolicy: IfNotPresent
+          args: ["ingest"]
+          envFrom:
+            - configMapRef:
+                name: lakehouse-env
+          volumeMounts:
+            - name: warehouse
+              mountPath: /warehouse
+            - name: state
+              mountPath: /var/lib/lakehouse
+          resources:
+            requests:
+              cpu: "100m"
+              memory: "128Mi"
+            limits:
+              cpu: "1000m"
+              memory: "512Mi"
+      volumes:
+        - name: warehouse
+          persistentVolumeClaim:
+            claimName: lakehouse-warehouse
+        - name: state
+          emptyDir: {}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: lakehouse-api
+  namespace: lakehouse
+  labels:
+    app: lakehouse-api
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: lakehouse-api
+  template:
+    metadata:
+      labels:
+        app: lakehouse-api
+    spec:
+      nodeSelector:
+        kubernetes.io/hostname: cilium-lab-worker
+      enableServiceLinks: false
+      securityContext:
+        runAsUser: 0
+      initContainers:
+        - name: wait-table
+          image: car-monit-lakehouse:kind
+          imagePullPolicy: IfNotPresent
+          command:
+            - python
+            - -c
+            - |
+              import time, urllib.request
+              url = "http://iceberg-rest:8181/v1/namespaces/bronze/tables/bronze_raw_event"
+              for _ in range(90):
+                  try:
+                      with urllib.request.urlopen(url, timeout=3) as r:
+                          if r.status == 200:
+                              print("table ready"); raise SystemExit(0)
+                  except SystemExit:
+                      raise
+                  except Exception:
+                      pass
+                  time.sleep(2)
+              raise SystemExit(1)
+      containers:
+        - name: api
+          image: car-monit-lakehouse:kind
+          imagePullPolicy: IfNotPresent
+          args: ["serve"]
+          envFrom:
+            - configMapRef:
+                name: lakehouse-env
+          env:
+            - name: LAKEHOUSE_API_PORT
+              value: "8080"
+          ports:
+            - name: http
+              containerPort: 8080
+          volumeMounts:
+            - name: warehouse
+              mountPath: /warehouse
+            - name: state
+              mountPath: /var/lib/lakehouse
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: 8080
+            initialDelaySeconds: 5
+            periodSeconds: 5
+            failureThreshold: 24
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: 8080
+            initialDelaySeconds: 20
+            periodSeconds: 15
+          resources:
+            requests:
+              cpu: "100m"
+              memory: "128Mi"
+            limits:
+              cpu: "1000m"
+              memory: "512Mi"
+      volumes:
+        - name: warehouse
+          persistentVolumeClaim:
+            claimName: lakehouse-warehouse
+        - name: state
+          emptyDir: {}

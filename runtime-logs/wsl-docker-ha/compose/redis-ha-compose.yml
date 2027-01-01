@@ -1,0 +1,51 @@
+# @description WSL Docker Compose Redis 高可用集群（6 节点 Cluster 3 主 3 从，host 网络 7000-7005，cluster bus 17000-17005，
+#              AOF everysec，数据与配置位于 /srv/compose/wsl-ha/redis-ha）
+# @author Tencent Hunyuan Hy
+# @date 2027-01-02 13:45:00
+# @usage 先执行 172-prepare-wsl-compose.sh 生成各节点配置，再 docker compose -p wsl-redis-ha -f /srv/compose/wsl-ha/redis-ha-compose.yml up -d
+# @dependencies Docker Compose、镜像 docker.1ms.run/redis:8.2
+name: wsl-redis-ha
+
+x-redis-common: &redis-common
+  image: docker.1ms.run/redis:8.2
+  network_mode: host
+  restart: unless-stopped
+  command: ["redis-server", "/etc/redis/redis.conf"]
+
+services:
+  redis7000:
+    <<: *redis-common
+    container_name: wsl-redis-ha-7000
+    volumes:
+      - /srv/compose/wsl-ha/redis-ha/conf/redis-7000.conf:/etc/redis/redis.conf:ro
+      - /srv/compose/wsl-ha/redis-ha/node-7000:/data
+  redis7001:
+    <<: *redis-common
+    container_name: wsl-redis-ha-7001
+    volumes:
+      - /srv/compose/wsl-ha/redis-ha/conf/redis-7001.conf:/etc/redis/redis.conf:ro
+      - /srv/compose/wsl-ha/redis-ha/node-7001:/data
+  redis7002:
+    <<: *redis-common
+    container_name: wsl-redis-ha-7002
+    volumes:
+      - /srv/compose/wsl-ha/redis-ha/conf/redis-7002.conf:/etc/redis/redis.conf:ro
+      - /srv/compose/wsl-ha/redis-ha/node-7002:/data
+  redis7003:
+    <<: *redis-common
+    container_name: wsl-redis-ha-7003
+    volumes:
+      - /srv/compose/wsl-ha/redis-ha/conf/redis-7003.conf:/etc/redis/redis.conf:ro
+      - /srv/compose/wsl-ha/redis-ha/node-7003:/data
+  redis7004:
+    <<: *redis-common
+    container_name: wsl-redis-ha-7004
+    volumes:
+      - /srv/compose/wsl-ha/redis-ha/conf/redis-7004.conf:/etc/redis/redis.conf:ro
+      - /srv/compose/wsl-ha/redis-ha/node-7004:/data
+  redis7005:
+    <<: *redis-common
+    container_name: wsl-redis-ha-7005
+    volumes:
+      - /srv/compose/wsl-ha/redis-ha/conf/redis-7005.conf:/etc/redis/redis.conf:ro
+      - /srv/compose/wsl-ha/redis-ha/node-7005:/data

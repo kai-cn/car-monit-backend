@@ -1,0 +1,31 @@
+# @description WSL Docker Compose Flink CDC（flink-trail-cdc OutboxRelay）单机部署：1 副本，host 网络直连
+#              WSL 单机 Kafka(9092) 与 PostgreSQL 18(5433，schema jl_data01)。
+# @author Tencent Hunyuan Hy
+# @date 2027-01-02 16:20:00
+# @usage docker compose --env-file /srv/compose/wsl-services/.env -p wsl-cdc-single -f /srv/compose/wsl-ha/cdc-single-compose.yml up -d
+# @dependencies 镜像 car-monit/flink-cdc:kind；WSL 单机 Kafka/PG 已启动（wsl-services compose）；.env 提供 PG18_PASSWORD
+name: wsl-cdc-single
+
+x-cdc: &cdc
+  image: car-monit/flink-cdc:kind
+  network_mode: host
+  restart: unless-stopped
+  entrypoint: ["/bin/sh", "-c"]
+  environment:
+    PG_PASSWORD: "${PG18_PASSWORD}"
+
+services:
+  cdc:
+    <<: *cdc
+    container_name: wsl-cdc-single-1
+    command:
+      - >-
+        exec java -Xms128m -Xmx384m -Duser.timezone=Asia/Shanghai
+        -jar /app/flink-trail-cdc-1.0.0.jar
+        --mode=outbox
+        --bootstrap-servers=127.0.0.1:9092
+        --jdbc-url=jdbc:postgresql://127.0.0.1:5433/traffic?currentSchema=jl_data01
+        --jdbc-user=postgres
+        --jdbc-password=$$PG_PASSWORD
+        --schema=jl_data01
+        --batch=50

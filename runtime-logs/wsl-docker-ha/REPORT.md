@@ -126,7 +126,82 @@ bash .../wsl-docker-ha/180-verify-final-state.sh
 > 注意：WSL 只有 12GB 内存，运行 WSL Docker 集群测试前先执行 `171-kind-apps-scale.sh down` 临时缩容 kind 业务 Deployment，测试后 `restore`；Flink HA 的 ZK/JM/TM 镜像与测试版 `car-monit/flink-tools:kind-ha` 已在本机；
 > 所有测试数据（Kafka 测试 topic、ES 测试索引、Flink checkpoint）均在脚本收尾时删除，测试证据日志保存在宿主机 `D:\work\runtime-logs\wsl-docker-ha\*.log`。
 
-## 3. 结论
+## 3. 原有结论（Flink/Kafka/ES 生产集群 + WSL Docker/Compose）
 
 - 生产形态的 Kafka（3 节点 KRaft）、ES（3 节点集群）、Flink（2 JM + 1 TM + K8s HA）已在 kind 集群落地并完成故障切换与端到端数据流验收，当前全部健康。
 - 原有 WSL Docker / docker compose 单机部署能力已保留并修复（容器名对齐、compose 托管），并新增 Kafka/ES/Flink 的 WSL Compose 集群部署模板，全部在 WSL 实机通过功能与故障切换测试；测试后主集群业务副本已恢复、WSL 单机容器保持可启动的停止态。
+
+## 4. Redis / PostgreSQL Docker Compose 单机与高可用（2027-01-02 新增）
+
+### 4.1 Redis
+
+| 形态 | 部署配置 | 实机验收（脚本 182/183） |
+|---|---|---|
+| 单机 | 原 `/srv/compose/wsl-services/docker-compose.yml` 的 `redis` 服务（`redis-single`，6379，镜像 redis:8.2，AOF） | 1s 后 `PING=PONG`；`SET/GET cm:wsl:single=hello-single`；`rdb_last_bgsave_status:ok`；停止后容器与数据保留，`docker compose up -d redis` 可随时再起 |
+| 高可用 | 新 `compose/redis-ha-compose.yml`：6 节点 Redis Cluster（3 主 3 从），host 网络 7000-7005（cluster bus 17000-17005），配置模板 `compose/redis-ha/redis.conf.tpl` 由 172 生成 | `cluster_state:ok`、`cluster_size:3`、16384 slots 覆盖；跨 slot 写入 alpha/beta/gamma/delta 均可读；kill 主节点 7002 后 8s 内副本晋升（`masters=3`，`existing_get=val-alpha` 未丢），新写入成功；重启 7002 后 `cluster_known_nodes=6`、状态 ok；结束后 down 并清数据目录 |
+
+### 4.2 PostgreSQL
+
+| 形态 | 部署配置 | 实机验收（脚本 184/185） |
+|---|---|---|
+| 单机 | 原 `/srv/compose/wsl-services/docker-compose.yml` 的 `pg18` 服务（`cmt-pg18`，5433，PG 18.7 + Citus 14.2，数据 `/srv/pg18/data`） | 1s 就绪；`PostgreSQL 18.7 (Debian 18.7-1.pgdg13+5)`、`citus:14.2-1 / citus_columnar:14.2-1`；库 `opt2_design,postgres,traffic`；临时表 INSERT/SELECT/DROP 通过；同时清理了历史重复容器 `cmt-pg18-citus-old`，使 compose 名与 `cmt-pg18` 一致 |
+| 高可用 | 新 `compose/pg-ha-compose.yml` + `compose/pg-ha/Dockerfile`（`car-monit/patroni-pg18:1.0`：postgres:18.7 + Patroni + python-etcd）+ `patroni.yml.tpl`（172 生成 3 份配置）；3 节点 etcd v3.5.15（`--enable-v2=true`）做 DCS，3 节点 Patroni 流复制（ttl 15s/loop_wait 5s/use_pg_rewind/use_slots），宿主端口 15441-15443（PG）、18011-18013（REST） | 3 节点 Patroni 集群选主成功（初始 leader=pg2）；写入表 `ha_test` 后 `pg_stat_replication` 显示 2 个 streaming 副本且 3 节点均可查到 row=1；`docker kill` 强杀 leader pg2 后 21s 自动切主到 pg3，无数据丢失（pg1/pg3 rows=2 both values）；重启 pg2 后以 replica 回归（`/replica` HTTP 200、`pg_is_in_recovery()=t`、rows=2）；`down -v` 清理通过 |
+
+## 5. Flink CDC（OutboxRelay）单机与高可用（Compose + kind）
+
+| 形态 | 部署配置 | 实机验收（脚本 189/190） |
+|---|---|---|
+| Compose 单机 | `compose/cdc-single-compose.yml`：`car-monit/flink-cdc:kind` 1 实例，host 网络直连 WSL Kafka(9092)/PG18(5433)，`--mode=outbox --batch=50` | 启动 1s 识别就绪；插入 5 条 `search_sync_outbox`（table=zdata_trail_fitting, op=I, status=0）后 1s 内全部 status=1 SENT；`search-sync-v2-trail` 偏移 +5；测试行清理 |
+| Compose 高可用 | `compose/cdc-ha-compose.yml`：2 实例（`wsl-cdc-ha-1/2`）并发轮询 outbox（`FOR UPDATE SKIP LOCKED`） | 2 实例均就绪；首批 5 条由 cdc1 发送；`docker stop wsl-cdc-ha-1` 后第二批 5 条由 cdc2 发送（`cdc2 send=1`）；重启 cdc1 恢复 2/2；总 Kafka 偏移 +15（3 批共 15 条），无丢无重；测试行清理 |
+| kind 单机 | 原 `k8s/41-flink-cdc.yaml`（Deployment replicas=1，镜像 `car-monit/flink-cdc:kind`） | rollout 成功、1/1 Running；插入 5 条 outbox 4s 内 SENT；Kafka 偏移 +5 |
+| kind 高可用 | 新 `k8s/41a-flink-cdc-ha.yaml`：同镜像 Deployment replicas=2（RollingUpdate maxUnavailable 1）+ podAntiAffinity + `PodDisruptionBudget minAvailable=1` | 2/2 Running（分别落在 cilium-lab-worker 与 cilium-lab-worker2），PDB healthy 2/1；首批 5 条 SENT；`kubectl delete pod --force` 强杀一个 Pod，剩余副本 1s 内处理第二批 5 条，Replacement Pod 自动恢复 2/2；总 Kafka 偏移 +15；最终保持 HA（replicas=2 ready=2） |
+
+## 6. Lakehouse 单机与高可用（Compose + kind）
+
+- 镜像：`car-monit-lakehouse:1.0.0`（脚本 181g，`docker build --network host`），kind 版本 `car-monit-lakehouse:kind`（`194`：烘焙 registry.json/contracts/examples 到 `/etc/lakehouse`，并 `kind load` 到 cilium-lab，同时加载 `tabulario/iceberg-rest:1.6.0`）。
+- 对象存储取舍：本机镜像源无法拉取 MinIO；SeaweedFS 3.80 S3 网关在接收 Java S3FileIO 的 aws-chunked 上传时把分块头写入对象（manifest 以 `1CB\r\nObj` 开头），导致 pyiceberg avro 解析 `SystemError: Negative size`。改用 Iceberg REST 的本地文件系统 warehouse（HadoopFileIO）：
+  - Compose：宿主共享目录 `/srv/compose/wsl-ha/lakehouse/warehouse` 挂载到 iceberg-rest/ingest/api 的 `/warehouse`；`LAKEHOUSE_WAREHOUSE=file:///warehouse/`，`LAKEHOUSE_CATALOG_PROPERTIES={}`；
+  - kind：PVC `lakehouse-warehouse`（RWO local-path）+ 所有 lakehouse Pod 固定 `nodeSelector: kubernetes.io/hostname=cilium-lab-worker`，以同一节点挂载共享目录；生产多节点可替换为 S3/MinIO + RWX。
+- 契约/注册表：Compose 挂载 `/srv/compose/wsl-ha/lakehouse/{registry.json,contracts,examples}`，kind 镜像内置；API/ingest 以 `runAsUser 0` 运行以写共享目录。
+
+| 形态 | 部署配置 | 实机验收（脚本 186/187/192） |
+|---|---|---|
+| Compose 单机 | `compose/lakehouse-single-compose.yml`：Kafka 4.4.0（19092）+ PG18 Catalog + Iceberg REST 1.6.0（18181，本地 warehouse 共享目录）+ ingest/api 单副本 API 18088 | Iceberg REST healthy；`bootstrap` 建表 `bronze.bronze_raw_event`；`sample --per-source 1` 生成 12 条样本→转为 value 写入 `traffic.raw.v1`（6 分区 RF1）；`/v1/status`：`committedOffsets=12`、`latestBatch.rows=12`、`snapshots=1`、`tableSnapshots=1`；`/readyz` catalog ok/table ready；`/metrics` 91 行；down -v 清理 |
+| Compose 高可用 | `compose/lakehouse-ha-compose.yml`：Iceberg REST x2 + ingest x2 + api x2 + Nginx（`nginx-lb.conf`：resolver 127.0.0.11 + upstream `resolve` 动态解析，18088->api、18181->catalog），共享 Kafka/PG/warehouse | 全部 6 个应用容器 + infra 启动；首批 12 条 → `committedOffsets=12`、`snapshots=1`；`docker stop api1` 后经 Nginx `/healthz` 与 `/v1/status` 仍 200（api2 服务）；`docker stop ingest1` 后第二批 12 条由 ingest2 处理（2 次 Bronze 提交），`snapshots=2`、pyiceberg `scan().to_arrow().num_rows=24`，Kafka 实际偏移合计 24；重启 api1/ingest1 恢复，`/readyz=ready`；down -v 清理 |
+| kind 单机 | `k8s/50-lakehouse-common.yaml` + `50-lakehouse-single.yaml`：ns lakehouse、ConfigMap、Secret、PVC、Services、iceberg-rest/ingest/api 各 1 副本（initContainer 分别做 bootstrap / wait-table） | 3 Deployment 1/1 Running；topic `traffic.raw.v1` RF3 6 分区；12 条事件 → `committedOffsets=12`、`latestBatch.rows=12`、pyiceberg 扫描 12 行 |
+| kind 高可用 | 新 `k8s/50-lakehouse-ha.yaml`：三类 Deployment 各 2 副本 + 3 个 PDB（minAvailable 1），其余同 single | 6 Pod 2/2 Running（全部在 cilium-lab-worker，复用 RWO PVC），3 个 PDB desired=1；第二批 12 条 → 表 24 行；强杀一个 ingest Pod 期间第三批 12 条仍落库（最终 36 行）并自动恢复 2/2；强杀一个 api Pod 后 Service `/healthz` 仍 200（由另一 api 服务），7s 恢复 2/2；最终 `snapshots=4`、pyiceberg 扫描 36 行；`LAKEHOUSE_KIND_OK` |
+
+排障要点：
+- Flink 2.x checkpoint 配置键为 `execution.checkpointing.{storage,dir,savepoint-dir}`；
+- Patroni 镜像用 python-etcd（v2 API）时需要 etcd 开启 `--enable-v2=true`，且 PG18 容器数据卷应挂在 `/var/lib/postgresql`（named volume 继承 postgres 属主）；
+- K8s Service 名 `lakehouse-api` 会向 Pod 注入同名环境变量 `LAKEHOUSE_API_PORT=tcp://...`，与 Lakehouse `LAKEHOUSE_API_PORT` 冲突 → Pod spec `enableServiceLinks: false`；
+- 失效 APIService `v1beta1.external.metrics.k8s.io`（KEDA 残留）会阻塞 namespace 删除（DiscoveryFailed），已删除；
+- Lakehouse `sample` 输出为 `{topic,partition,offset,value}` 包装格式，发 Kafka 时需取 `.value`；批量事件需使用 `--per-source N` 的 `-0/-1/...` 后缀保持 eventId 唯一且 payloadHash 有效。
+
+## 7. 收尾状态与复跑命令
+
+- kind：`car-monit` 命名空间核心组件全部健康（Kafka HA 3 节点 quorum 3 voters、ES green 3、Flink HA 作业 RUNNING 7 running+1 finished、PG HA 2/2、Redis Cluster 6 节点、业务 api/backend/front/search-sync 1/1）；CDC 为 HA 2/2 + PDB；`lakehouse` 命名空间 6 个应用 Pod（各 2/2）+ PDB + PVC Bound，API `/v1/status` 正常。
+- WSL Docker：单机 `kafka4.4`/`cmt-pg18` 恢复为停止基线；`/srv/compose/wsl-services/docker-compose.yml` 与 `/srv/compose/wsl-ha/*.yml` 全部 `docker compose config` 校验通过；无残留测试容器；内存 available 约 1.5GB（含 swap 可用）。
+
+```bash
+# Redis / PG
+bash .../wsl-docker-ha/182-redis-single-test.sh
+bash .../wsl-docker-ha/183-redis-ha-test.sh
+bash .../wsl-docker-ha/184-pg-single-test.sh
+bash .../wsl-docker-ha/181e-build-pg-ha-image.sh   # 首次构建 Patroni 镜像
+bash .../wsl-docker-ha/185-pg-ha-test.sh
+# CDC
+bash .../wsl-docker-ha/189-cdc-compose-test.sh
+bash .../wsl-docker-ha/190-kind-cdc-test.sh
+# Lakehouse
+bash .../wsl-docker-ha/181g-build-lakehouse-image.sh
+bash .../wsl-docker-ha/194-build-and-load-kind-lakehouse-image.sh
+bash .../wsl-docker-ha/186-lakehouse-single-test.sh
+bash .../wsl-docker-ha/187-lakehouse-ha-test.sh
+bash .../wsl-docker-ha/192-kind-lakehouse-test.sh
+# 收尾复核
+bash .../wsl-docker-ha/193-final-verify-state.sh
+```
+
+> 说明：上述脚本按 171-kind-apps-scale.sh down → 测试 → restore 的顺序使用（192 等 kind 测试与 WSL compose 测试共用 12GB 内存）；测试脚本自带 down/清数据逻辑，测试证据日志保存在 `D:\work\runtime-logs\wsl-docker-ha\*.log`。
+

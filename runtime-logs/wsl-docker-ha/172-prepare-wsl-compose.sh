@@ -33,6 +33,35 @@ for d in "$DST"/flink-single/data "$DST"/flink-ha/data; do
   sudo chmod -R a+rwX "$d"
 done
 
+echo "[2b/3] redis cluster conf & data dirs"
+sudo mkdir -p "$DST/redis-ha/conf"
+for p in 7000 7001 7002 7003 7004 7005; do
+  bus=$((p + 10000))
+  sed -e "s/__PORT__/$p/g" -e "s/__BUS__/$bus/g" \
+    "$SRC/compose/redis-ha/redis.conf.tpl" | sudo tee "$DST/redis-ha/conf/redis-$p.conf" >/dev/null
+  sudo mkdir -p "$DST/redis-ha/node-$p"
+  sudo chmod 777 "$DST/redis-ha/node-$p"
+done
+sudo chown -R "$(id -u):$(id -g)" "$DST/redis-ha/conf"
+
+echo "[2c/3] patroni pg-ha configs"
+sudo mkdir -p "$DST/pg-ha"
+for n in 1 2 3; do
+  sed "s/__NODE__/$n/g" "$SRC/compose/pg-ha/patroni.yml.tpl" | sudo tee "$DST/pg-ha/patroni-$n.yml" >/dev/null
+done
+sudo chmod 644 "$DST/pg-ha"/patroni-*.yml
+sudo chown "$(id -u):$(id -g)" "$DST/pg-ha"/patroni-*.yml
+
+echo "[2d/3] lakehouse configs & contracts"
+sudo mkdir -p "$DST/lakehouse/contracts" "$DST/lakehouse/samples" "$DST/lakehouse/warehouse"
+sudo chmod 777 "$DST/lakehouse/samples" "$DST/lakehouse/warehouse"
+sudo cp -f "$SRC/compose/lakehouse/"* "$DST/lakehouse/"
+sudo cp -f /mnt/d/work/IdeaProjects/car-monit-api/docs/unified-platform/appendix/D-来源注册表.json "$DST/lakehouse/registry.json"
+sudo cp -rf /mnt/d/work/IdeaProjects/car-monit-api/contracts/unified-platform/json-schema/. "$DST/lakehouse/contracts/"
+sudo mkdir -p "$DST/lakehouse/examples"
+sudo cp -rf /mnt/d/work/IdeaProjects/car-monit-api/contracts/unified-platform/examples/. "$DST/lakehouse/examples/"
+sudo chmod -R a+rX "$DST/lakehouse/contracts" "$DST/lakehouse/examples" "$DST/lakehouse/registry.json"
+
 echo "[3/3] build smoke job jar"
 [ -f "$TOOLS_JAR" ] || { echo "missing tools jar: $TOOLS_JAR" >&2; exit 2; }
 [ -x "$JAVAC" ] || { echo "missing javac: $JAVAC" >&2; exit 2; }
