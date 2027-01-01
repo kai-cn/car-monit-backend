@@ -1,7 +1,7 @@
 <!--
 @description 跨 Agent 上下文包：由 .workbuddy/memory 最近记忆文档自动生成（已脱敏），供 CodeBuddy/WorkBuddy AI 任一 Agent 快速加载
 @author Tencent Hunyuan Hy
-@date 2027-01-01 20:32:43
+@date 2027-01-01 21:30:53
 -->
 
 # Context Pack（跨 Agent 共享）
@@ -122,12 +122,13 @@
   - ## 3. 单一仓库 + WSL 运行布局 + runtime-logs 统一（提交 backend 3c6021ed、dc7f709d；api 24bd4d80、666301e3）
   - ## 4. build staging 精简 + Flink / Iceberg(Lakehouse) 同构构建部署（提交 backend d1d1c6c3、api b60ae0b6）
   - ## 5. legacy 种子数据对比（最早基准 D:\carmonitdb.sql + D:\jl_data01.sql）
-- `.workbuddy/memory/2027-01-01.md`（6640 字符）
+- `.workbuddy/memory/2027-01-01.md`（8129 字符）
   - # Memory / Handover — 2027-01-01 会话（WSL Docker/Compose 与 kind 全组件）
   - ## 1. 环境与最终运行态
   - ## 2. 本轮完成的实机验收（全部通过）
   - ## 3. 资产索引
-  - ## 4. 下一步（详见任务状态文档）
+  - ## 4. 镜像治理已落地（2027-01-01 后续，脚本 201-212）
+  - ## 5. 下一步（详见任务状态文档）
 
 ## 最新记忆摘要（按最近更新排序，节选）
 

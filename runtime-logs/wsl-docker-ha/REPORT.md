@@ -205,3 +205,12 @@ bash .../wsl-docker-ha/193-final-verify-state.sh
 
 > 说明：上述脚本按 171-kind-apps-scale.sh down → 测试 → restore 的顺序使用（192 等 kind 测试与 WSL compose 测试共用 12GB 内存）；测试脚本自带 down/清数据逻辑，测试证据日志保存在 `D:\work\runtime-logs\wsl-docker-ha\*.log`。
 
+## 8. 镜像治理落地（2027-01-01，脚本 201-212，详见 wsl-image-mgmt/IMAGE-MANAGEMENT.md）
+
+- 本地 registry `car-monit-registry:5000` 接入 kind 网络；`certs.d` 为 8 个镜像源配置本地 registry 优先 mirror；kubelet 按需拉取实测通过（控制面节点无 alpine 镜像时 510ms 从本地 registry 拉取成功）。
+- 集群 46 个工作负载镜像推送本地 registry（47 repos / 4.7GB）；3 个 digest 引用 cilium 镜像保留节点本地（cilium/cilium-envoy DaemonSet 全节点，operator 当前节点）。
+- 节点最小集：control-plane 15→1.5GB（37→10 镜像）、worker 17→11GB（47→14）、worker2 19→4.7GB（50→17）。
+- 宿主 Docker：63→23 镜像（含 tag 别名）、17.85→7.78GB；保留 WSL Compose 引用镜像 + `python:3.12-slim` + 运行中容器镜像。
+- CNCF 缩容栈镜像（grafana/loki/keda/argocd/kyverno/dex/prometheus/otel 等）宿主与三节点 0 份，仅本地 registry 1 份。
+- 事件：清理过程 WSL 无响应一次并重启；Redis Cluster 出现 CLUSTERDOWN，用 `136-repair-cluster-meet.sh` 修复后将 backend 重启恢复；最终全集群无异常 Pod、Kafka quorum 3、ES green 3、Flink 作业 RUNNING（checkpoint 165/166 正常）、Lakehouse healthz=200/snapshots=4、CDC HA 2/2、backend 1/1。
+

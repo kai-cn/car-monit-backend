@@ -58,7 +58,13 @@
   - `lakehouse-single-compose.yml` / `lakehouse-ha-compose.yml` + `lakehouse/nginx-lb.conf`：Kafka + PG18 + Iceberg REST（本地 warehouse `/srv/compose/wsl-ha/lakehouse/warehouse`）+ ingest/api，HA 各 2 副本 + Nginx（18088→api、18181→catalog，`resolver 127.0.0.11` 动态解析）；契约/注册表/样本/warehouse 由 172 准备到 `/srv/compose/wsl-ha/lakehouse/`。
   - `cdc-single-compose.yml` / `cdc-ha-compose.yml`：`car-monit/flink-cdc:kind`，host 网络直连 WSL 单机 Kafka(9092)/PG18(5433)，`--mode=outbox --batch=50`；HA 为 2 实例（`SKIP LOCKED`）。
 - 镜像构建脚本：`181e-build-pg-ha-image.sh`（Patroni 镜像）、`181g-build-lakehouse-image.sh`（`car-monit-lakehouse:1.0.0`）、`194-build-and-load-kind-lakehouse-image.sh`（`car-monit-lakehouse:kind` + kind load `tabulario/iceberg-rest:1.6.0`）。
-- 内存约束：WSL 12GB；跑 WSL Compose/kind 大负载验收前先执行 `171-kind-apps-scale.sh down`（临时把 kind 的 api/backend/front/flink-cdc/flink-search-sync 缩到 0），结束后 `171-kind-apps-scale.sh restore`。当前业务已恢复，available 约 1.4-1.5GB。
+- 内存约束：WSL 12GB；跑 WSL Compose/kind 大负载验收前先执行 `171-kind-apps-scale.sh down`（临时把 kind 的 api/backend/front/flink-cdc/flink-search-sync 缩到 0），结束后 `171-kind-apps-scale.sh restore`。镜像治理过程中 WSL 重启一次，当前业务已恢复，available 约 2.2GB。
+- 镜像治理（2027-01-01 已落地，详见 `wsl-image-mgmt/IMAGE-MANAGEMENT.md` 第 6 节）：
+  - 本地 registry `car-monit-registry:5000` 已接入 `kind` 网络；`/srv/car-monit/kind/certs.d/{docker.io,quay.io,ghcr.io,registry.k8s.io,reg.kyverno.io,public.ecr.aws,k8s.m.daocloud.io,docker.1ms.run}/hosts.toml` 已配置本地 registry 优先（备份 `certs.d.bak.<ts>`）；node 按需拉取已实证（kubelet 从 registry 拉 alpine 510ms）。
+  - 46 个集群工作负载镜像已推本地 registry（47 repos/4.7GB）；3 个 digest 引用 cilium 镜像保留节点本地副本（Docker push 单架构 digest 与 index digest 不一致）。
+  - 节点按最小集清理：control-plane 15→1.5GB（37→10 images）、worker 17→11GB（47→14）、worker2 19→4.7GB（50→17）；宿主 Docker 63→23 images、17.85→7.78GB（仅保留 WSL compose 引用镜像 + `python:3.12-slim` + 运行中容器镜像 + kindest/node + registry:2）。
+  - CNCF 缩容栈镜像（grafana/loki/keda/argocd/kyverno/dex/prometheus/otel 等）宿主与 3 节点均 0 份、仅本地 registry 1 份；需要时从 registry 拉起。
+  - 注意：WSL 重启后 Redis Cluster 可能出现 CLUSTERDOWN，执行 `wsl-kind-cilium/136-repair-cluster-meet.sh` 修复后再重启 backend；见 TASK-STATUS T13。
 
 ## 3. 资产索引
 
@@ -148,6 +154,9 @@ bash .../wsl-docker-ha/193-final-verify-state.sh
 8. **Lakehouse 样本**：`sample` 生成 JSONL 包装 `{topic,partition,offset,value}`，发 Kafka 需取 `.value`；`--per-source N` 产物以 `-0/-1/...` 后缀区分 eventId；改 payload 必须重算 payloadHash，否则 DQ-003 拒收。
 9. **控制面污点**：`cilium-lab-control-plane` 有 NoSchedule 污点，业务 Pod 只在两个 worker 调度。
 10. **镜像副本**：host Docker + 3 节点 containerd 各一份 = 4 份；`kind load` 默认全节点；节点 containerd du 大于 crictl 镜像大小之和（blob+快照）；详见 `IMAGE-MANAGEMENT.md`。
+11. **本地 registry 镜像源**：修改 `/srv/car-monit/kind/certs.d/<host>/hosts.toml` 后 containerd 动态生效；镜像推本地 registry 时必须按 registry 源规范化路径（docker.io → `library/` 或原 namespace，其它 host 去掉主机名）。新增工作负载镜像后先 `202` 推送或手动按同规则 push；`digest` 引用的镜像不要依赖 registry digest 拉取（Docker push 会改 manifest digest）。
+12. **WSL 重启后 Redis CLUSTERDOWN**：6 节点 Pod 重启后集群状态可能 fail，先跑 `136-repair-cluster-meet.sh` 恢复，再删除 backend Pod 重启；否则 backend 因 Redis CLUSTERDOWN CrashLoop。
+13. **kind 节点旧镜像 content 缺失**：部分旧镜像（如早期 CNCF 栈、coredns 等）在节点 containerd 中 `ctr images export` 会报 content digest not found（只有快照/运行实例）；不要依赖节点导出，统一从上游/`k8s.m.daocloud.io`（registry.k8s.io 镜像源）拉取再 push 到本地 registry。
 
 ## 6. 交接提示（下一步从这里继续）
 

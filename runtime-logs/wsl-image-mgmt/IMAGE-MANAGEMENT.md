@@ -108,3 +108,30 @@ WSL 已有 `car-monit-registry`（`registry:2`，宿主 `:5000`）：
 - `197-required-images.sh`：汇总 WSL compose 引用镜像与宿主 Docker 清单。
 - `198-probe-node-config.sh`：检查节点 containerd 快照器/镜像源配置与本地 registry 网络。
 - `199-node-pods-images.sh`：按节点列出 Pod 镜像与工作负载引用的全部镜像。
+
+## 6. 已执行结果（2027-01-01 镜像治理落地）
+
+按方案 A 完成执行，新增/复用脚本：`201-setup-kind-registry.sh`、`202-push-images-registry.py`、`204-minimize-node-images.py`、`205-verify-node-minimal.sh`、`206-host-docker-cleanup.py`、`207-final-image-state.sh`、`209-final-regtest.sh`、`210-repair-redis-check.sh`、`211-post-reboot-health.sh`、`212-check-flink-job.sh`。
+
+### 6.1 本地 registry 作为唯一镜像源
+- `car-monit-registry`（registry:2）已 `docker network connect kind` 接入 kind 网络；节点通过 `car-monit-registry:5000` 访问。
+- 在 `/srv/car-monit/kind/certs.d/<registry>/hosts.toml`（原 `docker.io` 含加速源，已被 201 备份为 `certs.d.bak.<ts>`）为 `docker.io`、`quay.io`、`ghcr.io`、`registry.k8s.io`、`reg.kyverno.io`、`public.ecr.aws`、`k8s.m.daocloud.io`、`docker.1ms.run` 增加本地 registry 优先的镜像源；containerd 动态生效（无需重启）。
+- 202 将集群全部工作负载引用的镜像（46 个 repo:tag，含缩容到 0 的 CNCF 栈、init 镜像、pause、local-path-helper）推送到本地 registry（`/tmp/registry-pushed.json`），registry 目录 47 repos / 约 4.7GB（压缩层）；其中 3 个 digest 引用 cilium 镜像（`quay.io/cilium/cilium`、`cilium-envoy`、`operator-generic`）因 Docker push 产生单架构 manifest digest 与原多架构 index digest 不一致，保留节点本地副本（DaemonSet 全节点 + operator 现有节点），其余 43 个镜像以本地 registry 为准。
+- 验证：`209` 在控制面节点创建测试 Pod `alpine:3.20`（控制面本地已无该镜像），kubelet 成功从 `car-monit-registry:5000` 拉取（registry 日志 `/v2/library/alpine/manifests/3.20` 200，502ms Pod Running）；WSL 重启后 coredns 也自动从本地 registry 重新拉取成功。
+
+### 6.2 kind 三节点按节点最小集（204）
+- 每节点规则：仅保留该节点当前非 Completed Pod（containers+initContainers）引用的镜像 + `pause:3.10` + `local-path-helper` + digest 引用的 cilium 组件；其余（CNCF 缩容栈、旧版本、其他节点专用镜像）全部 `crictl rmi` 删除并 `ctr -n k8s.io content prune references`。
+- 结果（`du -sh /var/lib/containerd`）：control-plane 15GB→1.5GB（37→10 images）；worker 17GB→11GB（47→14 images）；worker2 19GB→4.7GB（50→16→17 images，含控制面/worker2拉取测试短暂镜像已清理）。
+- CNCF 缩容栈（grafana/argocd/kyverno/keda/dex/prometheus/loki/otel 等）：宿主与 3 节点均为 0 份，仅本地 registry 1 份（`207` 校验 `registry_tags` 存在、`host_copy=0 node_copies=0`）。
+
+### 6.3 宿主 Docker 清理（206）
+- 仅保留：WSL Compose（`/srv/compose/wsl-services` + `/srv/compose/wsl-ha/*.yml`）引用镜像、运行中容器镜像（`kindest/node:v1.32.2`、`registry:2`）、`python:3.12-slim`（Lakehouse 镜像重建基础）。
+- 清理前 63 镜像 / 17.85GB（可回收 9.13GB）→ 清理后 `docker system df` Images 23（含多 tag 别名）/ 7.78GB；删除项包括 grafana/loki/keda/kyverno/argocd/prometheus/otel/keda/k3d/k3s/mongo/mysql9/seaweedfs/旧 jib 镜像/CNCF 组件镜像、`car-monit-lakehouse:kind`、`pg-opt3:kind`、`flink-tools:kind-cluster` 等（均已在本地 registry 或可重建）。
+- 说明：`docker ps -a` 仍有 26 个停止容器（WSL 单机/legacy 服务容器）；镜像保留集与 compose 对应，`docker compose up` 仍可离线启动。
+
+### 6.4 过程中的事件与恢复
+- 204 删除镜像过程中 WSL 发行版短暂无响应；执行 `wsl --terminate openEuler-24.03-LTS-SP4` 重启后 Docker/kind 节点容器自动拉起。
+- WSL 重启后恢复动作：kind Pod 通过本地 registry 自动拉取恢复正常；Redis Cluster 出现 `CLUSTERDOWN`（6 节点重启后集群状态 fail），运行 `wsl-kind-cilium/136-repair-cluster-meet.sh` 重做 `CLUSTER MEET` 后 `cluster_state:ok`（3 主 3 从、16384 slots）；backend 因 Redis CLUSTERDOWN CrashLoop，Redis 修复后删除 Pod 重启并恢复 1/1。
+- 重启后健康复核（211/212）：全集群无异常 Pod；Kafka quorum 3 voters、ES green 3 节点、Flink HA 作业 `bfc9ac7b...` RUNNING（7 running + 1 finished，checkpoint 165/166 正常完成）、Lakehouse API healthz=200/snapshots=4、lakehouse 6 Pod 2/2、CDC HA 2/2、backend 1/1。
+- 新增遗留提示：若再次重启 WSL，需先检查 Redis Cluster 状态并可能重跑 136；digest 引用 cilium 镜像无法从本地 registry 按 digest 拉取，需保持节点本地副本（当前 cilium/cilium-envoy 全节点、operator 仅当前 pod 所在节点）。
+

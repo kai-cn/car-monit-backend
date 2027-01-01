@@ -85,6 +85,11 @@
 > - Flink CDC（OutboxRelay）：`cdc-single-compose.yml` / `cdc-ha-compose.yml`（2 实例 SKIP LOCKED）；kind 对应 `k8s/41-flink-cdc.yaml` 与 `k8s/41a-flink-cdc-ha.yaml`（2 副本+反亲和+PDB）。
 > - Lakehouse：`lakehouse-single-compose.yml` / `lakehouse-ha-compose.yml`（Iceberg REST/ingest/api 多副本+Nginx，本地 warehouse 共享目录，契约/注册表/样本由 172 准备）；kind 对应 `k8s/50-lakehouse-common.yaml` + `50-lakehouse-single.yaml` / `50-lakehouse-ha.yaml`（镜像 `car-monit-lakehouse:kind` 由 194 构建并加载）。
 > - 每个组件的单机/HA 实机验收均已在 WSL 通过，详见 `runtime-logs/wsl-docker-ha/REPORT.md` 第 4-6 节。
+>
+> **镜像治理与本地 registry（2027-01-01 落地）**：`car-monit-registry`（registry:2，宿主 5000）已接入 kind 网络，
+> `/srv/car-monit/kind/certs.d/<registry>/hosts.toml` 配置本地 registry 优先 mirror；kind 节点按节点最小集保留镜像（当前仅保留本节点运行 Pod 所需镜像+系统镜像），
+> 其余镜像（含缩容到 0 的 CNCF 栈）只在本地 registry 保留 1 份；宿主 Docker 仅保留 WSL Compose 引用镜像与构建基础。
+> 新增/变更镜像操作见 `runtime-logs/wsl-image-mgmt/IMAGE-MANAGEMENT.md` 第 6 节；WSL 重启后若 Redis Cluster 为 CLUSTERDOWN，先执行 `runtime-logs/wsl-kind-cilium/136-repair-cluster-meet.sh` 再重启 backend。
 
 ### 3.2 原生服务（systemd）
 

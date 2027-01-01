@@ -26,19 +26,23 @@
   - `car-monit`：Kafka HA 3/3、ES HA 3/3 green、Flink HA JM2+TM1（作业 RUNNING 7 running + 1 finished）、CNPG 2/2、Redis Cluster 6/6、api/backend/front/search-sync 1/1；CDC HA 2/2 + PDB（healthy 2/1）。
   - `lakehouse`：iceberg-rest 2/2、ingest 2/2、api 2/2，3 个 PDB，PVC Bound；`/v1/status` 正常（最近记录 committed_offsets=31、snapshots=4、pyiceberg 扫描 36 行）。
 - WSL Docker：单机 `kafka4.4/es9/cmt-pg18/og7/redis-single/mosquitto` 均为停止基线（`cd /srv/compose/wsl-services && docker compose up -d ...` 可起）；`/srv/compose/wsl-ha/*.yml` 全部 `docker compose config` 通过；无残留测试容器；`car-monit-registry`（registry:2:5000）运行中。
-- WSL 内存：12GB total，恢复业务后 available 约 1.4-1.5GB（swap 可用）；kind 业务占大部分；跑 WSL Compose/kind 高负载前先 `171-kind-apps-scale.sh down`。
+- WSL 内存：12GB total；镜像治理过程中 WSL 曾无响应并重启（Docker/kind/集群已恢复），重启后 available 约 2.2GB；跑 WSL Compose/kind 高负载前先 `171-kind-apps-scale.sh down`。
+- 镜像治理后存储：宿主 Docker Images 23（多 tag 别名）/7.78GB（清理前 17.85GB）；节点 containerd control-plane 1.5GB、worker 11GB、worker2 4.7GB（清理前 15/17/19GB）；本地 registry 47 repos / 4.7GB，作为按需拉取唯一镜像源（certs.d mirror 已配置）；CNCF 缩容栈仅 registry 1 份。
 - 最近提交：`6d5d0e52`（镜像管理文档）；此前 `5a8fcc6f`、`e6036ff1`、`6b3d60fe`（均已推送 `origin/master`）。
 
 ## 3. 遗留项 / 待办（按优先级）
 
 | ID | 优先级 | 遗留项 | 现状 / 影响 | 建议动作 | 前置条件 |
 |---|---|---|---|---|---|
-| T1 | P1 | 镜像 4 份副本去重/清理未执行 | 宿主 Docker 17.85GB（可回收 9.13GB）；kind 3 节点 containerd 15/17/19GB；控制面仍含全部业务镜像；lakehouse 镜像 3 节点都有；本地 registry 未接入 kind 网络 | 按 `IMAGE-MANAGEMENT.md` 方案 A：清理未用镜像（控制面业务镜像全清、宿主 Docker 清 CNCF/旧 tag）；lakehouse 镜像仅留 worker；把 `car-monit-registry` 接入 kind 网络 + 配 certs.d 镜像源按需拉取；以后 `kind load --nodes` 指定节点 | 删除镜像前需用户确认；清理时保留 pause:3.10/local-path-helper/CNI/当前 Pod 与 init 镜像/compose 需要镜像 |
-| T2 | P1 | 物理"只保留 1 份"需要改运行时 | 当前 kindest/node 仅 overlayfs，无 stargz/nydus；3 节点运行同一镜像必然 N 份本地层 | 如需严格 1 份：自定义 kindest/node 集成 eStargz/Nydus 懒加载 + 本地 registry；或日常改单节点 kind，3 节点仅用于 HA 验收；或迁到宿主共享 containerd 的 k8s | 架构决策/资源允许 |
+| T1 | ~~P1~~ 已完成 | 镜像清冗余 + 按节点最小集 + 本地 registry 按需拉取 | 宿主 Docker 17.85GB→7.78GB（镜像 23 个，保留 compose/运行中/构建基础）；节点 containerd：control-plane 15GB→1.5GB、worker 17GB→11GB、worker2 19GB→4.7GB；本地 registry 47 repos/4.7GB 作为唯一源，`car-monit-registry` 已接入 kind 网络并配置 8 个 registry 的 certs.d mirror；cluster 内 kubelet 按需拉取实测通过（alpine 从 registry 拉取 510ms） | 维护：新镜像应先推本地 registry；`kind load` 改为按节点 `--nodes`；需要扩容/重建节点时直接从 registry 拉取（非 digest 引用镜像已全部入库）；脚本 201/202/204/205/206/207/209 | 已完成（2027-01-01） |
+| T2 | P2 | 严格物理单份/懒加载 | 已达成：CNCF 缩容栈镜像仅本地 registry 1 份（宿主与 3 节点 0 份）；运行中负载每个运行节点仍需本地层。digest 引用的 3 个 cilium 镜像因 Docker push 单架构 digest≠index digest，无法走 registry digest 拉取 | 如需严格 1 份物理存储：自定义 kindest/node 集成 eStargz/Nydus 懒加载 + 本地 registry；或日常单节点 kind；cilium digest 镜像可继续保留节点副本或改用 skopeo/crane 保真复制 manifest index | 架构决策/后续优化 |
 | T3 | P2 | Lakehouse 存储单点 | kind 用 local-path RWO PVC + 固定 `cilium-lab-worker`，节点故障不可用；Compose 用宿主共享目录；MinIO 镜像拉不到，SeaweedFS 3.80 aws-chunked 损坏未解决 | 生产化改 S3/MinIO（或对象存储）+ RWX；kind 用多节点可共享 RWX/PVC 或外部 S3；同步删除/改造失败路径的 useSeaweedFS 脚本引用 | 需要可用对象存储镜像或网络 |
 | T4 | P2 | Lakehouse 对外暴露缺失 | 仅 ClusterIP Service（8080/8181），未建 Ingress/NodePort；验收通过 `kubectl exec`/端口转发完成 | 需要时补 Ingress/NodePort 或 port-forward 运维说明；`/v1/query`/媒体等未验收接口补测试 | 确定访问方式 |
 | T5 | P2 | kind 内 Lakehouse 演示数据未清 | `traffic.raw.v1` topic（RF3/6 分区，36 条样本）、CNPG `iceberg` 库/角色、`bronze.bronze_raw_event` 36 行、warehouse 文件和 `lakehouse` 命名空间数据；`search-sync-v2-trail` Kafka 测试消息（CDC 测试行已删） | 决定保留为演示或执行清理（停命名空间或删表/删 topic/删库）；清理前确认无下游使用 | 用户确认 |
-| T6 | P2 | 旧 CNCF 栈对象/镜像残留 | 之前缩容到 0 的 grafana/loki/keda/argocd/kyverno/otel/prometheus 等对象与镜像仍在集群磁盘/宿主 Docker；KEDA APIService 已删除（v1beta1.external.metrics.k8s.io） | 决定删除这些命名空间/工作负载与镜像，或明确保留并记录恢复方法；避免继续计入 4 份镜像浪费 | 用户确认保留/删除策略 |
+| T6 | ~~P2~~ 已完成 | 旧 CNCF 栈对象/镜像残留 | CNCF 栈镜像（grafana/loki/keda/argocd/kyverno/dex/prometheus/otel 等）已从宿主与 3 节点清除，仅在本地 registry 保留 1 份；缩容到 0 的 CNCF 工作负载对象仍存在，需要时 Pod 会从 registry 拉起（镜像源已生效）；KEDA APIService 已删除 | 如需彻底清理可删除对应命名空间/工作负载对象；如需重新启用需保证本地 registry 可达并重建 KEDA APIService | 已完成清理（2027-01-01） |
+| T13 | P1 | WSL 重启/宕机后的 Redis Cluster 恢复 | WSL 重启后 6 节点 Redis 出现 `CLUSTERDOWN`，导致 backend CrashLoop；已用 `wsl-kind-cilium/136-repair-cluster-meet.sh` 重做 MEET 恢复（3 主 3 从 ok）；若再次重启 WSL 可能复现 | WSL 重启后先查 Redis CLUSTER INFO，fail 时执行 136 修复再重启 backend；长期可排查持久化 nodes.conf 与节点 IP 变化策略 | 运维注意 |
+| T14 | P3 | digest 引用 cilium 镜像只能本地保留 | `quay.io/cilium/cilium`、`cilium-envoy` 全节点保留，`operator-generic` 仅当前节点有小副本；若 operator 被调度到无本地镜像节点，用 digest 从本地 registry 拉取会失败（fallback 外部 quay 需网络） | 用 skopeo/crane 以 index 方式复制到本地 registry，或固定 operator 调度节点/提前在双 worker 保留副本 | 后续可选 |
+| T15 | P3 | worker 节点 containerd 仍 11GB | 其中 content 4.0GB + overlayfs snapshots 6.2GB，含运行镜像解压层，属按节点最小集后的正常残留；如需进一步压缩可在维护窗口做 containerd snapshot GC 或减少 worker 负载 | 低对低优先 |
 | T7 | P2 | 内存余量低 | WSL 12GB；kind 核心+CDC HA+Lakehouse HA+业务恢复后 available ~1.4-1.5GB，swap 有占用风险 | 不在 kind 运行期同时起 WSL Compose HA；测试统一走 `171 down/restore`；若长期并行需给 WSL 扩容（.wslconfig memory） | 机器资源允许 |
 | T8 | P3 | WSL Redis 未启用 TLS | kind Redis Cluster 已用 TLS（JKS truststore）；WSL compose 单机/HA 为非 TLS（192.168/13 网段） | 如需与生产一致，为 redis-ha/单机增加 TLS 证书、客户端 truststore 与 compose 挂载 | 需求确认 |
 | T9 | P3 | Patroni 用 etcd v2 API | 镜像 `car-monit/patroni-pg18:1.0` 依赖 python-etcd，etcd 需 `--enable-v2=true`（3.5.15 支持但属弃用特性） | 评估升级 Patroni `etcd3`（gRPC）或改用其他 DCS；当前可用 | 可选升级 |
