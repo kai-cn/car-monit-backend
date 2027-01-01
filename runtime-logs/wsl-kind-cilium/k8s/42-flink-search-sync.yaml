@@ -1,6 +1,6 @@
 # @description Flink SearchSyncJob（Kafka outbox 事件 → ES 三表索引）Deployment，复用 flink-tools 镜像的 classpath（tools + search-sync）
 # @author Tencent Hunyuan Hy
-# @date 2027-01-01 04:38:00
+# @date 2027-01-01 15:50:00
 # @usage kubectl apply -f 42-flink-search-sync.yaml
 # @dependencies 镜像 car-monit/flink-tools:kind；Kafka search-sync-v2-* topics；ES car-monit-es:9200；secret car-monit-env
 apiVersion: apps/v1
@@ -40,7 +40,7 @@ spec:
             - "--group=flink-search-sync-kind"
             - "--es=http://car-monit-es:9200"
             - "--sink-parallelism=1"
-            - "--jdbc-url=jdbc:postgresql://car-monit-pg18:5433/traffic?currentSchema=jl_data01"
+            - "--jdbc-url=jdbc:postgresql://car-monit-pg-ha-rw:5432/traffic?currentSchema=jl_data01"
             - "--jdbc-user=postgres"
             - "--jdbc-password=$(PG_PASSWORD)"
             - "--schema=jl_data01"

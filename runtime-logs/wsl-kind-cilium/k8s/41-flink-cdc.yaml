@@ -1,6 +1,6 @@
 # @description Flink OutboxRelay（flink-trail-cdc --mode=outbox）Deployment：轮询 search_sync_outbox 投递 Kafka 供 ES 同步
 # @author Tencent Hunyuan Hy
-# @date 2027-01-01 04:36:00
+# @date 2027-01-01 15:50:00
 # @usage kubectl apply -f 41-flink-cdc.yaml
 # @dependencies 镜像 car-monit/flink-cdc:kind；Kafka 已创建 search-sync-v2-* topics；secret car-monit-env
 apiVersion: apps/v1
@@ -36,7 +36,7 @@ spec:
             - "/app/flink-trail-cdc-1.0.0.jar"
             - "--mode=outbox"
             - "--bootstrap-servers=car-monit-kafka:9092"
-            - "--jdbc-url=jdbc:postgresql://car-monit-pg18:5433/traffic?currentSchema=jl_data01"
+            - "--jdbc-url=jdbc:postgresql://car-monit-pg-ha-rw:5432/traffic?currentSchema=jl_data01"
             - "--jdbc-user=postgres"
             - "--jdbc-password=$(PG_PASSWORD)"
             - "--schema=jl_data01"

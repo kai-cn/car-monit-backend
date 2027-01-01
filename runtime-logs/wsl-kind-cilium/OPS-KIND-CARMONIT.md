@@ -1,7 +1,7 @@
 <!--
 @description car-monit Kind 集群运维命令手册（Windows 访问入口 / PG 连接 / 日常运维 / 备份恢复 / 造数验证 / 清理与 WSL 磁盘回收）
 @author Tencent Hunyuan Hy
-@date 2027-01-01 08:45:00
+@date 2027-01-01 18:55:00
 @usage 按章节查阅并复制命令执行；所有 kubectl 命令已带 --context kind-cilium-lab
 @dependencies kind 集群 cilium-lab、kubectl/helm、WSL 内 docker、/srv/env/wsl-prod.env
 -->
@@ -24,16 +24,17 @@ wsl -d openEuler-24.03-LTS-SP4 -- kubectl --context kind-cilium-lab -n car-monit
 
 > 说明：本机 WSL 为 mirrored 网络且 `firewall=true`，`localhost:<port>` 仅对 **WSL 内监听 127.0.0.1 的进程**（kubectl port-forward 即是）可从 Windows 直接访问；Docker 发布端口（如 NodePort/docker -p）从 Windows 访问会超时，属已知限制。
 
-### 1.2 Windows 直连 PG18（库 traffic，schema jl_data01/carmonit/ctl）
+### 1.2 Windows 直连 PostgreSQL 高可用主库（库 traffic，schema jl_data01/carmonit/ctl）
 
 ```powershell
-# 端口转发（任一 Windows 终端保持运行）
-wsl -d openEuler-24.03-LTS-SP4 -- kubectl --context kind-cilium-lab -n car-monit port-forward svc/car-monit-pg18 15432:5433
+# 端口转发（任一 Windows 终端保持运行；目标为 CNPG 主库读写服务 -rw，自动跟随 primary 切换）
+wsl -d openEuler-24.03-LTS-SP4 -- kubectl --context kind-cilium-lab -n car-monit port-forward svc/car-monit-pg-ha-rw 15432:5432
 ```
 
 - 连接参数：`host=127.0.0.1  port=15432  db=traffic  user=postgres`
-- 密码：取 `/srv/env/wsl-prod.env` 中 `SPRING_DATASOURCE_DRUID_MASTER_PASSWORD`（与集群 `car-monit-pg-auth` Secret 同值）
+- 密码：取 `/srv/env/wsl-prod.env` 中 `SPRING_DATASOURCE_DRUID_MASTER_PASSWORD`（与集群 `car-monit-pg-ha-superuser` Secret 同值，由 `enableSuperuserAccess: true` 同步到 postgres 角色）
 - 客户端：DBeaver/pgAdmin/Navicat 任选；命令行可用 `wsl psql "postgresql://postgres:<密码>@127.0.0.1:15432/traffic"`
+- 只读查询可连 `svc/car-monit-pg-ha-ro 5432`（指向副本，当前仅 `app` 角色有不落库密码的 `-app` Secret）；旧 `car-monit-pg18` 已缩容至 0（PVC 保留回滚）
 - Redis/ES/Kafka/api/backend 同理：`port-forward svc/car-monit-redis 16379:6379`、`svc/car-monit-es 19200:9200`、`svc/car-monit-api 19902:9902`、`svc/car-monit-backend 19989:9989`
 
 ### 1.3 常用就绪探活
@@ -65,8 +66,14 @@ kubectl --context $CTX -n car-monit rollout undo deploy/car-monit-api         # 
 kind load docker-image --name cilium-lab car-monit/api:jib-<新sha>
 kubectl --context $CTX -n car-monit set image deploy/car-monit-api api=car-monit/api:jib-<新sha>
 
-# 进 PG 执行 SQL
-kubectl --context $CTX -n car-monit exec -it car-monit-pg18-0 -- psql -U postgres -d traffic
+# 进 CNPG 主库执行 SQL（primary 可能为 -1 或 -2，先查 .status.currentPrimary）
+PRIM=$(kubectl --context $CTX -n car-monit get cluster car-monit-pg-ha -o jsonpath='{.status.currentPrimary}')
+kubectl --context $CTX -n car-monit exec -it "$PRIM" -c postgres -- psql -U postgres -d traffic
+
+# CNPG 集群状态 / 切换主库 / 复制状态
+kubectl --context $CTX -n car-monit get cluster car-monit-pg-ha -o wide
+kubectl --context $CTX -n car-monit exec "$PRIM" -c postgres -- psql -U postgres -Atc "select application_name,state,sync_state,sent_lsn,replay_lsn from pg_stat_replication"
+kubectl --context $CTX -n cnpg-system logs deploy/cnpg-controller-manager --tail=50
 ```
 
 ## 3. 造数与全链路验证
@@ -92,7 +99,8 @@ kubectl --context $CTX -n car-monit wait --for=condition=complete job/car-monit-
 kubectl --context $CTX -n car-monit logs job/car-monit-pg-backup-manual | tail -5   # 见 traffic-*.dump 列表
 
 # 恢复（示例：灌入新库/覆盖前先二次确认）
-gunzip < cat 备份.sql 或 pg_restore -h car-monit-pg18 -p 5433 -U postgres -d traffic --clean --if-exists /backup/traffic-xxx.dump
+# 目标库为 CNPG 主库读写服务 car-monit-pg-ha-rw:5432，口令取 secret car-monit-pg-ha-superuser 的 password 键
+pg_restore -h car-monit-pg-ha-rw -p 5432 -U postgres -d traffic --no-owner --no-privileges -j 2 /backup/traffic-xxx.dump
 ```
 
 备份文件在 PVC `car-monit-pg-backup`（5Gi，保留 7 天）。恢复属高危操作，执行前必须二次确认。
@@ -118,12 +126,12 @@ kubectl --context $CTX delete namespace car-monit
 - **api ×2**：`pro-business-api` 自带 PG advisory lock 选主（`scheduler.leader`，`LeaderOnlyAspect`），`@LeaderOnly` 任务仅在主副本执行；无状态查询水平扩展安全。
 - **backend ×2**：RuoYi 会话在共享 Redis；工程未启用 `@EnableScheduling`（`TrafficMetricsAlertTask` 不会触发），`carmonit.sys_job` 为空（quartz 无任务）；MyBatis-Plus 雪花 ID 按 workerId 自动区分。若后续启用 quartz 任务，需先开 quartz 集群模式或接入 ShedLock。
 - **front ×2**：topologySpread 按 hostname 软打散。
-- **PDB**：api/backend/front `minAvailable=1`；PG 单实例 `maxUnavailable=0`（排空前必须人工 `kubectl drain --ignore-daemonsets --delete-emptydir-data` 前先删 PDB 或手动迁移）。
-- **持久化**：PG(Kafka) PVC=local-path；ES/Redis 已由 emptyDir 改为 PVC（ES 5Gi、Redis 2Gi AOF）。
-- **备份**：PG 每日 `pg_dump -Fc` → 独立 PVC，保留 7 天。
+- **PDB**：api/backend/front `minAvailable=1`；PG 已由 CNPG 管理，不再使用单实例 PDB。
+- **数据库高可用（CNPG）**：CloudNativePG operator v1.31.0 + Cluster `car-monit-pg-ha`（2 实例，同步复制 `method=any/number=1/dataDurability=preferred`，主库读写服务 `-rw` / 只读 `-ro` / 全实例 `-r`，Pod 反亲和跨 worker 节点，`enableSuperuserAccess: true`）。实测强制删除主 Pod 后 17s 切主、数据零丢失、应用自动恢复；旧 `car-monit-pg18` 已缩容至 0 并保留 PVC 回滚。详见同目录 `PG-HA-KIND.md`。
+- **持久化**：PG（CNPG 2×8Gi）与 Kafka PVC=local-path；ES/Redis 已由 emptyDir 改为 PVC（ES 5Gi、Redis 2Gi AOF）。
+- **备份**：PG 每日 `pg_dump -Fc`（目标 `car-monit-pg-ha-rw:5432`，Secret `car-monit-pg-ha-superuser`）→ 独立 PVC，保留 7 天。
 - **安全加固**：api/backend/front/备份 Job `automountServiceAccountToken: false`。
-- **单节点资源限制下的明确边界**：PG/Kafka/ES/Redis 均为单实例（WSL 12GB/6vCPU 无法承载多副本仲裁），真正的数据库/消息高可用需迁移到独立主机或云托管；本配置目标是**故障自动恢复 + 数据持久 + 快速重建**。
-- PG18 已带生产参数：`wal_level=logical、shared_buffers=512MB、max_wal_senders=10、pg_stat_statements` 等。
+- **单节点资源限制下的明确边界**：Kafka/ES/Redis 仍为单实例（WSL 11-12GB/6vCPU 无法承载多副本仲裁）；PG 已具备双实例自动故障切换，其余中间件的高可用需迁移到独立主机或云托管。
 
 ## 7. 磁盘清理（D 盘空间回收）
 
@@ -166,3 +174,7 @@ wsl -d openEuler-24.03-LTS-SP4 -- bash -c "systemctl is-active docker kind-node-
 | `/captchaImage` 500 Fontconfig | 镜像缺字体（java21-slim 已内置 fontconfig+ttf-dejavu；勿换回无字体 base） |
 | ES 文档数与 PG 不一致 | Outbox pending（`status=0`）说明 relay 未跑；ES 空则按第 3 节重建索引 |
 | api `/base/**` 外部无 token 返回 200 | env `TRAFFIC_AUTH_ENABLED=false`（本机设计），内部 `/api/v1/internal/**` 仍强制 X-Internal-Token |
+| CNPG 实例卡 `Init:Pulling` | 节点缺 `ghcr.io/cloudnative-pg/postgresql:18-bookworm`：宿主经 `ghcr.m.daocloud.io` 拉取后 `kind load docker-image` 到三节点，再删卡住 Pod（脚本 `75n/75o`） |
+| CNPG PVC Pending | local-path helper 镜像被 `crictl rmi --prune` 清除且节点拉不到 docker.io：`kubectl -n local-path-storage get cm local-path-config -o jsonpath='{.data.helperPod\.yaml}'` 确认镜像为 `alpine:3.20`（脚本 `75h`） |
+| 应用连 PG 报 `28P01 password authentication failed for user "postgres"` / `User "postgres" has no password assigned` | CNPG 1.31 默认关闭 superuser 远程访问；清单必须 `enableSuperuserAccess: true`，核对 `kubectl -n car-monit get cluster car-monit-pg-ha -o jsonpath='{.spec.enableSuperuserAccess}'`（脚本 `88`） |
+| CNPG 集群 healthy 但应用 `-app` secret 用户不对 | `bootstrap.initdb.owner` 必须为非超级用户（本清单 `app`），否则 `-app` Secret 指向 postgres 且无角色对应 |

@@ -1,0 +1,58 @@
+# @description PG 高可用：CNPG 集群 car-monit-pg-ha（1 主 + 1 副本，PG18，自动故障转移）
+# @author Tencent Hunyuan Hy
+# @date 2027-01-01 18:15:00
+# @usage 先由 74-pg-ha.sh 安装 CNPG operator、注入 Superuser Secret（car-monit-pg-ha-superuser）并给 worker 打节点标签，再 apply 本文件
+# @dependencies CNPG operator v1.31.0 已安装；secret car-monit-pg-ha-superuser 由脚本从 /srv/env/wsl-prod.env 注入（本文件不再包含 Secret 资源，避免重新 apply 时用占位密码覆盖已注入的真实 Secret）
+apiVersion: postgresql.cnpg.io/v1
+kind: Cluster
+metadata:
+  name: car-monit-pg-ha
+  namespace: car-monit
+  labels:
+    app: car-monit-pg-ha
+spec:
+  imageName: ghcr.io/cloudnative-pg/postgresql:18-bookworm
+  instances: 2
+  primaryUpdateStrategy: unsupervised
+  # NOTE: CNPG 1.31 默认关闭超级用户远程访问（reconcileSuperuserPassword 会把 postgres 口令置 NULL，切主后应用用 postgres 账号会 28P01 认证失败）；
+  #       开启后 operator 按 superuserSecret 持续同步 postgres 口令，初始化与切主后均可密码登录
+  enableSuperuserAccess: true
+  postgresql:
+    # 同步复制：1 个副本确认即提交；副本不可用时降级异步避免阻塞（dataDurability=preferred）
+    synchronous:
+      method: any
+      number: 1
+      dataDurability: preferred
+    parameters:
+      # NOTE: shared_preload_libraries 为 CNPG 托管固定参数，不可显式设置
+      wal_level: logical
+      max_wal_senders: "10"
+      max_replication_slots: "10"
+      max_connections: "150"
+      shared_buffers: 512MB
+      work_mem: 16MB
+      maintenance_work_mem: 256MB
+      effective_cache_size: 2GB
+      max_wal_size: 2GB
+      # NOTE: synchronous_commit 由 CNPG 按 synchronous 配置托管，勿手动设为 off，否则提交不再等待同步副本确认
+  bootstrap:
+    initdb:
+      database: traffic
+      # NOTE: owner 必须是非超级用户，CNPG 才会创建 app 角色并把 -app secret 的密码应用到该角色（owner=postgres 时 app secret 无人使用）
+      owner: app
+  superuserSecret:
+    name: car-monit-pg-ha-superuser
+  storage:
+    size: 8Gi
+  resources:
+    requests:
+      # NOTE: CNPG 校验要求 requests.memory >= shared_buffers
+      cpu: "200m"
+      memory: "640Mi"
+    limits:
+      cpu: "1500m"
+      memory: "1400Mi"
+  affinity:
+    enablePodAntiAffinity: true
+    topologyKey: kubernetes.io/hostname
+    podAntiAffinityType: required

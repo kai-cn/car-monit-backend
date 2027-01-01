@@ -1,6 +1,6 @@
 # @description Flink TrailPipelineJob（MiniCluster 常驻）Deployment：消费 Kafka device-raw-data → 写入 PG opt3 ODS/锚点/轨迹表 + Outbox
 # @author Tencent Hunyuan Hy
-# @date 2027-01-01 04:36:00
+# @date 2027-01-01 15:50:00
 # @usage kubectl apply -f 40-flink-job.yaml
 # @dependencies 镜像 car-monit/flink-tools:kind；PG opt3 已就绪；Kafka topic device-raw-data 已创建；secret car-monit-env（PG 密码）
 apiVersion: apps/v1
@@ -42,7 +42,7 @@ spec:
             - "--kafka-topic=device-raw-data"
             - "--group-id=flink-trail-kind-opt3-v1"
             - "--startup-mode=earliest"
-            - "--jdbc-url=jdbc:postgresql://car-monit-pg18:5433/traffic?currentSchema=jl_data01&reWriteBatchedInserts=true"
+            - "--jdbc-url=jdbc:postgresql://car-monit-pg-ha-rw:5432/traffic?currentSchema=jl_data01&reWriteBatchedInserts=true"
             - "--jdbc-user=postgres"
             - "--jdbc-password=$(PG_PASSWORD)"
             - "--schema=jl_data01"

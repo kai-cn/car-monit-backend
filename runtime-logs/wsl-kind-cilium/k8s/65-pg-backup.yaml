@@ -1,8 +1,8 @@
-# @description PostgreSQL 每日备份 CronJob（pg_dump -Fc 到独立备份 PVC，保留 7 天）与备份 PVC
+# @description PostgreSQL 每日备份 CronJob（pg_dump -Fc 到独立备份 PVC，保留 7 天）与备份 PVC，目标为 CNPG 高可用主库 -rw 服务
 # @author Tencent Hunyuan Hy
-# @date 2027-01-01 07:35:00
+# @date 2027-01-01 15:50:00
 # @usage kubectl apply -f 65-pg-backup.yaml；手动触发：kubectl -n car-monit create job --from=cronjob/car-monit-pg-backup car-monit-pg-backup-manual
-# @dependencies secret car-monit-pg-auth（POSTGRES_PASSWORD）
+# @dependencies secret car-monit-pg-ha-superuser（password）；CNPG 集群 car-monit-pg-ha 的 -rw 服务
 apiVersion: v1
 kind: PersistentVolumeClaim
 metadata:
@@ -50,15 +50,15 @@ spec:
                 - name: PGPASSWORD
                   valueFrom:
                     secretKeyRef:
-                      name: car-monit-pg-auth
-                      key: POSTGRES_PASSWORD
+                      name: car-monit-pg-ha-superuser
+                      key: password
               command:
                 - bash
                 - -c
                 - |
                   set -euo pipefail
                   STAMP=$(date +%Y%m%d-%H%M%S)
-                  pg_dump -h car-monit-pg18 -p 5433 -U postgres -d traffic -Fc \
+                  pg_dump -h car-monit-pg-ha-rw -p 5432 -U postgres -d traffic -Fc \
                     -f "/backup/traffic-${STAMP}.dump"
                   # 保留 7 天
                   find /backup -name 'traffic-*.dump' -mtime +7 -delete

@@ -1,8 +1,8 @@
 # @description car-monit-api Deployment 与 Service（Jib 构建的 jlink 精简镜像，集群内 PG/Redis/Kafka/ES，backend 走 Service DNS）
 # @author Tencent Hunyuan Hy
-# @date 2027-01-01 04:32:00
+# @date 2027-01-01 15:50:00
 # @usage kubectl apply -f 10-api.yaml（先创建 secret car-monit-env）
-# @dependencies 镜像 car-monit/api:jib-80ecb43b 已 kind load；secret car-monit-env 来自 /srv/env/wsl-prod.env（不落仓库）
+# @dependencies 镜像 car-monit/api:jib-80ecb43b 已 kind load；secret car-monit-env 来自 /srv/env/wsl-prod.env（不落仓库）；CNPG 集群 car-monit-pg-ha 已就绪
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -47,9 +47,9 @@ spec:
             - secretRef:
                 name: car-monit-env
           env:
-            # 集群内 PostgreSQL opt3 服务（schema jl_data01）
+            # CNPG 高可用主库读写服务（schema jl_data01）；-rw 服务自动指向当前 primary
             - name: SPRING_DATASOURCE_DYNAMIC_DATASOURCE_MASTER_URL
-              value: "jdbc:postgresql://car-monit-pg18:5433/traffic?currentSchema=jl_data01&characterEncoding=UTF-8&useUnicode=true&useSSL=false&serverTimezone=Asia/Shanghai"
+              value: "jdbc:postgresql://car-monit-pg-ha-rw:5432/traffic?currentSchema=jl_data01&characterEncoding=UTF-8&useUnicode=true&useSSL=false&serverTimezone=Asia/Shanghai"
             - name: SPRING_DATA_REDIS_HOST
               value: "car-monit-redis"
             - name: SPRING_DATA_REDIS_PORT
