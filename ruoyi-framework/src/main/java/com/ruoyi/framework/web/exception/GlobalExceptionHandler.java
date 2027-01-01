@@ -15,6 +15,7 @@ import com.ruoyi.common.constant.HttpStatus;
 import com.ruoyi.common.core.domain.AjaxResult;
 import com.ruoyi.common.exception.DemoModeException;
 import com.ruoyi.common.exception.ServiceException;
+import com.ruoyi.common.exception.base.BaseException;
 import com.ruoyi.common.utils.StringUtils;
 
 /**
@@ -64,6 +65,22 @@ public class GlobalExceptionHandler
         log.error(e.getMessage(), e);
         Integer code = e.getCode();
         return StringUtils.isNotNull(code) ? AjaxResult.error(code, e.getMessage()) : AjaxResult.error(e.getMessage());
+    }
+
+    /**
+     * RuoYi 业务/用户异常（验证码错误 CaptchaException、验证码失效 CaptchaExpireException、
+     * 用户名或密码错误 UserPasswordNotMatchException、密码重试超限等，均继承 BaseException）。
+     *
+     * <p>BaseException#getMessage 返回的是 i18n 面向用户提示，不含堆栈、SQL 或内部路径，可安全回显；
+     * 若不单独处理，会落入 RuntimeException 通用处理器被改写成「系统异常，请联系管理员」，
+     * 导致登录失败时前端只看到 500 系统异常，无法区分验证码失效与密码错误。</p>
+     */
+    @ExceptionHandler(BaseException.class)
+    public AjaxResult handleBaseException(BaseException e, HttpServletRequest request)
+    {
+        String requestURI = request.getRequestURI();
+        log.warn("请求地址'{}',业务异常'{}'", requestURI, e.getMessage());
+        return AjaxResult.error(e.getMessage());
     }
 
     /**
