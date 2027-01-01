@@ -1,6 +1,6 @@
-# @description Flink TrailPipelineJob（MiniCluster 常驻）Deployment：消费 Kafka device-raw-data → 写入 PG opt3 ODS/锚点/轨迹表 + Outbox
+# @description Flink TrailPipelineJob（MiniCluster 常驻）Deployment：消费 Kafka device-raw-data → 写入 PG opt3 ODS/锚点/轨迹表 + Outbox，Redis 实时轨迹副本走 Sentinel
 # @author Tencent Hunyuan Hy
-# @date 2027-01-01 15:50:00
+# @date 2027-01-02 00:50:00
 # @usage kubectl apply -f 40-flink-job.yaml
 # @dependencies 镜像 car-monit/flink-tools:kind；PG opt3 已就绪；Kafka topic device-raw-data 已创建；secret car-monit-env（PG 密码）
 apiVersion: apps/v1
@@ -26,7 +26,7 @@ spec:
       terminationGracePeriodSeconds: 30
       containers:
         - name: flink-job
-          image: car-monit/flink-tools:kind
+          image: car-monit/flink-tools:kind-sentinel
           imagePullPolicy: IfNotPresent
           env:
             - name: PG_PASSWORD
@@ -52,6 +52,8 @@ spec:
             - "--redis.enabled=true"
             - "--redis.host=car-monit-redis"
             - "--redis.port=6379"
+            - "--redis.sentinel.master=car-monit-master"
+            - "--redis.sentinel.nodes=redis-sentinel-0.redis-sentinel-headless.car-monit.svc.cluster.local:26379,redis-sentinel-1.redis-sentinel-headless.car-monit.svc.cluster.local:26379,redis-sentinel-2.redis-sentinel-headless.car-monit.svc.cluster.local:26379"
             - "--sink.outbox.enabled=true"
             - "--sink.raw.archive.enabled=false"
             - "--jdbc.batch.size=2000"

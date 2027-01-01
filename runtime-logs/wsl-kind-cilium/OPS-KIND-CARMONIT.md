@@ -1,7 +1,7 @@
 <!--
 @description car-monit Kind 集群运维命令手册（Windows 访问入口 / PG 连接 / 日常运维 / 备份恢复 / 造数验证 / 清理与 WSL 磁盘回收）
 @author Tencent Hunyuan Hy
-@date 2027-01-01 20:15:00
+@date 2027-01-02 01:55:00
 @usage 按章节查阅并复制命令执行；所有 kubectl 命令已带 --context kind-cilium-lab
 @dependencies kind 集群 cilium-lab、kubectl/helm、WSL 内 docker、/srv/env/wsl-prod.env
 -->
@@ -140,6 +140,22 @@ kubectl --context $CTX delete namespace car-monit
 - **效果**（证据 `cpu-diag-before.txt` / `cpu-diag-after.txt`）：load 1min `3.92→1.05`（5min `6.74→3.45`），CPU idle `74.0%→87.3%`，`car-monit-pf` 15s CPU `0s`，四个端口 18080/15432/19902/19989 监听稳定且应用探活 200。
 - 排查入口：`systemctl show <unit> -p NRestarts -p ActiveState -p SubState`、`ps -eo pcpu,comm --sort=-pcpu | head`、`docker stats --no-stream`、`cat /tmp/car-monit-pf.log`。
 
+## 6.2 Redis 高可用与统一接入（2027-01-02 已实施）
+
+- **拓扑**：`redis-ha` StatefulSet（2 实例：1 主 1 从，各 2Gi PVC，AOF everysec + RDB，`maxmemory 384mb` / `volatile-lru`）+ `redis-sentinel` StatefulSet（3 哨兵，quorum=2，down-after 5s）；逻辑主名 `car-monit-master`。清单 `k8s/21a-redis-ha.yaml` / `21b-redis-sentinel.yaml`，旧单实例 `car-monit-redis` 已缩 0（PVC 保留回滚）。
+- **统一接入**：api/backend 都用 Spring Boot Sentinel 属性（env `SPRING_DATA_REDIS_SENTINEL_MASTER` + `SPRING_DATA_REDIS_SENTINEL_NODES`，无 host/port）；Flink `RedisLiveTrailSink` 用 `--redis.sentinel.master/--redis.sentinel.nodes`（Lettuce `MasterReplica` 自动跟随主库）；api 实时轨迹读取已移除 `isLocalhost` 的集群/单机双路径，统一走 Spring Data Redis。
+- **运维命令**：
+  ```bash
+  CTX=kind-cilium-lab; NS=car-monit
+  kubectl --context $CTX -n $NS exec redis-sentinel-0 -- redis-cli -p 26379 SENTINEL get-master-addr-by-name car-monit-master
+  kubectl --context $CTX -n $NS exec redis-sentinel-0 -- redis-cli -p 26379 SENTINEL ckquorum car-monit-master
+  kubectl --context $CTX -n $NS exec redis-ha-0 -- redis-cli ROLE   # master/slave 角色
+  kubectl --context $CTX -n $NS exec redis-ha-0 -- redis-cli INFO replication | grep -E 'role|connected_slaves|master_link_status'
+  # 只在主库执行写操作：先按 SENTINEL get-master-addr 映射到 Pod IP
+  ```
+- **实测**：强杀主库 Pod，Sentinel 7~12s 切主，在线应用 backend 登录 12s 内自动恢复、api 查询无中断；AOF/RDB 持久化与切回数据完整；切换后功能复验 8/8 通过。详见同目录 `REDIS-UNIFIED-HA.md`。
+- **登录 500 说明**：业务异常（验证码错误/失效、用户名或密码错误等）现在回显明确中文提示（`code=500` 是 RuoYi 业务失败约定，前端按 msg 展示），不再是“系统异常，请联系管理员”；修复在 backend `GlobalExceptionHandler`（镜像 `jib-656be1f3`）。
+
 ## 7. 磁盘清理（D 盘空间回收）
 
 ```bash
@@ -186,3 +202,5 @@ wsl -d openEuler-24.03-LTS-SP4 -- bash -c "systemctl is-active docker kind-node-
 | 应用连 PG 报 `28P01 password authentication failed for user "postgres"` / `User "postgres" has no password assigned` | CNPG 1.31 默认关闭 superuser 远程访问；清单必须 `enableSuperuserAccess: true`，核对 `kubectl -n car-monit get cluster car-monit-pg-ha -o jsonpath='{.spec.enableSuperuserAccess}'`（脚本 `88`） |
 | CNPG 集群 healthy 但应用 `-app` secret 用户不对 | `bootstrap.initdb.owner` 必须为非超级用户（本清单 `app`），否则 `-app` Secret 指向 postgres 且无角色对应 |
 | WSL CPU 飙高 / 风扇响 | 先查宿主遗留服务重启：`systemctl show car-monit-backend car-monit-api -p NRestarts -p ActiveState`（应为 disabled/inactive）；再查 `car-monit-pf` 是否空转与 `/tmp/car-monit-pf.log`；最后 `top`/`docker stats` 看 kind 节点（见 6.1） |
+| 登录返回“系统异常，请联系管理员” | 旧镜像（`jib-07fc087a` 前）会把业务异常吞成通用文案；确认 backend 镜像为 `jib-656be1f3`（`kubectl -n car-monit get deploy car-monit-backend -o jsonpath='{.spec.template.spec.containers[0].image}'`），若仍出现查 backend 日志 `发生未知异常` 堆栈 |
+| 应用报 Redis 连接失败 / 一直读到旧数据 | 确认 api/backend env 只有 `SPRING_DATA_REDIS_SENTINEL_MASTER/NODES` 而无 `SPRING_DATA_REDIS_HOST`/`REDIS_HOST`；`SENTINEL ckquorum` 是否 OK；`SENTINEL replicas` 是否含当前活副本（Pod 多次重建后旧 IP 条目为 s_down 属已知现象，可对哨兵执行 `SENTINEL RESET car-monit-master` 触发重新发现） |

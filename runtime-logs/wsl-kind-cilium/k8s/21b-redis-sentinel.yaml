@@ -1,0 +1,138 @@
+# @description Redis Sentinel 哨兵层（StatefulSet 3 副本 + headless service，quorum=2），监控并自动切换 car-monit-master
+# @author Tencent Hunyuan Hy
+# @date 2027-01-01 22:05:00
+# @usage kubectl apply -f 21b-redis-sentinel.yaml（需 redis-ha 已就绪；脚本 108 在数据层完成后应用）
+# @dependencies 镜像 redis:8.2；数据节点 redis-ha-0/1 与 redis-ha-headless 已存在
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: redis-sentinel-scripts
+  namespace: car-monit
+  labels:
+    app: redis-sentinel
+data:
+  sentinel-start.sh: |
+    #!/bin/sh
+    # Sentinel 启动脚本：重启时先询问其他 Sentinel / Redis 节点找出当前 master，避免回到已降级的旧主
+    set -u
+    MY_HOST=$(hostname)
+    MASTER_NAME=car-monit-master
+    MASTER_HOST=""
+    SENTINELS="redis-sentinel-0.redis-sentinel-headless.car-monit.svc.cluster.local redis-sentinel-1.redis-sentinel-headless.car-monit.svc.cluster.local redis-sentinel-2.redis-sentinel-headless.car-monit.svc.cluster.local"
+    REDIS_NODES="redis-ha-0.redis-ha-headless.car-monit.svc.cluster.local redis-ha-1.redis-ha-headless.car-monit.svc.cluster.local"
+    # 1) 询问其他已运行的 Sentinel（排除自身主机名）
+    for s in $SENTINELS; do
+      case "$s" in "$MY_HOST".*) continue ;; esac
+      # NOTE: 加 timeout 防止不可达地址使脚本挂起
+      h=$(timeout 3 redis-cli -h "$s" -p 26379 --raw SENTINEL get-master-addr-by-name "$MASTER_NAME" 2>/dev/null | head -1 | tr -d '\r')
+      if [ -n "$h" ]; then MASTER_HOST="$h"; break; fi
+    done
+    # 2) 没有其他 Sentinel 应答时，探测哪个 Redis 节点当前是 master
+    if [ -z "$MASTER_HOST" ]; then
+      for r in $REDIS_NODES; do
+        role=$(timeout 3 redis-cli -h "$r" -p 6379 --raw ROLE 2>/dev/null | head -1 | tr -d '\r')
+        if [ "$role" = "master" ]; then MASTER_HOST="$r"; break; fi
+      done
+    fi
+    # 3) 全部不可用则默认 redis-ha-0
+    if [ -z "$MASTER_HOST" ]; then
+      MASTER_HOST="redis-ha-0.redis-ha-headless.car-monit.svc.cluster.local"
+    fi
+    # 统一用 Pod 固定 FQDN 作为 Sentinel 的监控目标：配合 resolve-hostnames yes，
+    # Sentinel 记录与返回的都是主机名，Pod 重建换 IP 不会产生历史 IP 副本垃圾条目；
+    # 重启的旧主由 redis-start.sh 等待 Sentinel 选主完成后作为副本加入，避免脑裂。
+    case "$MASTER_HOST" in
+      redis-ha-0) MASTER_HOST="redis-ha-0.redis-ha-headless.car-monit.svc.cluster.local" ;;
+      redis-ha-1) MASTER_HOST="redis-ha-1.redis-ha-headless.car-monit.svc.cluster.local" ;;
+    esac
+    cat > /data/sentinel.conf <<EOF
+    port 26379
+    dir /data
+    protected-mode no
+    sentinel resolve-hostnames yes
+    sentinel monitor $MASTER_NAME $MASTER_HOST 6379 2
+    sentinel down-after-milliseconds $MASTER_NAME 5000
+    sentinel failover-timeout $MASTER_NAME 60000
+    sentinel parallel-syncs $MASTER_NAME 1
+    EOF
+    echo "[sentinel-start] my=$MY_HOST master=$MASTER_HOST"
+    # NOTE: 不要在启动后广播 SENTINEL RESET：会清空已发现的副本/哨兵拓扑，导致故障切换时 num-slaves=0 无法提升副本
+    exec redis-server /data/sentinel.conf --sentinel
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: redis-sentinel-headless
+  namespace: car-monit
+  labels:
+    app: redis-sentinel
+spec:
+  clusterIP: None
+  publishNotReadyAddresses: true
+  selector:
+    app: redis-sentinel
+  ports:
+    - name: sentinel
+      port: 26379
+      targetPort: sentinel
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: redis-sentinel
+  namespace: car-monit
+  labels:
+    app: redis-sentinel
+spec:
+  serviceName: redis-sentinel-headless
+  replicas: 3
+  podManagementPolicy: Parallel
+  revisionHistoryLimit: 2
+  selector:
+    matchLabels:
+      app: redis-sentinel
+  template:
+    metadata:
+      labels:
+        app: redis-sentinel
+    spec:
+      automountServiceAccountToken: false
+      terminationGracePeriodSeconds: 10
+      containers:
+        - name: sentinel
+          image: redis:8.2
+          imagePullPolicy: IfNotPresent
+          command: ["/scripts/sentinel-start.sh"]
+          ports:
+            - name: sentinel
+              containerPort: 26379
+          volumeMounts:
+            - name: data
+              mountPath: /data
+            - name: scripts
+              mountPath: /scripts
+              readOnly: true
+          resources:
+            requests:
+              cpu: "20m"
+              memory: "32Mi"
+            limits:
+              cpu: "200m"
+              memory: "128Mi"
+          readinessProbe:
+            exec:
+              command: ["sh", "-c", "redis-cli -p 26379 ping | grep -q PONG"]
+            periodSeconds: 5
+            failureThreshold: 3
+          livenessProbe:
+            tcpSocket:
+              port: sentinel
+            periodSeconds: 15
+            failureThreshold: 6
+      volumes:
+        - name: data
+          emptyDir: {}
+        - name: scripts
+          configMap:
+            name: redis-sentinel-scripts
+            defaultMode: 0755

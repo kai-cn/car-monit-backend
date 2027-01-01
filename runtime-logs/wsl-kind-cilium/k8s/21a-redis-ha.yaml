@@ -1,0 +1,179 @@
+# @description Redis 8.2 高可用数据层（StatefulSet 1 主 1 从 + AOF everysec/RDB + 每实例独立 PVC），由 3 个 Sentinel 自动选主
+# @author Tencent Hunyuan Hy
+# @date 2027-01-01 22:20:00
+# @usage 先 apply 本文件（脚本 108 负责引导：先 1 副本从旧单实例全量同步 → 提升 master → 扩到 2 副本 → 再 apply 21b Sentinel）
+# @dependencies 镜像 redis:8.2 已 kind load 至三节点；同命名空间已有 redis-ha-headless
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: redis-ha-scripts
+  namespace: car-monit
+  labels:
+    app: redis-ha
+data:
+  redis-start.sh: |
+    #!/bin/sh
+    # Redis 数据节点启动脚本（主机名寻址，Pod IP 变化对 Sentinel 透明）：
+    # 1) 向 Sentinel 查询当前 master（FQDN）；
+    # 2) 冷启动无 Sentinel 时 redis-ha-0 为初始 master，redis-ha-1 复制 redis-ha-0；
+    # 3) Sentinel 指向自身时说明本 Pod 刚重建而旧主记录未过期：先不启动等 Sentinel 完成故障切换选出别的主
+    #    （避免双主/脑裂），随后作为新主的副本加入；
+    # 4) replica-announce-ip 上报 Pod 固定 FQDN，Sentinel（resolve-hostnames yes）按主机名记录副本，不会堆积历史 IP。
+    set -u
+    MY_HOST=$(hostname)
+    SUFFIX=.redis-ha-headless.car-monit.svc.cluster.local
+    MY_FQDN="${MY_HOST}${SUFFIX}"
+    MASTER_NAME=car-monit-master
+    SENTINELS="redis-sentinel-0.redis-sentinel-headless.car-monit.svc.cluster.local redis-sentinel-1.redis-sentinel-headless.car-monit.svc.cluster.local redis-sentinel-2.redis-sentinel-headless.car-monit.svc.cluster.local"
+    COMMON="--port 6379 --appendonly yes --appendfsync everysec --save 900 1 --save 300 10 --maxmemory 384mb --maxmemory-policy volatile-lru --protected-mode no --dir /data --replica-announce-ip $MY_FQDN"
+
+    normalize() {
+      case "$1" in
+        redis-ha-*) echo "${1}${SUFFIX}" ;;
+        *) echo "$1" ;;
+      esac
+    }
+    query_master() {
+      for s in $SENTINELS; do
+        # NOTE: 必须带 timeout：已消失 IP 在 Cilium 下 SYN 被静默丢弃，redis-cli 默认连接会无限挂起
+        h=$(timeout 3 redis-cli -h "$s" -p 26379 --raw SENTINEL get-master-addr-by-name "$MASTER_NAME" 2>/dev/null | head -1 | tr -d '\r')
+        if [ -n "$h" ]; then normalize "$h"; return 0; fi
+      done
+      return 1
+    }
+
+    MASTER_HOST=""
+    SENTINEL_UP=0
+    for attempt in $(seq 1 45); do
+      FOUND=$(query_master) || { echo "[redis-start] attempt=$attempt sentinel_not_ready"; sleep 2; continue; }
+      SENTINEL_UP=1
+      if [ "$FOUND" = "$MY_FQDN" ] || [ "$FOUND" = "$MY_HOST" ]; then
+        echo "[redis-start] attempt=$attempt sentinel_master=$FOUND is self -> wait for failover to elect another master"
+        sleep 2
+        continue
+      fi
+      MASTER_HOST="$FOUND"
+      echo "[redis-start] attempt=$attempt sentinel_master=$MASTER_HOST"
+      break
+    done
+
+    if [ -n "$MASTER_HOST" ]; then
+      echo "[redis-start] start as REPLICA of $MASTER_HOST (my=$MY_FQDN)"
+      exec redis-server $COMMON --replicaof "$MASTER_HOST" 6379
+    fi
+
+    if [ "$SENTINEL_UP" = "0" ]; then
+      # 冷启动无 Sentinel
+      if [ "$MY_HOST" = "redis-ha-0" ]; then
+        echo "[redis-start] cold start as MASTER (my=$MY_FQDN)"
+        exec redis-server $COMMON
+      fi
+      echo "[redis-start] cold start as REPLICA of redis-ha-0 (my=$MY_FQDN)"
+      exec redis-server $COMMON --replicaof "redis-ha-0${SUFFIX}" 6379
+    fi
+    echo "[redis-start] sentinel up but no other master elected after wait, exit for restart"
+    exit 1
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: redis-ha-headless
+  namespace: car-monit
+  labels:
+    app: redis-ha
+spec:
+  clusterIP: None
+  publishNotReadyAddresses: true
+  selector:
+    app: redis-ha
+  ports:
+    - name: redis
+      port: 6379
+      targetPort: redis
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: redis-ha
+  namespace: car-monit
+  labels:
+    app: redis-ha
+spec:
+  serviceName: redis-ha-headless
+  replicas: 2
+  podManagementPolicy: Parallel
+  revisionHistoryLimit: 2
+  selector:
+    matchLabels:
+      app: redis-ha
+  template:
+    metadata:
+      labels:
+        app: redis-ha
+    spec:
+      automountServiceAccountToken: false
+      terminationGracePeriodSeconds: 20
+      initContainers:
+        # local-path PVC 目录默认 root:root，redis(999) 需要可写
+        - name: pvc-chown
+          image: redis:8.2
+          imagePullPolicy: IfNotPresent
+          securityContext:
+            runAsUser: 0
+          command: ["sh", "-c", "chown -R 999:999 /data 2>/dev/null || true"]
+          volumeMounts:
+            - name: data
+              mountPath: /data
+      containers:
+        - name: redis
+          image: redis:8.2
+          imagePullPolicy: IfNotPresent
+          command: ["/scripts/redis-start.sh"]
+          ports:
+            - name: redis
+              containerPort: 6379
+          volumeMounts:
+            - name: data
+              mountPath: /data
+            - name: scripts
+              mountPath: /scripts
+              readOnly: true
+          resources:
+            requests:
+              cpu: "50m"
+              memory: "128Mi"
+            limits:
+              cpu: "500m"
+              memory: "768Mi"
+          readinessProbe:
+            exec:
+              command: ["sh", "-c", "redis-cli -p 6379 ping | grep -q PONG"]
+            periodSeconds: 5
+            failureThreshold: 3
+          # 故障切换窗口内启动脚本会等待 Sentinel 选出可达新主，startupProbe 给足 3 分钟避免被 liveness 误杀
+          startupProbe:
+            exec:
+              command: ["sh", "-c", "redis-cli -p 6379 ping | grep -q PONG"]
+            periodSeconds: 5
+            failureThreshold: 36
+          livenessProbe:
+            tcpSocket:
+              port: redis
+            periodSeconds: 15
+            failureThreshold: 6
+      volumes:
+        - name: scripts
+          configMap:
+            name: redis-ha-scripts
+            defaultMode: 0755
+  volumeClaimTemplates:
+    - metadata:
+        name: data
+        labels:
+          app: redis-ha
+      spec:
+        accessModes: ["ReadWriteOnce"]
+        storageClassName: standard
+        resources:
+          requests:
+            storage: 2Gi
