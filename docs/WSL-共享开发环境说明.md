@@ -71,8 +71,13 @@
 | `mysql8.0`（legacy profile） | mysql:8.0.30 | 3307 | `/srv/mysql_wsl/data` (1.3G) | root/root，库 `carmonitdb`；历史兼容码表（如 api plate_color），**不再是 backend 主库**（backend 已切 cmt-pg18）；默认不启动 |
 | `gauss3.0`（legacy profile） | enmotech/opengauss:3.0.0 | 5432（HA 5433） | `/data/opengauss` (1.4G) | gaussdb/OpenGauss@123，库 `RuoYi`；由 compose 管理，与 `cmt-pg18` 的 5433 冲突，默认不启动 |
 | `oracle11g` | helowin/oracle_11g | 1521 | `/srv/oracle/oradata` (1.6G) | SYSTEM/oracle、RVSYSTEM/oracle；SID/服务名 `helowin`，已瘦身 2.3G→1.6G |
-| `es7` | `docker.1ms.run/library/elasticsearch:9.5.7` | 9200 | `/srv/es/data` | single-node，无认证，cluster=green；7.17 旧数据备份在 `/srv/backups/es-data-7.17.13-20261215` |
-| `kafka4.0` | `docker.1ms.run/apache/kafka:4.4.0` | 9092 | `/srv/kafka/data` (bind) | advertised=127.0.0.1:9092，KRaft 单节点；topic 数据已从容器可写层迁出 |
+| `es9` | `docker.1ms.run/library/elasticsearch:9.5.7` | 9200 | `/srv/es/data` | single-node，无认证，cluster=green；7.17 旧数据备份在 `/srv/backups/es-data-7.17.13-20261215`；由 `/srv/compose/wsl-services/docker-compose.yml` 托管（2027-01-02 容器名已对齐） |
+| `kafka4.4` | `docker.1ms.run/apache/kafka:4.4.0` | 9092 | `/srv/kafka/data` (bind) | advertised=127.0.0.1:9092，KRaft 单节点；topic 数据已从容器可写层迁出；由 `/srv/compose/wsl-services/docker-compose.yml` 托管（2027-01-02 容器名已对齐） |
+
+> **WSL Docker 集群部署模板（2027-01-02 新增）**：Kafka 3 节点 KRaft（19092/19094/19096）、ES 3 节点（19200-19202/19300-19302）、
+> Flink 2.2.1 单机（JM+TM，18081）与 HA（3 ZooKeeper+2 JM+TM，18081/18082）的 compose 配置位于 `/srv/compose/wsl-ha/`
+> （仓库镜像 `runtime-logs/wsl-docker-ha/compose/`），实机验收报告与复跑脚本见 `runtime-logs/wsl-docker-ha/REPORT.md`。
+> 运行集群测试前可执行 `runtime-logs/wsl-docker-ha/171-kind-apps-scale.sh down` 临时缩容 kind 业务 Deployment，测试后 `restore`。
 
 ### 3.2 原生服务（systemd）
 

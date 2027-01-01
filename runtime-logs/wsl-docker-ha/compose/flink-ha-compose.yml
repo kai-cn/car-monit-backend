@@ -1,0 +1,149 @@
+# @description WSL Docker Compose Flink 2.2.1 高可用集群（3 ZooKeeper + 2 JobManager 主备 + 1 TaskManager；
+#              ZooKeeper 选主，REST 映射 18081/18082，共享数据目录存 HA 元数据与 checkpoint）
+# @author Tencent Hunyuan Hy
+# @date 2027-01-02 10:55:00
+# @usage 在 WSL 内：docker compose -f /srv/compose/wsl-ha/flink-ha-compose.yml -p wsl-flink-ha up -d
+# @dependencies Docker 25+、docker compose、镜像 car-monit/flink-tools:kind-ha 与 docker.1ms.run/library/zookeeper:3.9.3、
+#               配置 /srv/compose/wsl-ha/flink-ha-config.yaml、共享目录 /srv/compose/wsl-ha/flink-ha/data
+name: wsl-flink-ha
+
+x-zk-common: &zk-common
+  image: docker.1ms.run/library/zookeeper:3.9.3
+  restart: unless-stopped
+  environment:
+    ZOO_SERVERS: "server.1=zk1:2888:3888;2181 server.2=zk2:2888:3888;2181 server.3=zk3:2888:3888;2181"
+    ZOO_4LW_COMMANDS_WHITELIST: "srvr,stat,ruok,conf,isro"
+    JVMFLAGS: "-Xms32m -Xmx96m"
+    TZ: Asia/Shanghai
+
+services:
+  zk1:
+    <<: *zk-common
+    container_name: wsl-flink-zk1
+    hostname: zk1
+    environment:
+      ZOO_SERVERS: "server.1=zk1:2888:3888;2181 server.2=zk2:2888:3888;2181 server.3=zk3:2888:3888;2181"
+      ZOO_MY_ID: "1"
+      ZOO_4LW_COMMANDS_WHITELIST: "srvr,stat,ruok,conf,isro"
+      JVMFLAGS: "-Xms32m -Xmx96m"
+      TZ: Asia/Shanghai
+  zk2:
+    <<: *zk-common
+    container_name: wsl-flink-zk2
+    hostname: zk2
+    environment:
+      ZOO_SERVERS: "server.1=zk1:2888:3888;2181 server.2=zk2:2888:3888;2181 server.3=zk3:2888:3888;2181"
+      ZOO_MY_ID: "2"
+      ZOO_4LW_COMMANDS_WHITELIST: "srvr,stat,ruok,conf,isro"
+      JVMFLAGS: "-Xms32m -Xmx96m"
+      TZ: Asia/Shanghai
+  zk3:
+    <<: *zk-common
+    container_name: wsl-flink-zk3
+    hostname: zk3
+    environment:
+      ZOO_SERVERS: "server.1=zk1:2888:3888;2181 server.2=zk2:2888:3888;2181 server.3=zk3:2888:3888;2181"
+      ZOO_MY_ID: "3"
+      ZOO_4LW_COMMANDS_WHITELIST: "srvr,stat,ruok,conf,isro"
+      JVMFLAGS: "-Xms32m -Xmx96m"
+      TZ: Asia/Shanghai
+
+  jobmanager1:
+    image: car-monit/flink-tools:kind-ha
+    container_name: wsl-flink-jm1
+    hostname: jobmanager1
+    restart: unless-stopped
+    depends_on:
+      - zk1
+      - zk2
+      - zk3
+      - taskmanager
+    environment:
+      JM_HOST: jobmanager1
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - >-
+        exec java
+        --add-opens=java.base/java.lang=ALL-UNNAMED
+        --add-opens=java.base/java.util=ALL-UNNAMED
+        --add-opens=java.base/java.lang.invoke=ALL-UNNAMED
+        --add-opens=java.base/java.time=ALL-UNNAMED
+        --add-opens=java.base/java.nio=ALL-UNNAMED
+        -Xms256m -Xmx640m
+        -cp /app/flink-trail-tools-1.0.0.jar
+        org.apache.flink.runtime.entrypoint.StandaloneSessionClusterEntrypoint
+        -c /flink/conf
+        -D jobmanager.rpc.address=$$JM_HOST
+        -D rest.address=$$JM_HOST
+        -D blob.server.address=$$JM_HOST
+    ports:
+      - "18081:8081"
+    volumes:
+      - /srv/compose/wsl-ha/flink-ha-config.yaml:/flink/conf/config.yaml:ro
+      - /srv/compose/wsl-ha/flink-ha/data:/flink/data
+      - /srv/compose/wsl-ha/flink-jars:/opt/smoke:ro
+
+  jobmanager2:
+    image: car-monit/flink-tools:kind-ha
+    container_name: wsl-flink-jm2
+    hostname: jobmanager2
+    restart: unless-stopped
+    depends_on:
+      - zk1
+      - zk2
+      - zk3
+      - taskmanager
+    environment:
+      JM_HOST: jobmanager2
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - >-
+        exec java
+        --add-opens=java.base/java.lang=ALL-UNNAMED
+        --add-opens=java.base/java.util=ALL-UNNAMED
+        --add-opens=java.base/java.lang.invoke=ALL-UNNAMED
+        --add-opens=java.base/java.time=ALL-UNNAMED
+        --add-opens=java.base/java.nio=ALL-UNNAMED
+        -Xms256m -Xmx640m
+        -cp /app/flink-trail-tools-1.0.0.jar
+        org.apache.flink.runtime.entrypoint.StandaloneSessionClusterEntrypoint
+        -c /flink/conf
+        -D jobmanager.rpc.address=$$JM_HOST
+        -D rest.address=$$JM_HOST
+        -D blob.server.address=$$JM_HOST
+    ports:
+      - "18082:8081"
+    volumes:
+      - /srv/compose/wsl-ha/flink-ha-config.yaml:/flink/conf/config.yaml:ro
+      - /srv/compose/wsl-ha/flink-ha/data:/flink/data
+      - /srv/compose/wsl-ha/flink-jars:/opt/smoke:ro
+
+  taskmanager:
+    image: car-monit/flink-tools:kind-ha
+    container_name: wsl-flink-tm
+    hostname: taskmanager
+    restart: unless-stopped
+    depends_on:
+      - zk1
+      - zk2
+      - zk3
+    environment:
+      TM_HOST: taskmanager
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - >-
+        exec java
+        --add-opens=java.base/java.lang=ALL-UNNAMED
+        --add-opens=java.base/java.util=ALL-UNNAMED
+        --add-opens=java.base/java.lang.invoke=ALL-UNNAMED
+        --add-opens=java.base/java.time=ALL-UNNAMED
+        --add-opens=java.base/java.nio=ALL-UNNAMED
+        -Xms256m -Xmx640m
+        -cp /app/flink-trail-tools-1.0.0.jar
+        org.apache.flink.runtime.taskexecutor.TaskManagerRunner
+        -c /flink/conf
+        -D taskmanager.host=$$TM_HOST
+        -D blob.server.address=$$TM_HOST
+    volumes:
+      - /srv/compose/wsl-ha/flink-ha-config.yaml:/flink/conf/config.yaml:ro
+      - /srv/compose/wsl-ha/flink-ha/data:/flink/data

@@ -1,0 +1,65 @@
+# @description WSL Docker Compose Flink 2.2.1 单机 Session 集群（JobManager + TaskManager，REST 18081）
+# @author Tencent Hunyuan Hy
+# @date 2027-01-02 10:50:00
+# @usage 在 WSL 内：docker compose -f /srv/compose/wsl-ha/flink-single-compose.yml -p wsl-flink-single up -d
+# @dependencies Docker 25+、docker compose、镜像 car-monit/flink-tools:kind-ha（内置 Flink 2.2.1 运行时）、
+#               配置 /srv/compose/wsl-ha/flink-single-config.yaml、共享目录 /srv/compose/wsl-ha/flink-single/data
+name: wsl-flink-single
+
+x-flink-java: &flink-java
+  - --add-opens=java.base/java.lang=ALL-UNNAMED
+  - --add-opens=java.base/java.util=ALL-UNNAMED
+  - --add-opens=java.base/java.lang.invoke=ALL-UNNAMED
+  - --add-opens=java.base/java.time=ALL-UNNAMED
+  - --add-opens=java.base/java.nio=ALL-UNNAMED
+
+services:
+  jobmanager:
+    image: car-monit/flink-tools:kind-ha
+    container_name: wsl-flink-single-jm
+    hostname: jobmanager
+    restart: unless-stopped
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - >-
+        exec java
+        --add-opens=java.base/java.lang=ALL-UNNAMED
+        --add-opens=java.base/java.util=ALL-UNNAMED
+        --add-opens=java.base/java.lang.invoke=ALL-UNNAMED
+        --add-opens=java.base/java.time=ALL-UNNAMED
+        --add-opens=java.base/java.nio=ALL-UNNAMED
+        -Xms256m -Xmx640m
+        -cp /app/flink-trail-tools-1.0.0.jar
+        org.apache.flink.runtime.entrypoint.StandaloneSessionClusterEntrypoint
+        -c /flink/conf
+    ports:
+      - "18081:8081"
+    volumes:
+      - /srv/compose/wsl-ha/flink-single-config.yaml:/flink/conf/config.yaml:ro
+      - /srv/compose/wsl-ha/flink-single/data:/flink/data
+      - /srv/compose/wsl-ha/flink-jars:/opt/smoke:ro
+
+  taskmanager:
+    image: car-monit/flink-tools:kind-ha
+    container_name: wsl-flink-single-tm
+    hostname: taskmanager
+    restart: unless-stopped
+    depends_on:
+      - jobmanager
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - >-
+        exec java
+        --add-opens=java.base/java.lang=ALL-UNNAMED
+        --add-opens=java.base/java.util=ALL-UNNAMED
+        --add-opens=java.base/java.lang.invoke=ALL-UNNAMED
+        --add-opens=java.base/java.time=ALL-UNNAMED
+        --add-opens=java.base/java.nio=ALL-UNNAMED
+        -Xms256m -Xmx640m
+        -cp /app/flink-trail-tools-1.0.0.jar
+        org.apache.flink.runtime.taskexecutor.TaskManagerRunner
+        -c /flink/conf
+        -D taskmanager.host=taskmanager
+    volumes:
+      - /srv/compose/wsl-ha/flink-single-config.yaml:/flink/conf/config.yaml:ro
+      - /srv/compose/wsl-ha/flink-single/data:/flink/data

@@ -1,0 +1,63 @@
+# @description Flink 2.2.1 单机 Session 集群（1 JM + 1 TM，docker compose 桥接网络）配置；
+#              细粒度内存布局与 kind HA 实测配置一致，避免 Flink 2.x 拒绝 process.size 的 TM 写法。
+# @author Tencent Hunyuan Hy
+# @date 2027-01-02 10:40:00
+# @usage 由 flink-single-compose.yml 挂载到容器 /flink/conf/config.yaml
+jobmanager:
+  rpc:
+    address: jobmanager
+    port: 6123
+    bind-host: 0.0.0.0
+  bind-host: 0.0.0.0
+  memory:
+    process:
+      size: 768m
+    heap:
+      size: 384m
+taskmanager:
+  memory:
+    task:
+      heap:
+        size: 256m
+      off-heap:
+        size: 0b
+    framework:
+      heap:
+        size: 128m
+      off-heap:
+        size: 64m
+    managed:
+      size: 64m
+    network:
+      min: 64m
+      max: 64m
+    jvm-metaspace:
+      size: 128m
+    jvm-overhead:
+      min: 140m
+      max: 140m
+  numberOfTaskSlots: 4
+  cpu:
+    cores: 2
+  bind-host: 0.0.0.0
+blob:
+  server:
+    address: 0.0.0.0
+    bind-host: 0.0.0.0
+    port: 6124
+rest:
+  address: jobmanager
+  bind-address: 0.0.0.0
+  port: 8081
+  bind-port: 8081
+restart-strategy:
+  type: fixed-delay
+  fixed-delay:
+    attempts: "10"
+    delay: 5s
+execution:
+  checkpointing:
+    interval: 5s
+    storage: filesystem
+    dir: file:///flink/data/checkpoints
+    savepoint-dir: file:///flink/data/savepoints

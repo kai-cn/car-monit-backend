@@ -1,0 +1,66 @@
+# @description WSL Docker Compose Kafka 高可用集群（3 节点 KRaft combined controller+broker，host 网络，独立端口；
+#              副本因子 3 / min.insync.replicas 2 / acks=all / unclean leader election 关闭，数据持久化到 /srv/compose/wsl-ha/kafka-ha）
+# @author Tencent Hunyuan Hy
+# @date 2027-01-02 10:30:00
+# @usage 在 WSL 内：docker compose -f /srv/compose/wsl-ha/kafka-ha-compose.yml -p wsl-kafka-ha up -d
+# @dependencies Docker 25+、docker compose、镜像 docker.1ms.run/apache/kafka:4.4.0；数据目录属主 uid 1000
+name: wsl-kafka-ha
+
+x-kafka-common: &kafka-common
+  image: docker.1ms.run/apache/kafka:4.4.0
+  network_mode: host
+  restart: unless-stopped
+  environment: &kafka-env
+    CLUSTER_ID: MkU3OEVBNTcwNTJENDM2Qk
+    KAFKA_PROCESS_ROLES: broker,controller
+    KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+    KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT
+    KAFKA_INTER_BROKER_LISTENER_NAME: PLAINTEXT
+    KAFKA_CONTROLLER_QUORUM_VOTERS: 1@127.0.0.1:19093,2@127.0.0.1:19095,3@127.0.0.1:19097
+    KAFKA_DEFAULT_REPLICATION_FACTOR: "3"
+    KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: "3"
+    KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: "3"
+    KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: "2"
+    KAFKA_MIN_INSYNC_REPLICAS: "2"
+    KAFKA_UNCLEAN_LEADER_ELECTION_ENABLE: "false"
+    KAFKA_AUTO_CREATE_TOPICS_ENABLE: "true"
+    KAFKA_NUM_PARTITIONS: "4"
+    KAFKA_LOG_RETENTION_HOURS: "6"
+    KAFKA_AUTO_FORMAT: "true"
+    KAFKA_LOG_DIRS: /var/lib/kafka/data
+    KAFKA_HEAP_OPTS: "-Xms192m -Xmx384m"
+    TZ: Asia/Shanghai
+
+services:
+  kafka1:
+    <<: *kafka-common
+    container_name: wsl-kafka-ha-1
+    environment:
+      <<: *kafka-env
+      KAFKA_NODE_ID: "1"
+      KAFKA_LISTENERS: PLAINTEXT://0.0.0.0:19092,CONTROLLER://0.0.0.0:19093
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://127.0.0.1:19092
+    volumes:
+      - /srv/compose/wsl-ha/kafka-ha/node1:/var/lib/kafka/data
+
+  kafka2:
+    <<: *kafka-common
+    container_name: wsl-kafka-ha-2
+    environment:
+      <<: *kafka-env
+      KAFKA_NODE_ID: "2"
+      KAFKA_LISTENERS: PLAINTEXT://0.0.0.0:19094,CONTROLLER://0.0.0.0:19095
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://127.0.0.1:19094
+    volumes:
+      - /srv/compose/wsl-ha/kafka-ha/node2:/var/lib/kafka/data
+
+  kafka3:
+    <<: *kafka-common
+    container_name: wsl-kafka-ha-3
+    environment:
+      <<: *kafka-env
+      KAFKA_NODE_ID: "3"
+      KAFKA_LISTENERS: PLAINTEXT://0.0.0.0:19096,CONTROLLER://0.0.0.0:19097
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://127.0.0.1:19096
+    volumes:
+      - /srv/compose/wsl-ha/kafka-ha/node3:/var/lib/kafka/data

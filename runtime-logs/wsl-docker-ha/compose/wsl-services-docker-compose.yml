@@ -1,0 +1,199 @@
+# WSL 共享开发环境有状态服务编排（docker compose）
+#
+# 用法：
+#   cd /srv/compose/wsl-services
+#   docker compose up -d                    # 启动默认服务（固化镜像基线）
+#   docker compose --profile legacy up -d   # 同时启动 legacy 服务（MySQL 8.0 / openGauss 3.0）
+#   docker compose ps / logs <svc> / stop <svc> / down
+#
+# 约定：
+# - 镜像版本遵循 car-monit-api/deploy/images.env（镜像固化基线）。
+# - 业务数据统一在 /srv 下 bind mount，容器可写层不保存数据。
+# - 容器名保持历史稳定标识（og7 / kafka4.0 / es7 / cmt-pg18 / cmt-mosquitto），
+#   方便既有脚本与文档引用；镜像 tag 以 image 字段为准。
+name: wsl-services
+
+services:
+  # ---------------------------------------------------------------------------
+  # 在线事务库：openGauss 7.0.0（固化镜像），端口 15432，库 rvsystem
+  # 数据/日志/临时文件 + 首次启动解压的程序文件 + omm 环境文件全部 bind mount。
+  # ---------------------------------------------------------------------------
+  og7:
+    image: docker.1ms.run/apecloud/opengauss:7.0.0
+    container_name: og7
+    network_mode: host
+    privileged: true
+    restart: unless-stopped
+    environment:
+      TZ: UTC
+      GS_PASSWORD: ${OG7_PASSWORD:?OG7_PASSWORD is required}
+      single: "1"
+      instance_type: normal
+      dbport: "15432"
+    volumes:
+      - /srv/opengauss7/data:/var/lib/opengauss
+      - /srv/opengauss7/software:/usr/local/opengauss
+      - /srv/opengauss7/config/bashrc:/home/omm/.bashrc:ro
+      # NOTE: 覆盖镜像内 entrypoint.sh（修复 keep_loop 重复 source .bashrc 导致 PATH 膨胀/CPU 100%）
+      - /srv/opengauss7/config/entrypoint.sh:/usr/local/bin/entrypoint.sh:ro
+
+  # ---------------------------------------------------------------------------
+  # Kafka 4.4.0（固化镜像，KRaft 单节点，host 网络 9092）
+  # 数据目录原在容器可写层 /tmp/kafka-logs，已迁至 /srv/kafka/data 并显式指定
+  # KAFKA_LOG_DIRS，重建容器不再丢 topic。
+  # ---------------------------------------------------------------------------
+  kafka:
+    image: docker.1ms.run/apache/kafka:4.4.0
+    container_name: kafka4.4
+    network_mode: host
+    restart: unless-stopped
+    environment:
+      KAFKA_NODE_ID: "1"
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_LISTENERS: PLAINTEXT://0.0.0.0:9092,CONTROLLER://0.0.0.0:9093
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://127.0.0.1:9092
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@127.0.0.1:9093
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT
+      KAFKA_INTER_BROKER_LISTENER_NAME: PLAINTEXT
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: "1"
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: "1"
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: "1"
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "true"
+      KAFKA_AUTO_FORMAT: "true"
+      KAFKA_HEAP_OPTS: -Xmx256m -Xms256m
+      KAFKA_LOG_DIRS: /var/lib/kafka/data
+    volumes:
+      - /srv/kafka/data:/var/lib/kafka/data
+
+  # ---------------------------------------------------------------------------
+  # Elasticsearch 9.5.7（固化镜像，单节点，host 网络 9200，security off）
+  # 7.17.13 的旧数据目录已备份到 /srv/backups/es-data-7.17.13-20261215。
+  # ---------------------------------------------------------------------------
+  elasticsearch:
+    image: docker.1ms.run/library/elasticsearch:9.5.7
+    container_name: es9
+    network_mode: host
+    restart: unless-stopped
+    environment:
+      discovery.type: single-node
+      ES_JAVA_OPTS: -Xms350m -Xmx350m
+      xpack.security.enabled: "false"
+    volumes:
+      - /srv/es/data:/usr/share/elasticsearch/data
+
+  # ---------------------------------------------------------------------------
+  # PostgreSQL 18.7 + Citus 14.2 columnar（本地固化镜像，host 网络 5433，库 traffic）
+  # ---------------------------------------------------------------------------
+  pg18:
+    image: car-monit/pg18-citus:14.2
+    container_name: cmt-pg18
+    network_mode: host
+    restart: unless-stopped
+    environment:
+      POSTGRES_PASSWORD: ${PG18_PASSWORD:?PG18_PASSWORD is required}
+      POSTGRES_DB: ${PG18_DB:-traffic}
+      PGPORT: "5433"
+      PGDATA: /var/lib/postgresql/data/pgdata
+    command:
+      - postgres
+      - -c
+      - shared_preload_libraries=citus
+      - -c
+      - shared_buffers=4GB
+      - -c
+      - work_mem=32MB
+      - -c
+      - maintenance_work_mem=1GB
+      - -c
+      - max_wal_size=8GB
+      - -c
+      - checkpoint_timeout=10min
+      - -c
+      - max_parallel_workers_per_gather=4
+      - -c
+      - fsync=on
+      - -c
+      - synchronous_commit=on
+      - -c
+      - full_page_writes=on
+    volumes:
+      - /srv/pg18/data:/var/lib/postgresql/data
+
+  # ---------------------------------------------------------------------------
+  # Mosquitto 2.0（MQTT E2E，host 网络 1883）
+  # ---------------------------------------------------------------------------
+  mosquitto:
+    image: docker.1ms.run/library/eclipse-mosquitto:2.0
+    container_name: cmt-mosquitto
+    network_mode: host
+    restart: unless-stopped
+    working_dir: /
+    entrypoint: ["/bin/sh"]
+    command: ["/entrypoint.sh"]
+    environment:
+      MQTT_USER: ${MQTT_USER:-sim}
+      MQTT_PASSWORD: ${MQTT_PASSWORD:?MQTT_PASSWORD is required}
+    volumes:
+      - /mnt/d/work/IdeaProjects/car-monit-api/car-monit-flink/deploy/mqtt/entrypoint.sh:/entrypoint.sh:ro
+      - /mnt/d/work/IdeaProjects/car-monit-api/car-monit-flink/deploy/mqtt/mosquitto.conf:/mosquitto/config/mosquitto.conf:ro
+      - cmt-mosquitto-data:/mosquitto/data
+      - /srv/mosquitto/log:/mosquitto/log
+
+  # ---------------------------------------------------------------------------
+  # Redis 8.2（固化镜像，替代原生 redis-single.service，host 网络 6379）
+  # 配置 /srv/redis/etc/redis-single.conf，AOF 数据 /srv/redis/data/single。
+  # ---------------------------------------------------------------------------
+  redis:
+    image: docker.1ms.run/redis:8.2
+    container_name: redis-single
+    network_mode: host
+    restart: unless-stopped
+    command: ["redis-server", "/srv/redis/etc/redis-single.conf"]
+    volumes:
+      - /srv/redis/etc/redis-single.conf:/srv/redis/etc/redis-single.conf:ro
+      - /srv/redis/data/single:/srv/redis/data/single
+      - /srv/redis/logs:/srv/redis/logs
+      - /srv/redis/run:/srv/redis/run
+
+  # ---------------------------------------------------------------------------
+  # legacy：历史组件，镜像不在 deploy/images.env 固化范围，保持原版本与数据目录。
+  # 默认不启动，需要时 docker compose --profile legacy up -d mysql8 gauss3
+  # ---------------------------------------------------------------------------
+  mysql8:
+    profiles: ["legacy"]
+    image: mysql:8.0.30
+    container_name: mysql8.0
+    network_mode: host
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?MYSQL_ROOT_PASSWORD is required}
+      MYSQL_DATABASE: ${MYSQL_DATABASE:-carmonitdb}
+    command:
+      - --default-authentication-plugin=mysql_native_password
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_unicode_ci
+      - --innodb-buffer-pool-size=256M
+      - --port=3307
+      - --bind-address=0.0.0.0
+    volumes:
+      - /srv/mysql_wsl/data:/var/lib/mysql
+
+  # 注意：openGauss 3.0 会额外监听 ha_port=port+1=5433，与 cmt-pg18 冲突；
+  # 启动前需先停 pg18（本服务默认不启动）。
+  gauss3:
+    profiles: ["legacy"]
+    image: enmotech/opengauss:3.0.0
+    container_name: gauss3.0
+    network_mode: host
+    restart: unless-stopped
+    environment:
+      GS_PASSWORD: ${GAUSS3_PASSWORD:?GAUSS3_PASSWORD is required}
+      PGDATA: /var/lib/opengauss/data
+    command: ["gaussdb", "-c", "listen_addresses=*", "-c", "port=5432"]
+    volumes:
+      - /data/opengauss:/var/lib/opengauss
+
+volumes:
+  cmt-mosquitto-data:
+    external: true
