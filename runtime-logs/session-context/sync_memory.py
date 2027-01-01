@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # @description 将 Git 管理的 .workbuddy/memory 记忆文档自动同步为跨 Agent 可加载副本：CodeBuddy .memories/*.mdc、WorkBuddy AI 用户级 MEMORY.md 托管块、以及仓库内 context-pack.md。
 # @author Tencent Hunyuan Hy
-# @date 2027-01-01 00:35:00
+# @date 2027-01-01 01:20:00
 # @usage python3 runtime-logs/session-context/sync_memory.py [--apply] [--targets codebuddy,workbuddy,context-pack] [--recent-days 14] [--max-chars 3200]
 # @dependencies 仅标准库；默认 dry-run；只写 CodeBuddy memory 目录 / WorkBuddy 用户级 MEMORY.md 托管块 / runtime-logs/session-context，不修改任何会话数据库
 import argparse
@@ -54,6 +54,51 @@ def redact(text):
 
 def has_secret(text):
     return any(p.search(text) for p in SECRET_PATTERNS)
+
+
+def smart_truncate(text, max_chars):
+    """结构保留式截断：超限时在段落边界截断头部，并显式列出被舍弃部分的章节标题。
+
+    Why: 朴素 text[:max_chars] 会把交接文档后半段（如提交记录、种子数据结论）静默截掉，
+    下游 Agent 既看不到内容也不知道"还有更多"；列出被舍弃章节标题可让读者按需回源文档。
+    """
+    if len(text) <= max_chars:
+        return text
+    head = text[:max_chars]
+    # Why: 回退到最后一个空行边界，避免把一行/一个标题从中间切断
+    cut = head.rfind('\n\n')
+    if cut > max_chars // 2:
+        head = head[:cut].rstrip()
+    dropped = []
+    rest = text[cut:] if cut > 0 else text
+    for m in re.finditer(r'^#{1,4} .*$', rest, re.M):
+        dropped.append(m.group(0).strip())
+    out = head + '\n\n...[truncated]'
+    if dropped:
+        out += ('\n\n被截断部分包含的章节（完整内容见源文档）：\n'
+                + '\n'.join('- ' + d for d in dropped))
+    return out
+
+
+def memory_inventory():
+    """全部记忆文档清单（含被日期规则排除的历史文档），仅取标题结构不取正文。
+
+    Why: select_sources 只选近期文档，但历史交接文档（提交记录、口径纠错、脚本索引）
+    对接手 Agent 仍有价值；只同步路径+章节标题，既不产生噪音也不让旧内容不可见。
+    """
+    items = []
+    if not MEMORY_DIR.is_dir():
+        return items
+    for p in sorted(MEMORY_DIR.rglob('*.md')):
+        if p.name.endswith('.bak') or p.name.startswith('.') or p.name == 'MEMORY.md':
+            continue
+        raw = p.read_text(encoding='utf-8', errors='replace').strip()
+        if len(raw) < 120:
+            continue
+        body = re.sub(r'^<!--.*?-->\s*', '', raw, count=1, flags=re.S).strip()
+        headings = [h.strip() for h in re.findall(r'^#{1,3} .*$', body, re.M)][:6]
+        items.append((p.relative_to(REPO).as_posix(), headings, len(body)))
+    return items
 
 
 def iso_now():
@@ -157,16 +202,21 @@ def build_context_pack(sources, redact_count):
                 desc = line[2:].strip()
                 break
         lines.append('- `%s`%s' % (s['rel'], (' — ' + desc) if desc else ''))
+    lines += ['', '## 全部记忆文档（含历史，按需回源查阅）', '']
+    extra_redact = 0
+    for rel, headings, size in memory_inventory():
+        hs, n = redact('\n'.join(headings))
+        extra_redact += n
+        lines.append('- `%s`（%d 字符）' % (rel, size))
+        for h in hs.splitlines():
+            lines.append('  - ' + h)
     lines += ['', '## 最新记忆摘要（按最近更新排序，节选）', '']
     for s in sources[:2]:
-        body = s['body']
-        if len(body) > 2200:
-            body = body[:2200].rstrip() + '\n...[truncated]'
         lines.append('### ' + s['rel'])
         lines.append('')
-        lines.append(body)
+        lines.append(smart_truncate(s['body'], 2200))
         lines.append('')
-    return '\n'.join(lines).rstrip() + '\n', redact_count
+    return '\n'.join(lines).rstrip() + '\n', extra_redact
 
 
 def update_workbuddy_memory(block_body, apply):
@@ -209,17 +259,21 @@ def main():
         text, n = redact(s['body'])
         total_redact += n
         if len(text) > args.max_chars:
-            text = text[:args.max_chars].rstrip() + '\n...[truncated]'
+            text = smart_truncate(text, args.max_chars)
         if has_secret(text):
             raise SystemExit('SECURITY: generated memory still matches secret pattern: ' + s['rel'])
         old = manifest.get('sources', {}).get(s['rel'], {})
         mdc_id = old.get('mdc_id') or pick_mdc_id(s['rel'], manifest, existing)
         mdc_file = CB_MEMORIES / (mdc_id + '.mdc')
-        rec = dict(mdc_id=mdc_id, source_sha256=s['digest'], bytes=len(text),
+        # Why: 对脱敏/截断后的正文取 sha；仅比对源 sha 会漏掉"同步逻辑升级但源未变"的重写需求
+        body_sha = hashlib.sha256(text.encode('utf-8')).hexdigest()
+        rec = dict(mdc_id=mdc_id, source_sha256=s['digest'], body_sha256=body_sha, bytes=len(text),
                    source_mtime=s['mtime'], mtime=s['mtime'])
         new_manifest['sources'][s['rel']] = rec
         if 'codebuddy' in targets:
-            unchanged = (old.get('source_sha256') == s['digest'] and mdc_file.exists())
+            unchanged = (old.get('source_sha256') == s['digest']
+                         and old.get('body_sha256') == body_sha
+                         and mdc_file.exists())
             if unchanged:
                 print('  [codebuddy] %s -> %s (unchanged)' % (s['rel'], mdc_file.name))
             else:
@@ -236,7 +290,8 @@ def main():
     if 'context-pack' in targets:
         # context-pack uses redacted source bodies
         pack_sources = [dict(s, body=s.get('redacted_body', s['body'])) for s in sources]
-        pack, n = build_context_pack(pack_sources, total_redact)
+        pack, extra = build_context_pack(pack_sources, total_redact)
+        total_redact += extra
         if has_secret(pack):
             raise SystemExit('SECURITY: context-pack secret check failed')
         old_pack = PACK.read_text(encoding='utf-8', errors='replace') if PACK.exists() else None

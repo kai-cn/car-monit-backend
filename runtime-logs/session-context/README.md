@@ -1,7 +1,7 @@
 <!--
 @description 跨 agent（CodeBuddy IDE / WorkBuddy AI 等）会话清单采集与上下文同步管理规范：统一 inventory 生成、记忆文档模板、交接与自动同步建议。
 @author Tencent Hunyuan Hy
-@date 2026-12-31 23:30:00
+@date 2027-01-01 01:25:00
 -->
 
 # 跨 Agent 会话上下文同步与管理
@@ -83,6 +83,10 @@
 - 噪音过滤：空白会话跳过（`empty-session`）；纯寒暄/模型问答跳过（`smalltalk-only`）；只抽取 role user 的 `<user_query>` 与 assistant text（剔除 reasoning / tool-call / tool-result / 系统包装 / 图片标记）；turn 数上限（`--max-turns`，默认 40，超限取首 2 + 尾部）且不重复；`sync_memory.py` 只同步近 14 天的带日期交接文档（默认不含旧 `MEMORY.md` 与历史日志，`--include-index` 才带入索引），单文档截断 `--max-chars`。
 - 写入安全：`collect_sessions.py` / `build_digest.py` 对 CodeBuddy history、`codebuddy-sessions.vscdb`、`workbuddy.db`、`.jsonl` 全部只读（sqlite `mode=ro`）；`sync_memory.py` 默认 dry-run，`--apply` 才写；只写 CodeBuddy `.memories`（清单内 hash id）、WorkBuddy 用户级 `MEMORY.md` 的 `AUTO-CONTEXT` 标记块、仓库 `runtime-logs/session-context/*`；使用临时文件 + 原子替换；按 sha256 幂等，二次执行 `unchanged`。
 - 同步结果（2027-01-01 已执行）：`.workbuddy/memory/2026-12-29.md` → CodeBuddy `ce4ad9f7.mdc`、WorkBuddy `user-d970...-personal/MEMORY.md` 托管块、`context-pack.md`；`test_controls.py` 全部 PASS，生成文件扫描无密钥命中。
+- 价值审计（2027-01-01，回答"噪音控制是否漏掉有价值的东西"）发现的 3 个流失点及修复：
+  1. **mdc/context-pack 盲截断丢章节**：`.workbuddy/memory/2026-12-29.md`（10127 字符）被截到 3200/2200 字符，丢失第 4~6 章（build staging/Flink、legacy 对比、种子合并结论）。已改为 `smart_truncate`：在段落边界截断头部，并**显式列出被舍弃章节的标题**，读者可按需回源文档。
+  2. **旧日期交接文档完全不可见**：15 个历史文档（2026-11-15~11-30，含口径纠错、脚本索引、native 矩阵结论）被日期规则排除后无处可查。已在 `context-pack.md` 增加"全部记忆文档"清单：每个文档的路径、字符数、前 6 个章节标题（不含正文，无噪音），历史内容按需回源。
+  3. **WorkBuddy AI 无本地 transcript 的会话无法自动摘要**：实测 11 个会话（多为"拉取仓库/按交接文档继续任务"类）只有 `workbuddy.db` 元数据、无 `.jsonl` 消息流（疑似云端执行或记录在服务端），`build_digest.py` 无法抽取。当前仅出现在 `sessions-inventory.md` 清单中（标题/时间/状态），**结论不丢失**的前提是这类会话收尾时按 Context Pack 协议写 `.workbuddy/memory` 交接包——清单中已能按 sessionId 关联到对应交接文档。
 - 仍建议：新 Agent 收尾时先用 `build_digest.py --write` 生成脱敏摘要草稿再人工/Agent 提炼成 `.workbuddy/memory` 交接包，随后跑 `sync_memory.py --apply` 完成分发；定期把分散结论合并进 `MEMORY.md` 并清理过期文档。
 
 ### 6. WSL `/tmp` 临时脚本管理约定

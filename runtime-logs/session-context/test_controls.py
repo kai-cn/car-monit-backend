@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # @description 会话上下文自动化工具的安全/脱敏与噪音控制自检（不写任何 App 会话库；仅校验函数行为）
 # @author Tencent Hunyuan Hy
-# @date 2027-01-01 00:50:00
+# @date 2027-01-01 01:30:00
 # @usage python3 runtime-logs/session-context/test_controls.py
 import importlib.util
 import re
@@ -74,6 +74,28 @@ def main():
         for leak in ('Admin@2025-', 'root/root', 'OpenGauss@123'):
             assert leak not in body_s, (s['rel'], leak)
     print('[PASS] sync_memory noise filter (recent docs only, old docs skipped) & redaction audit:', rels)
+
+    # 5) smart_truncate: 保留头部段落边界，且显式列出被舍弃章节标题（不静默丢内容）
+    long_doc = ('# 标题\n\n' + '正文A\n\n' * 400
+                + '## 4. build staging\n\n被截断章节内容\n\n## 5. legacy 对比\n\n结论\n\n## 6. 种子合并\n\n结论\n')
+    trunc = sm.smart_truncate(long_doc, 800)
+    assert len(trunc) < len(long_doc) and trunc.endswith('结论\n') is False
+    assert '...[truncated]' in trunc
+    for h in ('## 4. build staging', '## 5. legacy 对比', '## 6. 种子合并'):
+        assert h in trunc, 'dropped heading not listed: ' + h
+    # 未超限不截断
+    assert sm.smart_truncate('short doc', 800) == 'short doc'
+    print('[PASS] smart_truncate (head preserved at paragraph boundary, dropped headings listed)')
+
+    # 6) memory_inventory: 历史旧文档也要出现在清单中（路径 + 章节标题），避免对下个 Agent 不可见
+    inv = {rel: (hs, size) for rel, hs, size in sm.memory_inventory()}
+    assert any(r.endswith('2026-12-29.md') for r in inv), inv.keys()
+    assert any(r.endswith('2026-11-23.md') for r in inv), 'old doc missing from inventory: ' + str(inv.keys())
+    assert any(r.endswith('2026-11-30.md') for r in inv)
+    # 标题结构非空且不超过 6 条
+    for rel, (hs, size) in inv.items():
+        assert 0 < len(hs) <= 6, (rel, hs)
+    print('[PASS] memory_inventory (old dated docs included with heading structure, no body text)')
 
     print('ALL SECURITY/NOISE TESTS PASSED')
 

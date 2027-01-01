@@ -14,6 +14,114 @@
 - `.workbuddy/memory/MEMORY.md` — 长期事实/索引（人工维护，按需查阅）
 - `.workbuddy/memory/2026-12-29.md` — Memory / Handover — 2026-12-29~31 会话（sessionId 90b31f87e6ab456ea6ff5ad2e7a7d2ad）
 
+## 全部记忆文档（含历史，按需回源查阅）
+
+- `.workbuddy/memory/2026-11-15.md`（9244 字符）
+  - # 2026-11-15
+  - ## WSL/k3d 镜像清理、单实例互斥、资源配额、jar 最小化、VHDX 回收（运维交付）
+  - ## 下午实机续作：WSL 解禁后的清理、compact、Mandrel 原生镜像
+  - ## 晚间收尾：双平台原生镜像构建完成（19:32）
+  - ## 21:14–21:26 续作：段错误根因定位 → 应用户要求暂停
+  - ## 2026-11-15 深夜 ~ 11-16 凌晨：JDK21 阻塞收敛 + Spring Boot 4 native 版本门槛
+- `.workbuddy/memory/2026-11-16.md`（3673 字符）
+  - ## 2026-11-16 下午：Boot3 native 打到"构建成功"，进度文档落盘
+  - ## 2026-11-16 下午收官：JDK25 native 打通 + 全矩阵 JVM 验证
+  - ## 晚间：WSL/ext4 全量构建 + 业务对拍
+- `.workbuddy/memory/2026-11-17.md`（8900 字符）
+  - # 2026-11-17 工作日志（公开仓库安全加固 + CICD 实测收尾）
+  - ## 承接 11-16
+  - ## 全分支 workflow 加固（12 分支 / 61 处）
+  - ## 云 runner 账单阻塞与解决
+  - ## 云 runner 暴露的 6 类既存 CI 缺陷（全修复）
+  - ## native artifact 体积 bug（关键）
+- `.workbuddy/memory/2026-11-18.md`（3256 字符）
+  - # 2026-11-18 工作日志
+  - ## 拉取远程与分支同步
+  - ## GitHub API 凭据免弹窗
+  - ## Invalid workflow 全量修复
+  - ## H8 backend native（仍未通过）
+  - ## H9 跨语言对比（run `44219301360`）
+- `.workbuddy/memory/2026-11-19.md`（3133 字符）
+  - # 2026-11-19 工作日志
+  - ## 流程调整
+  - ## DB 升级 GA 收尾
+  - ## H9 跨语言 Rust 完成
+  - ## H8 backend native 迭代（收尾时仍在进行）
+  - ## 关键远端提交
+- `.workbuddy/memory/2026-11-20.md`（1842 字符）
+  - # 2026-11-20 工作日志
+  - ## Java POM 升级与云 runner 验证
+  - ### 目标与流程
+  - ### 认证
+  - ### POM/代码修复链
+  - ### 云端验证结果
+- `.workbuddy/memory/2026-11-21.md`（2346 字符）
+  - # 2026-11-21 工作日志
+  - ## Java native 与跨语言云 runner 重跑
+  - ### 结果
+  - ### 关键修复链
+  - ## 历史脚本注释
+  - ## 凭据免弹窗
+- `.workbuddy/memory/2026-11-22.md`（3591 字符）
+  - # 2026-11-22 工作记忆
+  - ## Java 全版本 JUnit 全接口与压测
+  - ### 完成内容
+  - ### 关键修复链
+  - ## Java25 Boot4 跨语言全接口对齐与压测
+  - ### 完成内容
+- `.workbuddy/memory/2026-11-23.md`（2855 字符）
+  - # Memory / Handover
+  - # WSL 本地实测检查点（2026-11-23）
+  - ## 1. 工作区文件检查
+  - ## 2. 纠错过程
+  - ## 3. 当前结果
+  - ## 4. 复现步骤
+- `.workbuddy/memory/2026-11-24-WSL容器别名变更.md`（424 字符）
+  - # WSL 容器别名变更（2026-11-24）
+  - ## 用户确认的新别名
+  - ## Elasticsearch 资源调整
+  - ## 对当前任务的影响
+- `.workbuddy/memory/2026-11-24-基准口径纠错.md`（392 字符）
+  - # 2026-11-24 基准口径纠错
+  - ## 用户纠正
+  - ## 新口径
+  - ## 保留项
+- `.workbuddy/memory/2026-11-24.md`（4776 字符）
+  - # Memory / Handover
+  - ## 2026-11-24 全语言非 200 清零闭环
+  - ### 结果
+  - ### 纠错过程
+  - ### 复现步骤
+  - ### 脚本索引
+- `.workbuddy/memory/2026-11-25.md`（9754 字符）
+  - # Memory / Handover — 2026-11-25 只读端点结构对齐云端化
+  - ## 背景与目标
+  - ## 已完成
+  - ### 1. 新建 `readonly-parity-cloud.yml`（两仓库 master 均已推送）
+  - ### 2. CI 迭代（后台 run 实证）
+  - ### 3. 差异根因（重要，避免误判为代码 bug）
+- `.workbuddy/memory/2026-11-28.md`（3665 字符）
+  - # Memory / Handover — 2026-11-28 Python 3.15.2 全栈升级与验证
+  - ## 背景与目标
+  - ## 本地环境
+  - ## 依赖兼容性问题与处置（据实记录）
+  - ## 验证结果（本地）
+  - ## 云端配置更新
+- `.workbuddy/memory/2026-11-30.md`（6796 字符）
+  - # Memory / Handover — 2026-11-30 Windows 26H2 + WSL 镜像网络环境恢复
+  - ## 背景
+  - ## GitHub 连接修复
+  - ## WSL 反复重启根因（重要）
+  - ## 服务编译与启动
+  - ## Windows 侧端口访问（镜像网络限制）
+- `.workbuddy/memory/2026-12-29.md`（10127 字符）
+  - # Memory / Handover — 2026-12-29~31 会话（sessionId 90b31f87e6ab456ea6ff5ad2e7a7d2ad）
+  - ## 1. backend JDK21 / Spring Boot 4.1.2 升级（提交 98b5a126、858ad42e）
+  - ## 2. backend 数据链路梳理与数据面清理（提交 4db659f6）
+  - ## 3. 单一仓库 + WSL 运行布局 + runtime-logs 统一（提交 backend 3c6021ed、dc7f709d；api 24bd4d80、666301e3）
+  - ## 4. build staging 精简 + Flink / Iceberg(Lakehouse) 同构构建部署（提交 backend d1d1c6c3、api b60ae0b6）
+  - ## 5. legacy 种子数据对比（最早基准 D:\carmonitdb.sql + D:\jl_data01.sql）
+
 ## 最新记忆摘要（按最近更新排序，节选）
 
 ### .workbuddy/memory/2026-12-29.md
@@ -32,9 +140,7 @@
 
 ## 2. backend 数据链路梳理与数据面清理（提交 4db659f6）
 
-- 文档：`docs/jdk-migration/08-backend-data-link-and-dataplane-cleanup.md`（架构历史、api 链路与代码定位、backend 职责、清理矩阵、体积收益）。
-- api 链路：Flink `flink-trail-job` / `flink-trail-cdc` / `flink-trail-search-sync`，Kafka `search-sync`，PG18 `jl_data01`，ES9，`OutboxRelayService` / `SearchSyncConsumer` / `TrafficQueryEngineService`。
-- backend 清理：删除 ES 客户端/配置/索引服务；Kafka 配置与 4 个已停用 consumer；CDC 控制器/服务/DLQ（8 个 `/base/cdc/*`）；`SnapshotFlowSyncTask` 全量/增量同步；分区维护、ShardingSphere 配置/算法/查询/同步、一致性校验等死代码；`IdempotentUtil`、`spy.properties`、`sharding-optimization.sql`。
-- 清理 Maven 依赖：`spring-kafka`、`elasticsearch-java`、`elasticsearch-rest-client`、`shardingsphere-jdbc/sharding-core`、`mysql-connector-j`(admin)、`p6spy`。
-- 保留职责：carmonit 管理域 CRUD（系统/权限/流程/车辆/告警/可疑车/字典/几何等）、Redis 缓存与认证、API 代理读取（`TrafficApiClient`）及本地 legacy 只读兜底；`dws-worker
 ...[truncated]
+
+被截断部分包含的章节（完整内容见源文档）：
+- ## 3. 单一仓库 + WSL 运行布局 + runtime-logs 统一（提交 backend 3c6021ed、dc7f709d；api 24bd4d80、666301e3）
