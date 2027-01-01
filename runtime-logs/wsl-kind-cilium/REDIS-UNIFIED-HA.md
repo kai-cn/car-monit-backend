@@ -1,9 +1,9 @@
-<!--
+﻿<!--
 @description car-monit Redis 统一接入治理与高可用/持久化落地报告（Sentinel 1主1从 + 3哨兵、api/backend/Flink 统一接入、故障切换与持久化实测）
 @author Tencent Hunyuan Hy
 @date 2027-01-02 01:50:00
 @usage 按“现状盘点 → 统一规范 → 已实装改动 → 验收证据 → 生产建议与回滚”查阅
-@dependencies Kind 集群 cilium-lab、redis:8.2、Spring Boot 4.1.2(backend)、api 分支 docs/unified-lakehouse-v1 faf53a8f、资源清单 21a/21b
+@dependencies Kind 集群 cilium-lab、redis:8.2、Spring Boot 4.1.2(backend)、api 分支 docs/unified-lakehouse-v1 d1e37c2b（镜像标签 jib-faf53a8f 由变基前同内容提交构建）、资源清单 21a/21b
 -->
 
 # Redis 统一接入治理与高可用/持久化落地报告
@@ -43,7 +43,7 @@
 | 数据迁移 | 旧单实例 → 新主：先以 `REPLICAOF` 做全量同步（18228 key、含 18107 个 `trail:live:*`），完成后 `REPLICAOF NO ONE` 提升主库，再扩从库；旧 Deployment 缩 0（PVC/Service 保留回滚） | `108-redis-ha-deploy.sh`、`125-cutover-redis-sentinel.sh` |
 | api 统一读路径 | `SysUtilServiceImpl` 移除 `isLocalhost` 分支与 `LettuceClusterClient/RedisSourceFactory` 集群读取，实时轨迹读（`trail:{plate}` 与 `trail:live:*`）统一走 Spring `StringRedisTemplate`（Sentinel） | api 仓库 `pro-business-api/.../SysUtilServiceImpl.java` |
 | Flink 实时轨迹 Sink | `RedisLiveTrailSink` 新增 Sentinel 模式：配置 `redis.sentinel.master/nodes` 时用 Lettuce `MasterReplica.connect` 自动发现与跟随主从切换；未配置时兼容单机 `redis.host/port`；`PipelineOptions` 增加默认值与 `TRAIL_REDIS_SENTINEL_*` 环境映射 | api 仓库 `flink-trail-job/.../RedisLiveTrailSink.java`、`flink-trail-common/.../PipelineOptions.java` |
-| 应用部署切换 | `10-api.yaml`/`11-backend.yaml`/`40-flink-job.yaml` 统一改为 Sentinel 环境变量/参数；api 新镜像 `jib-faf53a8f`，flink-tools 新镜像 `kind-sentinel` | `k8s/10-api.yaml`、`k8s/11-backend.yaml`、`k8s/40-flink-job.yaml` |
+| 应用部署切换 | `10-api.yaml`/`11-backend.yaml`/`40-flink-job.yaml` 统一改为 Sentinel 环境变量/参数；api 新镜像 `jib-faf53a8f`（对应 api 提交 d1e37c2b），flink-tools 新镜像 `kind-sentinel` | `k8s/10-api.yaml`、`k8s/11-backend.yaml`、`k8s/40-flink-job.yaml` |
 | 登录 500 文案修复 | 见第 4 节：登录业务异常（验证码错误/失效、密码错误等）恢复友好提示，不再一律报“系统异常，请联系管理员” | backend `GlobalExceptionHandler.java`（已发布镜像 `jib-656be1f3`） |
 
 ## 4. 验收证据
@@ -77,3 +77,4 @@
 4. **持久化备份**：AOF(everysec)+RDB 已满足单机重启/主从故障恢复；生产仍需定期备份（`redis-cli --rdb`/拷贝 PVC）与异机保存，并按 RPO 调整 `appendfsync`。
 5. **旧单实例保留回滚**：`car-monit-redis` Deployment 已缩 0，PVC `car-monit-redis-data` 与 Service 保留。回滚：`kubectl -n car-monit scale deploy car-monit-redis --replicas=1`，将 api/backend/flink 清单恢复 `SPRING_DATA_REDIS_HOST=car-monit-redis`/`REDIS_HOST`（api 需回到旧镜像 `jib-80ecb43b` 才有 cluster 读取分支；新镜像已统一走 Spring 客户端，无需回退即可直连单机）。
 6. **登录 500**：已定位为异常映射问题并发布新 backend 镜像；用户侧若仍看到“验证码已失效/密码错误”属正常业务提示（code=500 是 RuoYi 业务失败约定，前端按 msg 展示）。
+
