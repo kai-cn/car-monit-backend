@@ -1,0 +1,101 @@
+===== 2027-01-01 13:22:39 after-fix snapshot =====
+ 13:22:39 up  2:29,  1 user,  load average: 3.83, 4.90, 6.41
+               total        used        free      shared  buff/cache   available
+Mem:            11Gi       6.7Gi       871Mi       349Mi       4.6Gi       5.0Gi
+
+===== top instantaneous =====
+top - 13:22:39 up  2:29,  1 user,  load average: 3.83, 4.90, 6.41
+Tasks: 173 total,   1 running, 172 sleeping,   0 stopped,   0 zombie
+%Cpu(s):  4.5 us,  4.5 sy,  0.0 ni, 86.4 id,  0.0 wa,  0.0 hi,  4.5 si,  0.0 st 
+MiB Mem :  11964.1 total,    871.7 free,   6894.7 used,   4758.3 buff/cache     
+MiB Swap:   4096.0 total,   4036.0 free,     60.0 used.   5069.4 avail Mem 
+
+    PID USER      PR  NI    VIRT    RES    SHR S  %CPU  %MEM     TIME+ COMMAND
+   1246 root      20   0 2665032  53940  21824 S   9.1   0.4   1:54.02 contain+
+   1572 root      20   0 2340568  75396  34896 S   9.1   0.6   3:12.66 kubelet
+   1606 root      20   0 2414300  72984  32284 S   9.1   0.6   3:15.91 kubelet
+   1996 root      20   0 2610004   1.0g  46912 S   9.1   8.5  15:35.59 kube-ap+
+   3695 root      20   0 1534988 143592  35460 S   9.1   1.2   4:59.96 cilium-+
+   7328 dev       20   0 5459280 878992  10732 S   9.1   7.2   1:52.37 java
+  18580 10001     20   0 1329876  59584  27880 S   9.1   0.5   1:21.17 manager
+ 248628 postgres  20   0  655436  23308  19144 S   9.1   0.2   0:02.81 postgres
+      1 root      20   0   21612  12180   9056 S   0.0   0.1   0:06.64 systemd
+      2 root      20   0    3820   2520   2392 S   0.0   0.0   0:00.07 init-sy+
+      3 root      20   0    3680   2220   2120 S   0.0   0.0   0:00.00 init-wa+
+      8 root      20   0    3860   2456   2316 S   0.0   0.0   0:00.12 init
+     34 root      20   0   25908  15232  14004 S   0.0   0.1   0:02.13 systemd+
+     62 dbus      20   0    8536   5012   4300 S   0.0   0.0   0:01.84 dbus-da+
+     63 root      20   0 3540676  59372  22736 S   0.0   0.5   1:12.00 dockerd
+
+===== systemd-cgtop (2 samples, 2s) =====
+/                                                                                                                           1530      -     9.9G        -        -
+dev-hugepages.mount                                                                                                            -      -    44.0K        -        -
+dev-mqueue.mount                                                                                                               -      -     4.0K        -        -
+init.scope                                                                                                                     1      -     8.8M        -        -
+non-systemd                                                                                                                   36      -   197.2M        -        -
+sys-fs-fuse-connections.mount                                                                                                  -      -     4.0K        -        -
+sys-kernel-config.mount                                                                                                        -      -     4.0K        -        -
+sys-kernel-debug.mount                                                                                                         -      -     4.0K        -        -
+sys-kernel-tracing.mount                                                                                                       -      -     4.0K        -        -
+system.slice                                                                                                                1489      -     9.7G        -        -
+system.slice/car-monit-pf.service                                                                                             45      -    98.7M        -        -
+system.slice/dbus.service                                                                                                      1      -     2.4M        -        -
+system.slice/docker-3fbbf3a9ec8c08d0531abd673ca7564bcfa6ac44c3377e299a5cf3847413e0dc.scope                                   571      -     3.3G        -        -
+system.slice/docker-3fbbf3a9ec8c08d0531abd673ca7564bcfa6ac44c3377e299a5cf3847413e0dc.scope/dev-hugepages.mount                 -      -    48.0K        -        -
+system.slice/docker-3fbbf3a9ec8c08d0531abd673ca7564bcfa6ac44c3377e299a5cf3847413e0dc.scope/init.scope                          1      -    21.8M        -        -
+system.slice/docker-3fbbf3a9ec8c08d0531abd673ca7564bcfa6ac44c3377e299a5cf3847413e0dc.scope/kubelet.slice                     427      -     3.0G        -        -
+
+===== docker stats =====
+NAME                       CPU %     MEM USAGE / LIMIT     PIDS
+cilium-lab-control-plane   15.26%    2.253GiB / 11.68GiB   263
+cilium-lab-worker2         8.79%     2.635GiB / 11.68GiB   503
+cilium-lab-worker          9.58%     3.008GiB / 11.68GiB   571
+
+===== pf service: CPU delta 15s / restart log / listeners over 15s =====
+[13:22:44] 18080=Y 15432=Y 19902=Y 19989=Y
+[13:22:49] 18080=Y 15432=Y 19902=Y 19989=Y
+[13:22:54] 18080=Y 15432=Y 19902=Y 19989=Y
+pf_cpu_seconds_in_15s=0
+pf log tail:
+Forwarding from [::1]:18080 -> 80
+Forwarding from 127.0.0.1:15432 -> 5432
+Forwarding from 127.0.0.1:19902 -> 9902
+Forwarding from [::1]:19989 -> 9989
+Forwarding from [::1]:15432 -> 5432
+Forwarding from [::1]:19902 -> 9902
+
+===== 4 endpoints quick probe =====
+front=200
+backend_captcha=200
+pg15432_tcp=ok
+api19902_tcp=ok
+
+===== 2027-01-01 13:24:47 steady-state after 100s =====
+ 13:24:47 up  2:31,  1 user,  load average: 1.05, 3.45, 5.68
+top - 13:24:47 up  2:31,  1 user,  load average: 1.05, 3.45, 5.68
+Tasks: 173 total,   1 running, 172 sleeping,   0 stopped,   0 zombie
+%Cpu(s):  3.2 us,  6.3 sy,  0.0 ni, 87.3 id,  0.0 wa,  0.0 hi,  3.2 si,  0.0 st 
+MiB Mem :  11964.1 total,    807.8 free,   6951.0 used,   4765.8 buff/cache     
+MiB Swap:   4096.0 total,   4036.0 free,     60.0 used.   5013.1 avail Mem 
+
+    PID USER      PR  NI    VIRT    RES    SHR S  %CPU  %MEM     TIME+ COMMAND
+   1957 root      20   0 1380320 103636  27628 S   9.1   0.8   2:35.28 kube-co+
+   2823 root      20   0 3372548  17452   4676 S   9.1   0.1   0:33.74 cilium-+
+   3719 root      20   0 1534724 147580  36040 S   9.1   1.2   5:19.20 cilium-+
+ 273990 dev       20   0    9920   5888   3760 R   9.1   0.0   0:00.01 top
+      1 root      20   0   21612  12180   9056 S   0.0   0.1   0:06.65 systemd
+      2 root      20   0    3820   2520   2392 S   0.0   0.0   0:00.07 init-sy+
+      3 root      20   0    3680   2220   2120 S   0.0   0.0   0:00.00 init-wa+
+      8 root      20   0    3860   2456   2316 S   0.0   0.0   0:00.12 init
+     34 root      20   0   25908  15232  14004 S   0.0   0.1   0:02.13 systemd+
+
+docker stats:
+NAME                       CPU %     MEM USAGE / LIMIT
+cilium-lab-control-plane   16.38%    2.309GiB / 11.68GiB
+cilium-lab-worker2         11.52%    2.637GiB / 11.68GiB
+cilium-lab-worker          14.06%    3.011GiB / 11.68GiB
+
+legacy systemd units:
+car-monit-backend.service NRestarts=0 ActiveState=inactive SubState=dead UnitFileState=disabled 
+car-monit-api.service NRestarts=0 ActiveState=inactive SubState=dead UnitFileState=disabled 
+pf service CPU 15s delta test skipped (已在前面测 0s/15s)

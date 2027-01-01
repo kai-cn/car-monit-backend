@@ -1,7 +1,7 @@
 <!--
 @description car-monit Kind 集群运维命令手册（Windows 访问入口 / PG 连接 / 日常运维 / 备份恢复 / 造数验证 / 清理与 WSL 磁盘回收）
 @author Tencent Hunyuan Hy
-@date 2027-01-01 18:55:00
+@date 2027-01-01 20:15:00
 @usage 按章节查阅并复制命令执行；所有 kubectl 命令已带 --context kind-cilium-lab
 @dependencies kind 集群 cilium-lab、kubectl/helm、WSL 内 docker、/srv/env/wsl-prod.env
 -->
@@ -133,6 +133,13 @@ kubectl --context $CTX delete namespace car-monit
 - **安全加固**：api/backend/front/备份 Job `automountServiceAccountToken: false`。
 - **单节点资源限制下的明确边界**：Kafka/ES/Redis 仍为单实例（WSL 11-12GB/6vCPU 无法承载多副本仲裁）；PG 已具备双实例自动故障切换，其余中间件的高可用需迁移到独立主机或云托管。
 
+## 6.1 WSL CPU 异常与旧宿主服务清理（2027-01-01 已处理）
+
+- **根因 1（主因）**：历史宿主 systemd 服务 `car-monit-backend.service` / `car-monit-api.service` 仍指向旧宿主 PG `127.0.0.1:5433`（该容器已迁入 Kind 并停用），启动即 `Connection refused` 崩溃，`Restart=on-failure` 每 ~5s 重启一次（累计 NRestarts 651 / 755），每次 JVM 启动瞬时占 200%+ CPU 并把日志写到 55M/63M。修复：`sudo systemctl stop car-monit-backend car-monit-api && sudo systemctl disable ...`（全栈已运行在 Kind，宿主 9902/9989 不再需要）。**勿重新 enable 这两个宿主服务**。
+- **根因 2**：`car-monit-pf.service` 旧脚本用 `wait -n` + 全杀重起 4 条 port-forward，任一子进程退出后被终止通知触发空转（约 14% CPU 常数占用）。修复（脚本 `97-fix-cpu.sh`）：改为每端口独立守护 `supervise`，单条退出只自身 2s 退避重启，日志写 `/tmp/car-monit-pf.log`。
+- **效果**（证据 `cpu-diag-before.txt` / `cpu-diag-after.txt`）：load 1min `3.92→1.05`（5min `6.74→3.45`），CPU idle `74.0%→87.3%`，`car-monit-pf` 15s CPU `0s`，四个端口 18080/15432/19902/19989 监听稳定且应用探活 200。
+- 排查入口：`systemctl show <unit> -p NRestarts -p ActiveState -p SubState`、`ps -eo pcpu,comm --sort=-pcpu | head`、`docker stats --no-stream`、`cat /tmp/car-monit-pf.log`。
+
 ## 7. 磁盘清理（D 盘空间回收）
 
 ```bash
@@ -178,3 +185,4 @@ wsl -d openEuler-24.03-LTS-SP4 -- bash -c "systemctl is-active docker kind-node-
 | CNPG PVC Pending | local-path helper 镜像被 `crictl rmi --prune` 清除且节点拉不到 docker.io：`kubectl -n local-path-storage get cm local-path-config -o jsonpath='{.data.helperPod\.yaml}'` 确认镜像为 `alpine:3.20`（脚本 `75h`） |
 | 应用连 PG 报 `28P01 password authentication failed for user "postgres"` / `User "postgres" has no password assigned` | CNPG 1.31 默认关闭 superuser 远程访问；清单必须 `enableSuperuserAccess: true`，核对 `kubectl -n car-monit get cluster car-monit-pg-ha -o jsonpath='{.spec.enableSuperuserAccess}'`（脚本 `88`） |
 | CNPG 集群 healthy 但应用 `-app` secret 用户不对 | `bootstrap.initdb.owner` 必须为非超级用户（本清单 `app`），否则 `-app` Secret 指向 postgres 且无角色对应 |
+| WSL CPU 飙高 / 风扇响 | 先查宿主遗留服务重启：`systemctl show car-monit-backend car-monit-api -p NRestarts -p ActiveState`（应为 disabled/inactive）；再查 `car-monit-pf` 是否空转与 `/tmp/car-monit-pf.log`；最后 `top`/`docker stats` 看 kind 节点（见 6.1） |

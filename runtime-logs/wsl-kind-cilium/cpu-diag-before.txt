@@ -1,0 +1,135 @@
+===== 2027-01-01 13:19:57 load:  13:19:57 up  2:26,  1 user,  load average: 3.90, 4.99, 6.69 =====
+
+===== top 25 processes by CPU (ps snapshot, %CPU is lifetime avg) =====
+    PID    PPID %CPU %MEM ELAPSED COMMAND
+ 269737  269733  100  0.0       0 ps
+ 269681  253836 11.4  1.1       1 kubectl
+ 269682  253836 11.4  1.1       1 kubectl
+ 269680  253836 10.8  1.1       1 kubectl
+   1996    1750 10.4  9.4    8798 kube-apiserver
+ 269683  253836 10.1  1.1       1 kubectl
+   1926    1733  4.6  0.7    8798 etcd
+ 204149  203965  3.7  3.9    2106 java
+   3719    2425  3.5  1.1    8786 cilium-agent
+   3695    2264  3.3  1.1    8786 cilium-agent
+ 203985  203840  3.2  3.4    2106 java
+   3832    2520  3.0  1.0    8786 cilium-agent
+ 204670  204578  3.0  3.6    2102 java
+   1606     508  2.1  0.5    8800 kubelet
+   1572     591  2.1  0.6    8800 kubelet
+ 204453  204379  2.1  2.9    2104 java
+   1583     590  2.0  0.6    8800 kubelet
+   6039    5550  2.0  4.0    8769 java
+   1957    1831  1.7  0.8    8798 kube-controller
+   1185     591  1.4  0.5    8801 containerd
+   1176     590  1.3  0.5    8801 containerd
+   1246     508  1.2  0.4    8801 containerd
+   7328    6474  1.2  7.1    8756 java
+  18580   17969  0.9  0.4    8362 manager
+ 248317  246969  0.9  1.0     880 java
+
+===== top 20 processes by instantaneous CPU (top -b -n1) =====
+top - 13:19:57 up  2:26,  1 user,  load average: 3.90, 4.99, 6.69
+Tasks: 170 total,   1 running, 169 sleeping,   0 stopped,   0 zombie
+%Cpu(s): 12.3 us,  9.6 sy,  0.0 ni, 74.0 id,  0.0 wa,  0.0 hi,  4.1 si,  0.0 st 
+MiB Mem :  11964.1 total,    806.6 free,   7027.1 used,   4690.7 buff/cache     
+MiB Swap:   4096.0 total,   4035.6 free,     60.4 used.   4937.0 avail Mem 
+
+    PID USER      PR  NI    VIRT    RES    SHR S  %CPU  %MEM     TIME+ COMMAND
+   1606 root      20   0 2414300  72636  31944 S  25.0   0.6   3:12.13 kubelet
+   1926 root      20   0   11.3g  97116  32272 S   8.3   0.8   6:48.71 etcd
+   3719 root      20   0 1534724 146776  35560 S   8.3   1.2   5:09.14 cilium-+
+   3832 root      20   0 1468156 127536  32808 S   8.3   1.0   4:31.64 cilium-+
+ 269739 dev       20   0    9920   5820   3688 R   8.3   0.0   0:00.02 top
+      1 root      20   0   21228  11900   8964 S   0.0   0.1   0:06.05 systemd
+      2 root      20   0    3820   2520   2392 S   0.0   0.0   0:00.06 init-sy+
+      3 root      20   0    3680   2220   2120 S   0.0   0.0   0:00.00 init-wa+
+      8 root      20   0    3860   2456   2316 S   0.0   0.0   0:00.12 init
+     34 root      20   0   25908  14920  13700 S   0.0   0.1   0:02.01 systemd+
+     62 dbus      20   0    8536   4980   4300 S   0.0   0.0   0:01.64 dbus-da+
+     63 root      20   0 3540676  59140  22736 S   0.0   0.5   1:11.89 dockerd
+     67 root      20   0   17208   8984   7536 S   0.0   0.1   0:00.01 sshd
+     70 root      20   0   18320   8176   6912 S   0.0   0.1   0:00.70 systemd+
+     77 root      20   0    2872   1924   1780 S   0.0   0.0   0:00.00 agetty
+     86 root      20   0 2097496  28744  13628 S   0.0   0.2   0:04.41 contain+
+    441 root      20   0 2041664   5516   2296 S   0.0   0.0   0:26.54 docker-+
+    455 root      20   0 1745840   2656   1668 S   0.0   0.0   0:00.01 docker-+
+    469 root      20   0 1745840   2556   1576 S   0.0   0.0   0:00.00 docker-+
+    487 root      20   0 2056280   9948   5000 S   0.0   0.1   0:09.08 contain+
+    508 root      20   0   20824  10488   7192 S   0.0   0.1   0:01.10 systemd
+    528 root      20   0 2130268  10092   4984 S   0.0   0.1   0:06.10 contain+
+    546 root      20   0 2056280  10360   5292 S   0.0   0.1   0:06.80 contain+
+
+===== systemd-cgtop (2 samples) =====
+/                                                                                                                           1518      -    10.0G        -        -
+dev-hugepages.mount                                                                                                            -      -    44.0K        -        -
+dev-mqueue.mount                                                                                                               -      -     4.0K        -        -
+init.scope                                                                                                                     1      -     7.8M        -        -
+non-systemd                                                                                                                   36      -   186.0M        -        -
+sys-fs-fuse-connections.mount                                                                                                  -      -     4.0K        -        -
+sys-kernel-config.mount                                                                                                        -      -     4.0K        -        -
+sys-kernel-debug.mount                                                                                                         -      -     4.0K        -        -
+sys-kernel-tracing.mount                                                                                                       -      -     4.0K        -        -
+system.slice                                                                                                                1477      -     9.7G        -        -
+system.slice/car-monit-pf.service                                                                                             42      -   100.5M        -        -
+system.slice/dbus.service                                                                                                      1      -     2.4M        -        -
+system.slice/docker-3fbbf3a9ec8c08d0531abd673ca7564bcfa6ac44c3377e299a5cf3847413e0dc.scope                                   564      -     3.2G        -        -
+system.slice/docker-3fbbf3a9ec8c08d0531abd673ca7564bcfa6ac44c3377e299a5cf3847413e0dc.scope/dev-hugepages.mount                 -      -    48.0K        -        -
+system.slice/docker-3fbbf3a9ec8c08d0531abd673ca7564bcfa6ac44c3377e299a5cf3847413e0dc.scope/init.scope                          1      -    21.8M        -        -
+system.slice/docker-3fbbf3a9ec8c08d0531abd673ca7564bcfa6ac44c3377e299a5cf3847413e0dc.scope/kubelet.slice                     420      -     3.0G        -        -
+system.slice/docker-3fbbf3a9ec8c08d0531abd673ca7564bcfa6ac44c3377e299a5cf3847413e0dc.scope/sys-fs-fuse-connections.mount       -      -     4.0K        -        -
+system.slice/docker-3fbbf3a9ec8c08d0531abd673ca7564bcfa6ac44c3377e299a5cf3847413e0dc.scope/sys-kernel-config.mount             -      -     4.0K        -        -
+system.slice/docker-3fbbf3a9ec8c08d0531abd673ca7564bcfa6ac44c3377e299a5cf3847413e0dc.scope/sys-kernel-debug.mount              -      -     4.0K        -        -
+system.slice/docker-3fbbf3a9ec8c08d0531abd673ca7564bcfa6ac44c3377e299a5cf3847413e0dc.scope/sys-kernel-tracing.mount            -      -     4.0K        -        -
+system.slice/docker-3fbbf3a9ec8c08d0531abd673ca7564bcfa6ac44c3377e299a5cf3847413e0dc.scope/system.slice                      143      -   279.4M        -        -
+system.slice/docker-740f9b8da3c9ffcfce503c123ff34f47a10d66178c88aa949082e45fa2ba7aab.scope                                   263      -     2.6G        -        -
+
+===== docker stats snapshot =====
+NAME                       CPU %     MEM USAGE / LIMIT     PIDS
+cilium-lab-control-plane   17.26%    2.359GiB / 11.68GiB   263
+cilium-lab-worker2         15.78%    2.639GiB / 11.68GiB   501
+cilium-lab-worker          18.57%    3.002GiB / 11.68GiB   564
+
+===== legacy systemd java services =====
+--- car-monit-backend.service
+MainPID=269774
+ExecMainStartTimestamp=Fri 2027-01-01 13:19:58 CST
+MemoryCurrent=310886400
+CPUUsageNSec=8974395000
+ActiveState=active
+SubState=running
+WorkingDirectory=/srv/car-monit
+EnvironmentFile=/srv/env/wsl-prod.env
+ExecStart=/usr/lib/jvm/java-21/bin/java -Xms256m -Xmx768m -Dserver.port=9989 -Duser.timezone=Asia/Shanghai -Druoyi.profile=/srv/car-monit/uploadPath -jar /srv/car-monit/runtime/backend/ruoyi-admin.jar
+--- car-monit-api.service
+MainPID=269746
+ExecMainStartTimestamp=Fri 2027-01-01 13:19:57 CST
+MemoryCurrent=309633024
+CPUUsageNSec=10776401000
+ActiveState=active
+SubState=running
+WorkingDirectory=/srv/car-monit
+EnvironmentFile=/srv/env/wsl-prod.env
+ExecStart=/usr/lib/jvm/java-21/bin/java -Xms256m -Xmx768m -Dserver.port=9902 -Duser.timezone=Asia/Shanghai -DLOG_HOME=/srv/car-monit/logs/api -Dsync.full-sync-enabled=false -Dsync.incremental-sync-interval=86400000 -Ddetection.interval-minutes=1800 -jar /srv/car-monit/runtime/api/pro-business-api-1.0.jar
+--- car-monit-pf.service
+MainPID=253836
+ExecMainStartTimestamp=Fri 2027-01-01 13:08:09 CST
+MemoryCurrent=104980480
+CPUUsageNSec=92157032000
+ActiveState=active
+SubState=running
+ExecStart=/usr/local/sbin/car-monit-pf.sh
+--- front-new-ha-vip-proxy.service
+MainPID=839
+ExecMainStartTimestamp=Fri 2027-01-01 10:53:15 CST
+MemoryCurrent=2310144
+CPUUsageNSec=3696000
+ActiveState=active
+SubState=running
+ExecStart=/usr/bin/socat TCP-LISTEN:8088,bind=0.0.0.0,reuseaddr,fork TCP:172.30.50.100:80
+
+===== front-new containers (docker) =====
+NAMES                      STATUS       PORTS
+cilium-lab-control-plane   Up 2 hours   0.0.0.0:30080->30080/tcp, 0.0.0.0:30443->30443/tcp, 127.0.0.1:37509->6443/tcp
+cilium-lab-worker2         Up 2 hours   
+cilium-lab-worker          Up 2 hours   
