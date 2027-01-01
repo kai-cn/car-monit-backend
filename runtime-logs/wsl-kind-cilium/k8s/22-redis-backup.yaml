@@ -1,0 +1,108 @@
+# @description Redis 每日备份 CronJob：自动识别 Cluster（逐 master 导出 RDB）或单节点导出 RDB 到独立备份 PVC，保留最近 7 份
+# @author Tencent Hunyuan Hy
+# @date 2027-01-02 03:55:00
+# @usage kubectl apply -f 22-redis-backup.yaml；手动触发：kubectl -n car-monit create job --from=cronjob/car-monit-redis-backup car-monit-redis-backup-test
+# @dependencies secret redis-auth（password）；redis-cluster-headless 或 car-monit-redis 服务；PVC redis-backup
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: redis-backup
+  namespace: car-monit
+  labels:
+    app: car-monit-redis-backup
+spec:
+  accessModes:
+    - ReadWriteOnce
+  storageClassName: standard
+  resources:
+    requests:
+      storage: 5Gi
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: redis-backup-script
+  namespace: car-monit
+  labels:
+    app: car-monit-redis-backup
+data:
+  backup.sh: |
+    #!/bin/sh
+    # Redis RDB 备份脚本：Cluster 模式逐 master 导出（redis-cli --rdb），单节点模式直接导出；保留最近 7 份
+    set -u
+    STAMP=$(date +%Y%m%d-%H%M%S)
+    DIR="/backup/$STAMP"
+    mkdir -p "$DIR"
+    CLUSTER_INFO=""
+    if [ -n "${REDIS_PASSWORD:-}" ]; then
+      CLUSTER_INFO=$(REDISCLI_AUTH="$REDIS_PASSWORD" redis-cli -h redis-cluster-0.redis-cluster-headless.car-monit.svc.cluster.local -p 6379 --raw CLUSTER INFO 2>/dev/null || true)
+    else
+      CLUSTER_INFO=$(redis-cli -h redis-cluster-0.redis-cluster-headless.car-monit.svc.cluster.local -p 6379 --raw CLUSTER INFO 2>/dev/null || true)
+    fi
+    if echo "$CLUSTER_INFO" | grep -q '^cluster_state:ok'; then
+      echo "[backup] mode=cluster stamp=$STAMP"
+      NODES=$(REDISCLI_AUTH="$REDIS_PASSWORD" redis-cli -h redis-cluster-0.redis-cluster-headless.car-monit.svc.cluster.local -p 6379 --raw CLUSTER NODES | awk '$3 ~ /master/ {split($2,a,"@"); print a[1]}')
+      for addr in $NODES; do
+        host=${addr%%:*}
+        REDISCLI_AUTH="$REDIS_PASSWORD" redis-cli -h "$host" -p 6379 --rdb "$DIR/cluster-master-${host}.rdb" >/dev/null 2>&1 || echo "[backup] WARN rdb failed for $host" >&2
+      done
+    else
+      echo "[backup] mode=single stamp=$STAMP"
+      REDISCLI_AUTH="$REDIS_PASSWORD" redis-cli -h car-monit-redis -p 6379 --rdb "$DIR/single.rdb" >/dev/null 2>&1 || echo "[backup] WARN single rdb failed" >&2
+    fi
+    ls -lh "$DIR"
+    # 仅保留最近 7 个时间目录，清理更早备份释放 PVC 空间
+    ls -1dt /backup/2* 2>/dev/null | tail -n +8 | xargs -r rm -rf
+    echo "[backup] done total_dirs=$(ls -1d /backup/2* 2>/dev/null | wc -l)"
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: car-monit-redis-backup
+  namespace: car-monit
+  labels:
+    app: car-monit-redis-backup
+spec:
+  schedule: "0 3 * * *"
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      backoffLimit: 2
+      activeDeadlineSeconds: 1800
+      template:
+        spec:
+          restartPolicy: Never
+          automountServiceAccountToken: false
+          containers:
+            - name: backup
+              image: redis:8.2
+              imagePullPolicy: IfNotPresent
+              env:
+                - name: REDIS_PASSWORD
+                  valueFrom:
+                    secretKeyRef:
+                      name: redis-auth
+                      key: password
+              command: ["/scripts/backup.sh"]
+              volumeMounts:
+                - name: backup
+                  mountPath: /backup
+                - name: scripts
+                  mountPath: /scripts
+                  readOnly: true
+              resources:
+                requests:
+                  cpu: "50m"
+                  memory: "64Mi"
+                limits:
+                  cpu: "300m"
+                  memory: "256Mi"
+          volumes:
+            - name: backup
+              persistentVolumeClaim:
+                claimName: redis-backup
+            - name: scripts
+              configMap:
+                name: redis-backup-script
+                defaultMode: 0755

@@ -1,7 +1,7 @@
 <!--
 @description car-monit Kind 集群运维命令手册（Windows 访问入口 / PG 连接 / 日常运维 / 备份恢复 / 造数验证 / 清理与 WSL 磁盘回收）
 @author Tencent Hunyuan Hy
-@date 2027-01-02 01:55:00
+@date 2027-01-02 04:05:00
 @usage 按章节查阅并复制命令执行；所有 kubectl 命令已带 --context kind-cilium-lab
 @dependencies kind 集群 cilium-lab、kubectl/helm、WSL 内 docker、/srv/env/wsl-prod.env
 -->
@@ -156,6 +156,19 @@ kubectl --context $CTX delete namespace car-monit
 - **实测**：强杀主库 Pod，Sentinel 7~12s 切主，在线应用 backend 登录 12s 内自动恢复、api 查询无中断；AOF/RDB 持久化与切回数据完整；切换后功能复验 8/8 通过。详见同目录 `REDIS-UNIFIED-HA.md`。
 - **登录 500 说明**：业务异常（验证码错误/失效、用户名或密码错误等）现在回显明确中文提示（`code=500` 是 RuoYi 业务失败约定，前端按 msg 展示），不再是“系统异常，请联系管理员”；修复在 backend `GlobalExceptionHandler`（镜像 `jib-656be1f3`）。
 
+## 6.3 Redis Cluster 生产模式与本地单节点模式（2027-01-02 已实施）
+
+- **两种模式共存，由 `redis-client-config` ConfigMap + `redis-client-auth` Secret 统一切换**：
+  ```bash
+  bash /mnt/d/work/IdeaProjects/car-monit-backend-new/runtime-logs/wsl-kind-cilium/132-switch-redis-mode.sh cluster  # 生产：6 节点 Cluster（当前）
+  bash /mnt/d/work/IdeaProjects/car-monit-backend-new/runtime-logs/wsl-kind-cilium/132-switch-redis-mode.sh single   # 本地开发：单节点
+  ```
+- **Cluster 模式**（`k8s/21c-redis-cluster.yaml`）：StatefulSet `redis-cluster-0..5`（3 主 3 从，16384 槽），每节点 2Gi PVC、AOF everysec + RDB、`maxmemory 384mb/volatile-lru`、`requirepass/masterauth`（密码存 `/srv/env/wsl-prod.env` 的 `REDIS_PASSWORD`，不落仓库）；Sentinel/旧单实例 StatefulSet/Deployment 均已缩 0（PVC 保留回滚）。
+- **应用接入**：api/backend/flink-job 均通过 `envFrom` 注入 `redis-client-config` + `redis-client-auth`；api 镜像 `jib-cb69a3ff`、flink-tools 镜像 `kind-cluster`；实时轨迹键为同 slot 哈希标签 `trail:live:{plate}:{cid}` / `trail:live:plate:{plate}:active`（API 兼容旧键）。
+- **Cluster 全停恢复**：scale 0→6 后 Pod IP 变化会导致 `CLUSTERDOWN`，`132` 已自动执行 `136-repair-cluster-meet.sh`（全互为 `CLUSTER MEET` 刷新地址）秒级恢复；也可手动运行 136。
+- **备份**：`kubectl -n car-monit create job --from=cronjob/car-monit-redis-backup car-monit-redis-backup-manual`（每日 03:00 自动，Cluster 逐 master 导出 RDB 到 PVC `redis-backup`，保留 7 份）。
+- **实测**：6 节点 `cluster_state:ok/slots 16384`；`CLUSTER FAILOVER` 副本升主 0s、3 主 3 从、登录 0s 恢复（脚本 139，7/7）；单节点切换后登录/接口正常；备份 Job 成功产出 3 个 RDB。详见 `REDIS-UNIFIED-HA.md` 第 6 节。
+
 ## 7. 磁盘清理（D 盘空间回收）
 
 ```bash
@@ -203,4 +216,5 @@ wsl -d openEuler-24.03-LTS-SP4 -- bash -c "systemctl is-active docker kind-node-
 | CNPG 集群 healthy 但应用 `-app` secret 用户不对 | `bootstrap.initdb.owner` 必须为非超级用户（本清单 `app`），否则 `-app` Secret 指向 postgres 且无角色对应 |
 | WSL CPU 飙高 / 风扇响 | 先查宿主遗留服务重启：`systemctl show car-monit-backend car-monit-api -p NRestarts -p ActiveState`（应为 disabled/inactive）；再查 `car-monit-pf` 是否空转与 `/tmp/car-monit-pf.log`；最后 `top`/`docker stats` 看 kind 节点（见 6.1） |
 | 登录返回“系统异常，请联系管理员” | 旧镜像（`jib-07fc087a` 前）会把业务异常吞成通用文案；确认 backend 镜像为 `jib-656be1f3`（`kubectl -n car-monit get deploy car-monit-backend -o jsonpath='{.spec.template.spec.containers[0].image}'`），若仍出现查 backend 日志 `发生未知异常` 堆栈 |
-| 应用报 Redis 连接失败 / 一直读到旧数据 | 确认 api/backend env 只有 `SPRING_DATA_REDIS_SENTINEL_MASTER/NODES` 而无 `SPRING_DATA_REDIS_HOST`/`REDIS_HOST`；`SENTINEL ckquorum` 是否 OK；`SENTINEL replicas` 是否含当前活副本（Pod 多次重建后旧 IP 条目为 s_down 属已知现象，可对哨兵执行 `SENTINEL RESET car-monit-master` 触发重新发现） |
+| 应用报 Redis 连接失败 / 一直读到旧数据 | 先看模式：`kubectl -n car-monit get cm redis-client-config -o yaml`；Cluster 模式检查 `CLUSTER INFO` 的 `cluster_state:ok`/`cluster_slots_ok:16384` 与 `SPRING_DATA_REDIS_PASSWORD` 是否正确；单节点模式检查 `deploy/car-monit-redis` 是否 Ready 与 secret `redis-client-auth`；Sentinel 已停用（过渡方案） |
+| Cluster 模式 `CLUSTERDOWN` / 节点 `cluster_slots_ok` 只有自己那部分 | 通常是 redis-cluster 曾缩 0 后恢复、Pod IP 变化但 PVC `nodes.conf` 仍是旧 IP；执行 `bash runtime-logs/wsl-kind-cilium/136-repair-cluster-meet.sh` 做全互为 `CLUSTER MEET` 刷新地址，秒级恢复 |

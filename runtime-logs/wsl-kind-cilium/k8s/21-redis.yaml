@@ -1,8 +1,8 @@
-# @description Redis 8.2（AOF 持久化 + PVC，api/backend 共享缓存）Deployment、PVC 与 Service
+# @description Redis 8.2 单节点模式（本地开发 dev：AOF everysec + RDB + requirepass 认证 + volatile-lru，api/backend/flink 共用）Deployment、PVC 与 Service
 # @author Tencent Hunyuan Hy
-# @date 2027-01-01 07:30:00
-# @usage kubectl apply -f 21-redis.yaml
-# @dependencies 镜像 redis:8.2 已 kind load
+# @date 2027-01-02 02:25:00
+# @usage kubectl apply -f 21-redis.yaml（需先创建 secret redis-auth）；生产请使用 21c-redis-cluster.yaml（6 节点 Cluster）
+# @dependencies 镜像 redis:8.2 已 kind load；secret redis-auth（password 键）
 apiVersion: v1
 kind: PersistentVolumeClaim
 metadata:
@@ -53,16 +53,21 @@ spec:
         - name: redis
           image: redis:8.2
           imagePullPolicy: IfNotPresent
+          env:
+            - name: REDIS_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: redis-auth
+                  key: password
+          command: ["sh", "-c"]
           args:
-            - redis-server
-            - --appendonly
-            - "yes"
-            - --appendfsync
-            - everysec
-            - --maxmemory
-            - 192mb
-            - --maxmemory-policy
-            - allkeys-lru
+            - |
+              exec redis-server \
+                --appendonly yes --appendfsync everysec \
+                --save 900 1 --save 300 10 \
+                --maxmemory 384mb --maxmemory-policy volatile-lru \
+                --protected-mode no \
+                --requirepass "$REDIS_PASSWORD"
           ports:
             - name: redis
               containerPort: 6379
@@ -74,11 +79,11 @@ spec:
               cpu: "20m"
               memory: "48Mi"
             limits:
-              cpu: "200m"
-              memory: "384Mi"
+              cpu: "300m"
+              memory: "512Mi"
           readinessProbe:
-            tcpSocket:
-              port: redis
+            exec:
+              command: ["sh", "-c", "redis-cli --no-auth-warning -a \"$REDIS_PASSWORD\" ping | grep -q PONG"]
             periodSeconds: 5
             failureThreshold: 3
           livenessProbe:

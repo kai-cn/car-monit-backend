@@ -1,8 +1,8 @@
-# @description car-monit-api Deployment 与 Service（Jib 构建的 jlink 精简镜像，集群内 PG/Sentinel 高可用 Redis/Kafka/ES，backend 走 Service DNS）
+# @description car-monit-api Deployment 与 Service（Jib 构建的 jlink 精简镜像，集群内 PG/Redis(Cluster|单机)/Kafka/ES，backend 走 Service DNS）
 # @author Tencent Hunyuan Hy
-# @date 2027-01-02 00:50:00
-# @usage kubectl apply -f 10-api.yaml（先创建 secret car-monit-env）
-# @dependencies 镜像 car-monit/api:jib-faf53a8f 已 kind load；secret car-monit-env 来自 /srv/env/wsl-prod.env（不落仓库）；CNPG 集群 car-monit-pg-ha 已就绪；Redis Sentinel redis-ha/redis-sentinel 已就绪
+# @date 2027-01-02 02:30:00
+# @usage kubectl apply -f 10-api.yaml（先创建 secret car-monit-env / redis-client-config / redis-client-auth，由 132-switch-redis-mode.sh 统一维护 Redis 模式）
+# @dependencies 镜像 car-monit/api:jib-cb69a3ff 已 kind load；secret car-monit-env 来自 /srv/env/wsl-prod.env（不落仓库）；CNPG 集群 car-monit-pg-ha 已就绪；redis-client-config/redis-client-auth 由切换脚本生成
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -38,7 +38,7 @@ spec:
               app: car-monit-api
       containers:
         - name: api
-          image: car-monit/api:jib-faf53a8f
+          image: car-monit/api:jib-cb69a3ff
           imagePullPolicy: IfNotPresent
           ports:
             - name: http
@@ -46,15 +46,15 @@ spec:
           envFrom:
             - secretRef:
                 name: car-monit-env
+            # Redis 连接配置统一由 ConfigMap(模式相关) + Secret(密码) 注入，切换模式无需改 Deployment
+            - configMapRef:
+                name: redis-client-config
+            - secretRef:
+                name: redis-client-auth
           env:
             # CNPG 高可用主库读写服务（schema jl_data01）；-rw 服务自动指向当前 primary
             - name: SPRING_DATASOURCE_DYNAMIC_DATASOURCE_MASTER_URL
               value: "jdbc:postgresql://car-monit-pg-ha-rw:5432/traffic?currentSchema=jl_data01&characterEncoding=UTF-8&useUnicode=true&useSSL=false&serverTimezone=Asia/Shanghai"
-            # Redis 统一走 Sentinel（与 backend/flink 同一套 redis-ha 主从）
-            - name: SPRING_DATA_REDIS_SENTINEL_MASTER
-              value: "car-monit-master"
-            - name: SPRING_DATA_REDIS_SENTINEL_NODES
-              value: "redis-sentinel-0.redis-sentinel-headless.car-monit.svc.cluster.local:26379,redis-sentinel-1.redis-sentinel-headless.car-monit.svc.cluster.local:26379,redis-sentinel-2.redis-sentinel-headless.car-monit.svc.cluster.local:26379"
             - name: SPRING_KAFKA_BOOTSTRAP_SERVERS
               value: "car-monit-kafka:9092"
             - name: ELASTICSEARCH_HOST

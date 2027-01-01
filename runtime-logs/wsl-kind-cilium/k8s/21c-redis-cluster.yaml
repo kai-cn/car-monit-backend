@@ -1,0 +1,146 @@
+# @description Redis 8.2 Cluster 生产模式（6 节点：3 主 3 从，哈希槽自动分片 + 副本自动故障转移，AOF everysec + RDB + 每节点 2Gi PVC + requirepass 认证）
+# @author Tencent Hunyuan Hy
+# @date 2027-01-02 02:25:00
+# @usage 先确保 secret redis-auth 已创建（password 键），再 kubectl apply -f 21c-redis-cluster.yaml；随后由脚本 131 执行 cluster create 建环
+# @dependencies 镜像 redis:8.2 已 kind load 至三节点；secret redis-auth（REDIS_PASSWORD）；local-path storageClass
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: redis-cluster-scripts
+  namespace: car-monit
+  labels:
+    app: redis-cluster
+data:
+  cluster-start.sh: |
+    #!/bin/sh
+    # Redis Cluster 节点启动脚本：pod 内网络自动计算 announce IP，密码来自 redis-auth Secret
+    set -u
+    MY_IP=$(hostname -i | awk '{print $1}')
+    exec redis-server \
+      --port 6379 \
+      --cluster-enabled yes \
+      --cluster-config-file /data/nodes.conf \
+      --cluster-node-timeout 5000 \
+      --cluster-require-full-coverage no \
+      --cluster-announce-ip "$MY_IP" \
+      --cluster-announce-port 6379 \
+      --cluster-announce-bus-port 16379 \
+      --appendonly yes --appendfsync everysec \
+      --save 900 1 --save 300 10 \
+      --maxmemory 384mb --maxmemory-policy volatile-lru \
+      --protected-mode no --dir /data \
+      --requirepass "$REDIS_PASSWORD" \
+      --masterauth "$REDIS_PASSWORD"
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: redis-cluster-headless
+  namespace: car-monit
+  labels:
+    app: redis-cluster
+spec:
+  clusterIP: None
+  publishNotReadyAddresses: true
+  selector:
+    app: redis-cluster
+  ports:
+    - name: redis
+      port: 6379
+      targetPort: redis
+    - name: cluster-bus
+      port: 16379
+      targetPort: cluster-bus
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: redis-cluster
+  namespace: car-monit
+  labels:
+    app: redis-cluster
+spec:
+  serviceName: redis-cluster-headless
+  replicas: 6
+  podManagementPolicy: Parallel
+  revisionHistoryLimit: 2
+  selector:
+    matchLabels:
+      app: redis-cluster
+  template:
+    metadata:
+      labels:
+        app: redis-cluster
+    spec:
+      automountServiceAccountToken: false
+      terminationGracePeriodSeconds: 20
+      initContainers:
+        - name: pvc-chown
+          image: redis:8.2
+          imagePullPolicy: IfNotPresent
+          securityContext:
+            runAsUser: 0
+          command: ["sh", "-c", "chown -R 999:999 /data 2>/dev/null || true"]
+          volumeMounts:
+            - name: data
+              mountPath: /data
+      containers:
+        - name: redis
+          image: redis:8.2
+          imagePullPolicy: IfNotPresent
+          command: ["/scripts/cluster-start.sh"]
+          env:
+            - name: REDIS_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: redis-auth
+                  key: password
+          ports:
+            - name: redis
+              containerPort: 6379
+            - name: cluster-bus
+              containerPort: 16379
+          volumeMounts:
+            - name: data
+              mountPath: /data
+            - name: scripts
+              mountPath: /scripts
+              readOnly: true
+          resources:
+            requests:
+              cpu: "50m"
+              memory: "128Mi"
+            limits:
+              cpu: "500m"
+              memory: "640Mi"
+          startupProbe:
+            exec:
+              command: ["sh", "-c", "redis-cli --no-auth-warning -a \"$REDIS_PASSWORD\" ping | grep -q PONG"]
+            periodSeconds: 5
+            failureThreshold: 36
+          readinessProbe:
+            exec:
+              command: ["sh", "-c", "redis-cli --no-auth-warning -a \"$REDIS_PASSWORD\" ping | grep -q PONG"]
+            periodSeconds: 5
+            failureThreshold: 3
+          livenessProbe:
+            tcpSocket:
+              port: redis
+            periodSeconds: 15
+            failureThreshold: 6
+      volumes:
+        - name: scripts
+          configMap:
+            name: redis-cluster-scripts
+            defaultMode: 0755
+  volumeClaimTemplates:
+    - metadata:
+        name: data
+        labels:
+          app: redis-cluster
+      spec:
+        accessModes: ["ReadWriteOnce"]
+        storageClassName: standard
+        resources:
+          requests:
+            storage: 2Gi

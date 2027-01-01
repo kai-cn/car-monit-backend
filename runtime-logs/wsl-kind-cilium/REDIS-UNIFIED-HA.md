@@ -78,3 +78,67 @@
 5. **旧单实例保留回滚**：`car-monit-redis` Deployment 已缩 0，PVC `car-monit-redis-data` 与 Service 保留。回滚：`kubectl -n car-monit scale deploy car-monit-redis --replicas=1`，将 api/backend/flink 清单恢复 `SPRING_DATA_REDIS_HOST=car-monit-redis`/`REDIS_HOST`（api 需回到旧镜像 `jib-80ecb43b` 才有 cluster 读取分支；新镜像已统一走 Spring 客户端，无需回退即可直连单机）。
 6. **登录 500**：已定位为异常映射问题并发布新 backend 镜像；用户侧若仍看到“验证码已失效/密码错误”属正常业务提示（code=500 是 RuoYi 业务失败约定，前端按 msg 展示）。
 
+## 6. Redis Cluster 6 节点生产模式（2027-01-02 新增，已取代 Sentinel 作为生产模式）
+
+### 6.1 拓扑与生产建议落实情况
+
+| 生产建议 | 落实情况 |
+| :--- | :--- |
+| 高可用：多节点集群/自动故障转移 | 新增 `redis-cluster` StatefulSet（6 节点：3 主 3 从、16384 槽均衡分配、`cluster-node-timeout 5000`、`cluster-require-full-coverage no`），节点崩溃/`CLUSTER FAILOVER` 时副本自动升主（`k8s/21c-redis-cluster.yaml`，脚本 `131-deploy-redis-cluster.sh`） |
+| 认证 | 所有模式启用 `requirepass` + `masterauth`（密码 `REDIS_PASSWORD` 仅存 `/srv/env/wsl-prod.env`，生成 K8s Secret `redis-auth`/`redis-client-auth`，不落仓库）；生产建议再加 TLS/ACL（见 6.5） |
+| 持久化 | 每个节点独立 2Gi PVC，`appendonly yes + appendfsync everysec` + RDB `save 900 1/300 10` |
+| 数据备份 | 新增 CronJob `car-monit-redis-backup`（`k8s/22-redis-backup.yaml`，每日 03:00）：自动识别 Cluster 并逐 master `redis-cli --rdb` 到独立 PVC `redis-backup`（保留最近 7 份），单节点模式自动备份 single.rdb；已手工触发验证产出 3 个 RDB 共 18MB |
+| 内存策略 | `maxmemory 384mb` + `volatile-lru`（仅淘汰带 TTL 键），单节点模式同步从 `allkeys-lru/192mb` 修正 |
+| 统一模式管理 | api/backend/flink 统一通过 `ConfigMap redis-client-config + Secret redis-client-auth`（envFrom）注入连接配置与密码，切换模式只需更新 ConfigMap 并滚动重启（`132-switch-redis-mode.sh cluster|single`） |
+| Cluster 兼容键设计 | Flink 实时轨迹键改为哈希标签 `trail:live:{plate}:{cid}` / `trail:live:plate:{plate}:active`（同 slot，Lua 多 key 可执行）；API 读取新键并兼容旧无 tag 键（TTL 自然过期） |
+| Flink Cluster 客户端 | `RedisLiveTrailSink` 新增 `redis.cluster.nodes` 模式（Lettuce `RedisClusterClient`，自动 slot 路由/MOVED 重定向），优先级 Cluster > Sentinel > 单机；镜像 `car-monit/flink-tools:kind-cluster` |
+
+### 6.2 模式切换（本地开发单节点 / 生产集群）
+
+```bash
+# 生产/验收：6 节点 Cluster（当前默认已启用）
+bash runtime-logs/wsl-kind-cilium/132-switch-redis-mode.sh cluster
+# 本地开发：单节点（带认证/AOF/RDB，自动停 Cluster 省内存）
+bash runtime-logs/wsl-kind-cilium/132-switch-redis-mode.sh single
+```
+
+- 切换脚本自动：维护 Secret/ConfigMap（`SPRING_DATA_REDIS_CLUSTER_NODES` 或 `SPRING_DATA_REDIS_HOST/PORT` + `TRAIL_REDIS_*`）→ 启停对应 Redis 拓扑 → apply/滚动重启 api/backend/flink-job → 功能探活（验证码写入、登录、api 查询、front）。
+- **Cluster 全停再恢复注意**：StatefulSet scale 0→6 后 Pod IP 会变化，而 PVC 上的 `nodes.conf` 仍是旧 IP，会出现 `CLUSTERDOWN`；`132` 已内置调用 `136-repair-cluster-meet.sh`（全互为 `CLUSTER MEET <新IP> 6379`）自动刷新节点地址，秒级恢复 `cluster_state:ok`（脚本 136 亦可单独执行）。
+
+### 6.3 验收证据
+
+- **初始建环与数据迁移（脚本 131）**：6 节点 `CLUSTER INFO`：`cluster_state:ok`、`cluster_known_nodes:6`、`cluster_size:3`、`cluster_slots_ok:16384`；从 Sentinel 主库通过 `redis-cli --cluster import --cluster-copy` 迁移完成（源 18232 → 集群合计 18226 key，差异为临时验证码过期）。
+- **Cluster 模式应用验证（脚本 133）**：env 注入 `SPRING_DATA_REDIS_CLUSTER_NODES` + `SPRING_DATA_REDIS_PASSWORD`；backend `captchaImage` 写入集群且可读回（`captcha_in_cluster=[9]`）、登录返回 `code=200` + token、api 内侧拟合 `total=20015`、front 200；flink-job 任务 RUNNING；无新增错误。
+- **单节点开发模式验证（`132 single` + 133）**：`single_dbsize=18200`、`aof_enabled=1`、`rdb_last_bgsave_status:ok`，登录/接口/front 全部通过。
+- **Cluster 切换与故障切换（脚本 139，pass=7 fail=0）**：对副本执行 `CLUSTER FAILOVER` → 0s 升主、6/6 节点 health、3 主 3 从、探针 key 与数据完整、在线登录 0s 恢复；`car-monit-redis-backup` 手动 Job 成功产出 3 个 master RDB。
+- **Cluster 主节点强杀（脚本 138，5/7）**：强杀 `redis-cluster-0` 后旧节点因 Pod 快速重建（约 8s）按持久化 `nodes.conf` 以 master 身份直接回到集群，未触发副本升主（failover 未发生，但期间 `cluster-require-full-coverage no` 保证其余 slot 可用，数据完整、登录 27s 内恢复）；真正的主从切换由脚本 139 `CLUSTER FAILOVER` 验证通过。生产需配合合理的 pod 重启延迟/探活与稳定网络标识（见 6.5）。
+- **全量功能回归（84 脚本，pass=8 fail=0）**：backend 登录/拟合/快照、api 内部费额/拟合、front 与 Windows 访问、CNPG 直连、flink 作业均正常。
+
+### 6.4 运维速查
+
+```bash
+CTX=kind-cilium-lab; NS=car-monit
+# 每个节点角色/状态
+for i in 0 1 2 3 4 5; do kubectl --context $CTX -n $NS exec redis-cluster-$i -c redis -- \
+  sh -c 'REDISCLI_AUTH=$REDIS_PASSWORD redis-cli --raw ROLE | head -1'; done
+# 集群信息与拓扑
+kubectl --context $CTX -n $NS exec redis-cluster-0 -c redis -- \
+  sh -c 'REDISCLI_AUTH=$REDIS_PASSWORD redis-cli --raw CLUSTER INFO'
+kubectl --context $CTX -n $NS exec redis-cluster-0 -c redis -- \
+  sh -c 'REDISCLI_AUTH=$REDIS_PASSWORD redis-cli --raw CLUSTER NODES'
+# 优雅切主（在目标副本 pod 上执行）
+kubectl --context $CTX -n $NS exec redis-cluster-2 -c redis -- \
+  sh -c 'REDISCLI_AUTH=$REDIS_PASSWORD redis-cli --raw CLUSTER FAILOVER'
+# 人工触发备份
+kubectl --context $CTX -n $NS create job --from=cronjob/car-monit-redis-backup car-monit-redis-backup-manual
+```
+
+### 6.5 仍待生产化项（明文列出边界）
+
+1. **TLS**：当前未启用 `--tls-port`/证书轮换；生产需挂载 Secret 证书并在 Spring（`spring.data.redis.ssl.enabled=true` + truststore）与 Flink（Lettuce `SslOptions`）配置 TLS。
+2. **Pod IP 与 Cluster 拓扑**：Redis Cluster 以 Pod IP 传播节点地址，Pod 重建换 IP 依赖重启后的自动 MEET/节点自更新；跨节点重调度或节点故障切换场景建议使用固定网络标识（hostNetwork + 固定 IP、StatefulSet 序号固定 IP/Operator）或改用托管 Redis/Redis Enterprise，并配置 `cluster-preferred-endpoint-type hostname` 试点后再推广。
+3. **数据分级**：Cluster 模式仅 db0，通过 key 前缀隔离（`sys_config:`/`sys_dict:`/`login_tokens:`/`captcha_codes:`/`trail:live:`/`cm:`）；如核心会话与缓存需要不同淘汰策略，需拆两套实例（core noeviction + cache allkeys-lru）或按业务评估 `volatile-lru` 容量冗余（当前 384mb/节点，实际峰值 <100mb）。
+4. **慢查询/告警**：建议接入 `used_memory`、`connected_clients`、`cluster_state`、`cluster_slots_pfail`、复制偏移与 RDB/AOF 失败指标告警（实验环境以脚本 `137`/`133` 人工巡检）。
+5. **备份异地化**：当前备份落在集群内 PVC，生产需加对象存储/异机同步（S3 或 rsync）与定期恢复演练。
+
+
