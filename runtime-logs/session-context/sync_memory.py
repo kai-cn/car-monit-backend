@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # @description 将 Git 管理的 .workbuddy/memory 记忆文档自动同步为跨 Agent 可加载副本：CodeBuddy .memories/*.mdc、WorkBuddy AI 用户级 MEMORY.md 托管块、以及仓库内 context-pack.md。
 # @author Tencent Hunyuan Hy
-# @date 2027-01-01 01:20:00
+# @date 2027-01-02 10:15:00
 # @usage python3 runtime-logs/session-context/sync_memory.py [--apply] [--targets codebuddy,workbuddy,context-pack] [--recent-days 14] [--max-chars 3200]
 # @dependencies 仅标准库；默认 dry-run；只写 CodeBuddy memory 目录 / WorkBuddy 用户级 MEMORY.md 托管块 / runtime-logs/session-context，不修改任何会话数据库
 import argparse
@@ -18,7 +18,8 @@ OUT_DIR = Path(__file__).resolve().parent
 MANIFEST = OUT_DIR / 'memory-sync-manifest.json'
 PACK = OUT_DIR / 'context-pack.md'
 CB_MEMORIES = ROOT / 'AppData/Local/CodeBuddyExtension/Data/Public/.memories'
-WB_ROOT = ROOT / '.workbuddy-ai'
+# Why: WorkBuddy CN（桌面+CLI）与 WorkBuddy AI（桌面+CLI）各有一个用户级 MEMORY.md 需要写入托管块
+WB_ROOTS = [ROOT / '.workbuddy-ai', ROOT / '.workbuddy']
 WB_START = '<!-- AUTO-CONTEXT:START (managed by sync_memory.py, do not edit by hand) -->'
 WB_END = '<!-- AUTO-CONTEXT:END -->'
 SECRET_PATTERNS = [
@@ -220,23 +221,33 @@ def build_context_pack(sources, redact_count):
 
 
 def update_workbuddy_memory(block_body, apply):
-    files = sorted(WB_ROOT.glob('user-*-personal/MEMORY.md'), key=lambda p: p.stat().st_mtime, reverse=True) if WB_ROOT.is_dir() else []
-    if not files:
-        return None, 'no WorkBuddy personal MEMORY.md found'
-    target = files[0]
-    old = target.read_text(encoding='utf-8', errors='replace')
-    new_block = WB_START + '\n' + block_body.strip() + '\n' + WB_END
-    if WB_START in old and WB_END in old:
-        pre = old[:old.index(WB_START)]
-        post = old[old.index(WB_END) + len(WB_END):]
-        new_text = pre + new_block + post
-    else:
-        new_text = old.rstrip() + '\n\n' + new_block + '\n'
-    if apply and new_text != old:
-        tmp = target.with_suffix('.md.tmp-sync')
-        tmp.write_text(new_text, encoding='utf-8')
-        tmp.replace(target)
-    return target, ('updated' if new_text != old else 'unchanged')
+    results = []
+    for wb_root in WB_ROOTS:
+        files = sorted(wb_root.glob('user-*-personal/MEMORY.md'), key=lambda p: p.stat().st_mtime, reverse=True) if wb_root.is_dir() else []
+        if not files:
+            # Why: WorkBuddy CN 新账号 personal 目录可能尚无 MEMORY.md，回退到第一个 personal 目录以便首建
+            pers = sorted(wb_root.glob('user-*-personal')) if wb_root.is_dir() else []
+            if not pers:
+                results.append((wb_root.name, None, 'no WorkBuddy personal dir found'))
+                continue
+            target = pers[0] / 'MEMORY.md'
+            old = ''
+        else:
+            target = files[0]
+            old = target.read_text(encoding='utf-8', errors='replace')
+        new_block = WB_START + '\n' + block_body.strip() + '\n' + WB_END
+        if WB_START in old and WB_END in old:
+            pre = old[:old.index(WB_START)]
+            post = old[old.index(WB_END) + len(WB_END):]
+            new_text = pre + new_block + post
+        else:
+            new_text = old.rstrip() + '\n\n' + new_block + '\n'
+        if apply and new_text != old:
+            tmp = target.with_suffix('.md.tmp-sync')
+            tmp.write_text(new_text, encoding='utf-8')
+            tmp.replace(target)
+        results.append((wb_root.name, target, ('updated' if new_text != old else 'unchanged')))
+    return results
 
 
 def main():
@@ -311,8 +322,8 @@ def main():
         block, n = redact('\n'.join(lines))
         if has_secret(block):
             raise SystemExit('SECURITY: workbuddy block secret check failed')
-        res, status = update_workbuddy_memory(block, args.apply)
-        print('  [workbuddy] %s -> %s' % (res, status))
+        for home, res, status in update_workbuddy_memory(block, args.apply):
+            print('  [workbuddy:%s] %s -> %s' % (home, res, status))
     # stale cleanup for managed mdc files whose source disappeared
     if 'codebuddy' in targets:
         for rel, old in manifest.get('sources', {}).items():

@@ -1,7 +1,7 @@
 <!--
 @description 跨 agent（CodeBuddy IDE / WorkBuddy AI 等）会话清单采集与上下文同步管理规范：统一 inventory 生成、记忆文档模板、交接与自动同步建议。
 @author Tencent Hunyuan Hy
-@date 2027-01-01 01:25:00
+@date 2027-01-02 10:55:00
 -->
 
 # 跨 Agent 会话上下文同步与管理
@@ -19,13 +19,17 @@
 | `memory-sync-manifest.json` | 自动同步清单（源文件 relpath → mdc id、sha256、mtime），避免覆盖人工 memory |
 | `test_controls.py` | 安全/脱敏与噪音控制自检脚本（假密钥脱敏、路径不误伤、空/寒暄会话过滤、cap 不重复、旧文档不进同步） |
 
-## 本机会话与记忆存储位置（2026-12-31 实测）
+## 本机会话与记忆存储位置（2027-01-02 实测，含版本支持矩阵）
 
-| Agent | 会话存储 | 记忆存储 |
-|---|---|---|
-| CodeBuddy IDE | `C:\Users\abelz\AppData\Local\CodeBuddyExtension\Data\<user>\CodeBuddyIDE\<user>\history\<projHash>\<sessionId>\messages\*.json` + `index.json`；标题/状态在 `C:\Users\abelz\AppData\Roaming\CodeBuddy CN\codebuddy-sessions.vscdb`（`ItemTable` key `session:<id>`） | `C:\Users\abelz\AppData\Local\CodeBuddyExtension\Data\Public\.memories\*.mdc`（全局生效，`update_memory` 写入） |
-| WorkBuddy AI | `.workbuddy-ai\workbuddy.db` 表 `sessions`（标题/cwd/状态/时间）+ `.workbuddy-ai\projects\<cwd-slug>\<sessionId>.jsonl`（消息流） | `.workbuddy-ai\memory\<userid>_memory.md`、`<userid>-personal\MEMORY.md`；项目长期笔记 `.workbuddy\memory\MEMORY.md`（git 管理） |
-| WorkBuddy AI 快照目录 | `.workbuddy-ai\workspace\sessions\<sessionId>` 是文件修改备份/回滚快照，**不是聊天会话** | — |
+| Agent / 版本 | 会话存储 | 记忆存储 | 采集/摘要/同步支持 |
+|---|---|---|---|
+| CodeBuddy IDE | `C:\Users\abelz\AppData\Local\CodeBuddyExtension\Data\<user>\CodeBuddyIDE\<user>\history\<projHash>\<sessionId>\messages\*.json` + `index.json`；标题/状态在 `C:\Users\abelz\AppData\Roaming\CodeBuddy CN\codebuddy-sessions.vscdb`（`ItemTable` key `session:<id>`） | `C:\Users\abelz\AppData\Local\CodeBuddyExtension\Data\Public\.memories\*.mdc`（全局生效，`update_memory` 写入） | 全支持 |
+| WorkBuddy AI（桌面 + CLI 共用 `~/.workbuddy-ai`） | `.workbuddy-ai\workbuddy.db` 表 `sessions`（35 本地 UUID 会话 + 云端数字 id 会话）+ `projects\<cwd-slug>\<sessionId>.jsonl`；云端会话（`transport=cloud`）无本地 transcript，只能按清单溯源 | `user-*-personal\MEMORY.md`（托管块）；`.workbuddy\memory\MEMORY.md` 项目长期笔记（git 管理） | 全支持；云端会话仅元数据 |
+| WorkBuddy CN（桌面 + CLI 共用 `~/.workbuddy`） | `.workbuddy\workbuddy.db` 表 `sessions`（42 个：35 本地 UUID ↔ `projects\<slug>\<uuid>.jsonl` 一一对应 + 7 个 `transport=cloud` 数字 id 会话） | `user-*-personal\MEMORY.md`（sync 首次运行自动创建并写入托管块） | 全支持；云端会话仅元数据 |
+| Trae CN | 会话正文在 `AppData\Roaming\Trae CN\ModularData\ai-chat\database.db` 与 `ai-agent\database.db`（511MB），**均为加密格式（非 SQLite 魔数）**；`User\globalStorage\state.vscdb` 仅 UI 状态；`~\.trae-cn` 为插件 home，无会话 | `~\.trae-cn\memory` 为空 | **不支持**（加密库无法只读解析；如需留痕须依赖 Trae 自带导出或人工记录交接包） |
+| WorkBuddy 快照目录 | `.workbuddy-ai\workspace\sessions\<sessionId>` 是文件修改备份/回滚快照，**不是聊天会话** | — | 不适用 |
+
+> WorkBuddy 说明：CN 与 AI 是同构的两个 home（`~/.workbuddy` / `~/.workbuddy-ai`），桌面端与 CLI 端共用同一 home，`sessions` 表同时收录两端会话（CLI 会话含 `automation_runs`/后台自动化）。三个脚本均已按双 home 遍历：`collect_sessions.py` 清单按 `agent` 列区分版本；`build_digest.py` 抽取时自动在两个 home 中查找 jsonl；`sync_memory.py` 把托管块写入两个 home 的 `user-*-personal/MEMORY.md`（CN 首次无 MEMORY.md 会自动创建）。
 
 > 说明：会话 ID 是跨 agent 传递的主键；同一会话在旧/新工作区 hash 下都有历史时，清单按消息数/最后时间自动去重。
 

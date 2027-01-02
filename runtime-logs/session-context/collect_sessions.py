@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # @description 汇总本机 CodeBuddy IDE 与 WorkBuddy AI 全部会话元数据，输出统一清单（Markdown + JSON），供跨 agent 上下文查阅。
 # @author Tencent Hunyuan Hy
-# @date 2026-12-31 23:20:00
+# @date 2027-01-02 10:10:00
 # @usage python3 runtime-logs/session-context/collect_sessions.py（WSL 下读取 /mnt/c 路径，只读扫描）
 # @dependencies 仅标准库；读取 CodeBuddy IDE history/index.json 与 codebuddy-sessions.vscdb、WorkBuddy AI workbuddy.db
 """Collect session metadata from local CodeBuddy IDE and WorkBuddy AI stores (read-only)."""
@@ -17,7 +17,11 @@ USER_HOME = Path.home()
 ROOT = Path('/mnt/c/Users/abelz')
 CB_DATA = ROOT / 'AppData/Local/CodeBuddyExtension/Data'
 CB_DB = ROOT / 'AppData/Roaming/CodeBuddy CN/codebuddy-sessions.vscdb'
-WB_DB = ROOT / '.workbuddy-ai/workbuddy.db'
+# Why: WorkBuddy CN（桌面+CLI 共用 ~/.workbuddy）与 WorkBuddy AI（共用 ~/.workbuddy-ai）同构，需同时扫描
+WB_DBS = [
+    (ROOT / '.workbuddy-ai/workbuddy.db', 'WorkBuddy AI'),
+    (ROOT / '.workbuddy/workbuddy.db', 'WorkBuddy CN'),
+]
 OUT_DIR = Path(__file__).resolve().parent
 
 
@@ -126,31 +130,33 @@ def scan_codebuddy():
 
 def scan_workbuddy():
     out = []
-    if not WB_DB.exists():
-        return out
-    try:
-        con = sqlite3.connect('file:' + str(WB_DB) + '?mode=ro', uri=True)
-        con.row_factory = sqlite3.Row
-        rows = con.execute(
-            'SELECT id,cwd,title,custom_title,status,created_at,updated_at,last_activity_at,model '
-            'FROM sessions ORDER BY COALESCE(last_activity_at, updated_at, created_at) DESC'
-        ).fetchall()
-        for r in rows:
-            out.append(dict(
-                agent='WorkBuddy AI',
-                id=r['id'],
-                title=re.sub(r'[\r\n]+', ' ', r['custom_title'] or r['title'] or '').strip()[:120],
-                cwd=r['cwd'] or '',
-                status=r['status'] or '',
-                first=fmt(r['created_at']),
-                last=fmt(r['last_activity_at'] or r['updated_at']),
-                messages='',
-                model=r['model'] or '',
-                store='.workbuddy-ai/workbuddy.db sessions + projects/<cwd>/%s.jsonl' % r['id'],
-            ))
-        con.close()
-    except Exception as exc:
-        print('warn workbuddy db:', exc)
+    for wb_db, label in WB_DBS:
+        if not wb_db.exists():
+            continue
+        rel = str(wb_db.relative_to(ROOT))
+        try:
+            con = sqlite3.connect('file:' + str(wb_db) + '?mode=ro', uri=True)
+            con.row_factory = sqlite3.Row
+            rows = con.execute(
+                'SELECT id,cwd,title,custom_title,status,created_at,updated_at,last_activity_at,model '
+                'FROM sessions ORDER BY COALESCE(last_activity_at, updated_at, created_at) DESC'
+            ).fetchall()
+            for r in rows:
+                out.append(dict(
+                    agent=label,
+                    id=r['id'],
+                    title=re.sub(r'[\r\n]+', ' ', r['custom_title'] or r['title'] or '').strip()[:120],
+                    cwd=r['cwd'] or '',
+                    status=r['status'] or '',
+                    first=fmt(r['created_at']),
+                    last=fmt(r['last_activity_at'] or r['updated_at']),
+                    messages='',
+                    model=r['model'] or '',
+                    store='%s sessions + projects/<cwd>/%s.jsonl' % (rel, r['id']),
+                ))
+            con.close()
+        except Exception as exc:
+            print('warn %s db:' % label, exc)
     return out
 
 
@@ -162,7 +168,9 @@ def main():
     payload = dict(generated_at=fmt(datetime.datetime.now().timestamp()),
                    codebuddy=dict(total_raw_dirs=len(raw_cb), unique=len(cb),
                                   nonempty=len(cb_nonempty), empty=len(cb_empty), sessions=cb),
-                   workbuddy_ai=dict(total=len(wb), sessions=wb))
+                   workbuddy=dict(total=len(wb),
+                                  by_agent={a: sum(1 for s in wb if s['agent'] == a) for a in ('WorkBuddy AI', 'WorkBuddy CN')},
+                                  sessions=wb))
     (OUT_DIR / 'sessions-index.json').write_text(json.dumps(payload, ensure_ascii=False, indent=2), encoding='utf-8')
 
     lines = []
@@ -188,20 +196,23 @@ def main():
     lines.append('')
     lines.append('空白占位会话（无消息，不参与上下文同步）：' + ', '.join('`%s`' % s['id'] for s in cb_empty))
     lines.append('')
-    lines.append('## 2. WorkBuddy AI')
+    lines.append('## 2. WorkBuddy（AI / CN，桌面与 CLI 共用同一 home）')
     lines.append('')
-    lines.append('- 共 %d 个会话（来源 `.workbuddy-ai/workbuddy.db` 的 `sessions` 表；对话正文在 `.workbuddy-ai/projects/<cwd>/<sessionId>.jsonl`）。' % len(wb))
+    wb_ai = [s for s in wb if s['agent'] == 'WorkBuddy AI']
+    wb_cn = [s for s in wb if s['agent'] == 'WorkBuddy CN']
+    lines.append('- WorkBuddy AI（`~/.workbuddy-ai`）共 %d 个会话；WorkBuddy CN（`~/.workbuddy`）共 %d 个会话。' % (len(wb_ai), len(wb_cn)))
+    lines.append('- 来源：各自 home 下 `workbuddy.db` 的 `sessions` 表；对话正文在 `projects/<cwd>/<sessionId>.jsonl`（桌面端与 CLI 端共用）。')
     lines.append('- 另有 `.workbuddy-ai/workspace/sessions/<uuid>` 为文件修改快照/回滚目录，不是聊天会话。')
     lines.append('')
-    lines.append('| # | sessionId | 时间 | 状态 | 工作区 | 标题 |')
-    lines.append('|---|---|---|---|---|---|')
+    lines.append('| # | 版本 | sessionId | 时间 | 状态 | 工作区 | 标题 |')
+    lines.append('|---|---|---|---|---|---|---|')
     for i, s in enumerate(wb, 1):
-        lines.append('| %d | `%s` | %s ~ %s | %s | %s | %s |' % (
-            i, s['id'], s['first'], s['last'], s['status'], s['cwd'], s['title'].replace('|', '\\|')))
+        lines.append('| %d | %s | `%s` | %s ~ %s | %s | %s | %s |' % (
+            i, s['agent'], s['id'], s['first'], s['last'], s['status'], s['cwd'], s['title'].replace('|', '\\|')))
     lines.append('')
     lines.append('## 3. 说明')
     lines.append('')
-    lines.append('- 统计口径：`messages` 为 CodeBuddy 历史消息 JSON 文件数（含工具调用/推理，不等于用户提问数）；WorkBuddy AI 的 `messages` 字段为空（未逐文件统计）。')
+    lines.append('- 统计口径：`messages` 为 CodeBuddy 历史消息 JSON 文件数（含工具调用/推理，不等于用户提问数）；WorkBuddy 的 `messages` 字段为空（未逐文件统计）。')
     lines.append('- 同一 sessionId 在旧/新项目 hash 下各有一份历史时按消息数最多/最后更新时间去重；不删除原始历史目录。')
     (OUT_DIR / 'sessions-inventory.md').write_text('\n'.join(lines) + '\n', encoding='utf-8')
     print('codebuddy raw=%d unique=%d nonempty=%d empty=%d; workbuddy=%d' % (

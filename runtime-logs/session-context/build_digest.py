@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # @description 按 sessionId 只读抽取 CodeBuddy IDE / WorkBuddy AI 会话的「用户需求 + 助手最终回复」，过滤工具调用/推理/系统噪声并脱敏密钥，输出可跨 Agent 使用的精简上下文摘要。
 # @author Tencent Hunyuan Hy
-# @date 2027-01-01 00:30:00
+# @date 2027-01-02 10:05:00
 # @usage python3 runtime-logs/session-context/build_digest.py <sessionId> [--agent auto|codebuddy|workbuddy] [--write] [--max-turns 40] [--max-chars 1500]
 # @dependencies 仅标准库；只读访问 CodeBuddy history 与 .workbuddy-ai 会话库，不修改原始会话存储
 import argparse
@@ -13,7 +13,12 @@ from pathlib import Path
 
 ROOT = Path('/mnt/c/Users/abelz')
 CB_DATA = ROOT / 'AppData/Local/CodeBuddyExtension/Data'
-WB_ROOT = ROOT / '.workbuddy-ai'
+# Why: WorkBuddy CN（桌面+CLI）与 WorkBuddy AI（桌面+CLI）是同构的两个 home，
+# 各自含 workbuddy.db(sessions) + projects/<cwd-slug>/<sid>.jsonl；摘要抽取需同时覆盖
+WB_ROOTS = [
+    (ROOT / '.workbuddy-ai', 'WorkBuddy AI'),
+    (ROOT / '.workbuddy', 'WorkBuddy CN'),
+]
 OUT_DIR = Path(__file__).resolve().parent / 'digests'
 
 WRAPPER_TAGS = ['user_info', 'rules', 'additional_data', 'system-reminder', 'identity_context', 'memories']
@@ -118,7 +123,15 @@ def extract_codebuddy(sid):
 
 
 def extract_workbuddy(sid):
-    db = WB_ROOT / 'workbuddy.db'
+    for wb_root, label in WB_ROOTS:
+        data = _extract_workbuddy_root(wb_root, label, sid)
+        if data is not None:
+            return data
+    return None
+
+
+def _extract_workbuddy_root(wb_root, label, sid):
+    db = wb_root / 'workbuddy.db'
     title = cwd = status = ''
     if db.exists():
         try:
@@ -129,7 +142,7 @@ def extract_workbuddy(sid):
             con.close()
         except Exception:
             pass
-    jf = next((WB_ROOT / 'projects').glob('*/' + sid + '.jsonl'), None) if (WB_ROOT / 'projects').is_dir() else None
+    jf = next((wb_root / 'projects').glob('*/' + sid + '.jsonl'), None) if (wb_root / 'projects').is_dir() else None
     if jf is None:
         return None
     turns = []
@@ -165,7 +178,7 @@ def extract_workbuddy(sid):
                 cur['answers'].append('\n'.join(texts))
     if cur and cur.get('q'):
         turns.append(cur)
-    return dict(agent='WorkBuddy AI', path=str(jf), title=title, cwd=cwd, status=status, turns=turns)
+    return dict(agent=label, path=str(jf), title=title, cwd=cwd, status=status, turns=turns)
 
 
 def build(sid, agent, max_turns, max_chars, include_smalltalk):
