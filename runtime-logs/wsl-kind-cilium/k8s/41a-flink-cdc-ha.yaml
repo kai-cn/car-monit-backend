@@ -62,7 +62,7 @@ spec:
               memory: "128Mi"
             limits:
               cpu: "500m"
-              memory: "512Mi"
+              memory: "256Mi"
           livenessProbe:
             exec:
               command: ["sh", "-c", "ps | grep -v grep | grep -q flink-trail-cdc"]

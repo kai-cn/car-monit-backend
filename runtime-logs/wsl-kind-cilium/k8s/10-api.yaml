@@ -79,7 +79,7 @@ spec:
               memory: "384Mi"
             limits:
               cpu: "1000m"
-              memory: "1024Mi"
+              memory: "512Mi"
           startupProbe:
             tcpSocket:
               port: http

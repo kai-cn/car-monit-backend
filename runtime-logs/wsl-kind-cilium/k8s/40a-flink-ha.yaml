@@ -198,10 +198,10 @@ spec:
           resources:
             requests:
               cpu: "200m"
-              memory: "512Mi"
+              memory: "384Mi"
             limits:
               cpu: "1000m"
-              memory: "896Mi"
+              memory: "512Mi"
           readinessProbe:
             tcpSocket:
               port: rpc
@@ -286,7 +286,7 @@ spec:
               memory: "512Mi"
             limits:
               cpu: "1000m"
-              memory: "896Mi"
+              memory: "512Mi"
           livenessProbe:
             tcpSocket:
               port: 6122

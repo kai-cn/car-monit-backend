@@ -123,10 +123,10 @@ spec:
           resources:
             requests:
               cpu: "50m"
-              memory: "128Mi"
+              memory: "32Mi"
             limits:
               cpu: "500m"
-              memory: "640Mi"
+              memory: "128Mi"
           startupProbe:
             exec:
               command: ["sh", "-c", "redis-cli --tls --cacert /tls/ca.crt --no-auth-warning -a \"$REDIS_PASSWORD\" ping | grep -q PONG"]

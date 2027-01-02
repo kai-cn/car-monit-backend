@@ -108,7 +108,7 @@ spec:
           resources:
             requests:
               cpu: "200m"
-              memory: "512Mi"
+              memory: "768Mi"
             limits:
               cpu: "1200m"
               memory: "1200Mi"
@@ -137,7 +137,7 @@ spec:
           app: car-monit-es-ha
       spec:
         accessModes: ["ReadWriteOnce"]
-        storageClassName: standard
+        storageClassName: longhorn
         resources:
           requests:
             storage: 4Gi

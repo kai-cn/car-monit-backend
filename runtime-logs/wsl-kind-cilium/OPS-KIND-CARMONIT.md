@@ -186,6 +186,15 @@ kubectl --context $CTX delete namespace car-monit
 - **验收**：`bash runtime-logs/wsl-kind-cilium/173-verify-ha-optimization.sh` → `RESULT: PASS`。
 - **WSL 重启恢复补充**：`Unknown` Pod 强制删除重建；Redis `cluster_state:fail` 跑 `136-repair-cluster-meet.sh`；backend/CDC 因 Redis 或 CNPG 滚动中断 CrashLoop 时 `rollout restart deploy/car-monit-backend deploy/car-monit-flink-cdc`。
 
+## 6.5 Longhorn 落地与阶段 2 迁移（2027-01-02，详见 HA-OPTIMIZATION-V2.0-LONGHORN-REPORT.md）
+
+- **Longhorn**：chart `1.12.2`（K8s 1.32.2 兼容；1.13.x 要求 >=1.34），`longhorn-system`，3 节点 `nodes.longhorn.io` Ready，3 instance-manager，StorageClass `longhorn` numberOfReplicas=1（非默认 SC）。镜像已 kind load；部署脚本 `175-install-longhorn.sh`，values `longhorn-values.yaml`。
+- **WSL 内核 iSCSI 阻塞与变通（关键）**：WSL 内核 iSCSI netlink 不支持非 init netns（节点内 iscsid `sendmsg: bug? ctrl_fd 5` 崩溃）、登录后不自动 SCSI 扫描、kind 节点 `/dev` 为独立 tmpfs（宿主新 sdX 节点不可见）、`/sys` 为 ro。解决：`177-setup-wsl-iscsi-hybrid.sh` 启动宿主 init netns 的全局 iscsid + 其他节点 `Name=iscsid` 占位进程（`/usr/local/bin/iscsid`，/run 为 noexec）、宿主添加 3 个 PodCIDR 路由、`wsl-iscsi-watcher.sh` 自动扫描 `/sys/class/scsi_host/host*/scan`、把宿主 `/sys/class/block/sd*` mknod 到各节点并每 15s 巡检 remount `/sys` rw；systemd 单元 `car-monit-wsl-iscsi-hybrid.service` 已 enabled。`175/176` 自动调用 177，可重复执行。
+- **阶段 1 验收**：`176-verify-longhorn-pvc.sh` PASS（worker 写 → 删 Pod → worker2 读，校验和一致，replica=1）。
+- **阶段 2 迁移**：`178-migrate-pvc-to-longhorn.sh`（旧 PV Retain → 删旧 PVC → 同名 Longhorn PVC → 源节点 hostPath helper Pod tar 复制 → diff 校验 → 删 lost+found）。已完成 ES（`data-es-ha-0/1/2`，3 节点打散、green、删 es-ha-1 恢复）、Kafka（`data-kafka-ha-0/1/2`，3 节点、3 voters、ISR=1,2,3、删 leader `kafka-ha-2` 恢复、临时 topic 读写）、Lakehouse `rustfs-data`（7 Pod 跨 3 节点）。CDC 2 Pod 跨节点。批次脚本 `179-car-monit-batch.sh`（已装 `/usr/local/bin/car-monit-batch.sh`）：`batch-es|batch-kafka|batch-flink|batch-data|restore-core|status`；当前按 12GB 内存约束运行核心集 + 批次 D（ES/Kafka/Flink 缩放 0）。
+- **资源修正**：`180-apply-resource-recommendations.sh` 已应用并同步 k8s 清单（ES 768/1200、Kafka 448/768、Redis 32/128、Flink JM 384/512、TM 512/512、API 384/512、Backend 448/768、CDC 128/256、Search-sync 384/512、Front 32/64、Lakehouse 256/512）。**CNPG 例外**：`shared_buffers=512MB` 要求 request≥512Mi，采用 512Mi/1024Mi（手册 256/512 被 operator 拒绝）；CNPG 3/3 Healthy。
+- **未完成/残留**：Flink JM/TM 跨节点需 RWX 或 S3，Longhorn RWX 在当前环境 CSI NFS NodeStage 超时（测试已清理），待阶段 4 RustFS S3；Redis Cluster 6 PVC、CNPG 3 PVC、flink-ha-data、备份/legacy PVC 仍为 local-path；未设置 ResourceQuota（全量 requests 约 10.2Gi > 手册 8Gi，按需批次下会阻塞）。WSL 重启后 systemd 自动执行 177，仍需按 6.3 清理 Unknown Pod/修复 Redis。
+
 ## 7. 磁盘清理（D 盘空间回收）
 
 ```bash

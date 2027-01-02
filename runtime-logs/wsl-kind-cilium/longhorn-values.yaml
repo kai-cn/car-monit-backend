@@ -1,0 +1,60 @@
+# @description Longhorn 1.12.2 WSL Kind 精简高可用部署 values：副本数 1（Stage 1 目标）、关闭 UI 多副本与 CSI 多副本、限制资源占用，避免 12GB 环境 OOM
+# @author Tencent Hunyuan Hy
+# @date 2027-01-02 08:40:00
+# @usage helm upgrade --install longhorn longhorn/longhorn -n longhorn-system --create-namespace --version 1.12.2 -f longhorn-values.yaml
+# @dependencies Longhorn Helm 仓库；kind 节点已启动 iscsid 且加载 iscsi_tcp 模块；control-plane 已移除 NoSchedule 污点；K8s 1.32.2 兼容 chart 1.12.2（1.13.x 要求 >=1.34）
+global:
+  # 保持默认镜像仓库（docker.io），由 kind 节点 containerd hosts.toml 镜像源/本地 registry 解析
+  imageRegistry: ""
+persistence:
+  createStorageClass: true
+  # NOT: 不把 longhorn 设为默认 StorageClass，保留现有 standard(local-path) 给未迁移的旧 PVC；
+  # 新迁移/验证 PVC 显式写 storageClassName: longhorn。
+  defaultClass: false
+  # Stage 1：手工要求 Longhorn 副本数为 1，避免 12GB WSL 上三副本重建负载
+  defaultClassReplicaCount: 1
+  defaultDataLocality: disabled
+  reclaimPolicy: Delete
+  volumeBindingMode: Immediate
+  disableRevisionCounter: "true"
+defaultSettings:
+  defaultDataPath: /var/lib/longhorn
+  defaultReplicaCount: 1
+  createDefaultDiskLabeledNodes: false
+  storageMinimalAvailablePercentage: 5
+  storageOverProvisioningPercentage: 100
+  replicaSoftAntiAffinity: false
+  # 关闭用量遥测，减少外网与后台开销
+  allowCollectingLonghornUsageMetrics: false
+  # 关闭升级检查后台任务
+  upgradeChecker: false
+  logLevel: info
+  # 避免频繁自动补充副本导致 CPU/磁盘抖动（单副本场景）
+  replicaReplenishmentWaitInterval: 600
+preUpgradeChecker:
+  jobEnabled: false
+  upgradeVersionCheck: false
+longhornManager:
+  # 资源限制压低占用（实测默认 values 无 requests/limits）
+  resources:
+    requests:
+      cpu: "50m"
+      memory: "64Mi"
+    limits:
+      cpu: "500m"
+      memory: "256Mi"
+longhornUI:
+  replicas: 1
+  resources:
+    requests:
+      cpu: "20m"
+      memory: "32Mi"
+    limits:
+      cpu: "200m"
+      memory: "128Mi"
+csi:
+  # 默认 CSI 四个 sidecar 各 3 副本，共 12 Pod；实验环境各 1 副本
+  attacherReplicaCount: 1
+  provisionerReplicaCount: 1
+  resizerReplicaCount: 1
+  snapshotterReplicaCount: 1

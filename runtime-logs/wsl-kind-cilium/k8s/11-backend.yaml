@@ -70,10 +70,10 @@ spec:
           resources:
             requests:
               cpu: "200m"
-              memory: "384Mi"
+              memory: "448Mi"
             limits:
               cpu: "1000m"
-              memory: "1024Mi"
+              memory: "768Mi"
           startupProbe:
             httpGet:
               path: /captchaImage

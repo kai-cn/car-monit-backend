@@ -124,10 +124,10 @@ spec:
           resources:
             requests:
               cpu: "150m"
-              memory: "384Mi"
+              memory: "448Mi"
             limits:
               cpu: "800m"
-              memory: "640Mi"
+              memory: "768Mi"
           startupProbe:
             tcpSocket:
               port: kafka
@@ -155,7 +155,7 @@ spec:
           app: car-monit-kafka-ha
       spec:
         accessModes: ["ReadWriteOnce"]
-        storageClassName: standard
+        storageClassName: longhorn
         resources:
           requests:
             storage: 3Gi

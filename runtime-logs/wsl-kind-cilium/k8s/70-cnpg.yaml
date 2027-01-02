@@ -48,12 +48,12 @@ spec:
     size: 8Gi
   resources:
     requests:
-      # NOTE: CNPG 校验要求 requests.memory >= shared_buffers
+      # NOTE: CNPG 校验要求 requests.memory >= shared_buffers(512MB)，手册 256Mi 无法通过校验，采用最小可行 512Mi
       cpu: "200m"
-      memory: "640Mi"
+      memory: "512Mi"
     limits:
       cpu: "1500m"
-      memory: "1400Mi"
+      memory: "1024Mi"
   affinity:
     enablePodAntiAffinity: true
     topologyKey: kubernetes.io/hostname

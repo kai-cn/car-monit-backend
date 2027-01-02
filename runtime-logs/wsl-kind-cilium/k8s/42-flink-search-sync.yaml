@@ -47,10 +47,10 @@ spec:
           resources:
             requests:
               cpu: "100m"
-              memory: "256Mi"
+              memory: "384Mi"
             limits:
               cpu: "800m"
-              memory: "900Mi"
+              memory: "512Mi"
           livenessProbe:
             exec:
               command: ["sh", "-c", "ps | grep -v grep | grep -q SearchSyncJob"]
