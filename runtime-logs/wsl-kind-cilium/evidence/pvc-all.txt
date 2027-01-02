@@ -1,0 +1,20 @@
+# captured at: 2027-01-02 12:08:10 +0800
+# command: kubectl --context kind-cilium-lab get pvc -A -o custom-columns=NS:.metadata.namespace,NAME:.metadata.name,SC:.spec.storageClassName,SIZE:.spec.resources.requests.storage,PHASE:.status.phase,VOL:.spec.volumeName
+NS          NAME                   SC         SIZE   PHASE   VOL
+car-monit   car-monit-pg-backup    longhorn   5Gi    Bound   pvc-45f380c7-c97d-4574-98e6-670a6521f142
+car-monit   car-monit-pg-ha-1      longhorn   8Gi    Bound   pvc-1d470b16-372b-4040-aefa-88d96c014969
+car-monit   data-es-ha-0           longhorn   4Gi    Bound   pvc-96d3bf3b-6a83-488a-9feb-cb6917f4dc7b
+car-monit   data-es-ha-1           longhorn   4Gi    Bound   pvc-bc014035-8420-4a69-a9d3-d5a0f5197e07
+car-monit   data-es-ha-2           longhorn   4Gi    Bound   pvc-71890314-dbbc-44c8-bc59-edee90a3a036
+car-monit   data-kafka-ha-0        longhorn   3Gi    Bound   pvc-6702303a-ddbc-462d-95a7-e9e345d87a38
+car-monit   data-kafka-ha-1        longhorn   3Gi    Bound   pvc-b0ae8790-3dc9-490c-be0f-f46d608996aa
+car-monit   data-kafka-ha-2        longhorn   3Gi    Bound   pvc-365eb17b-5208-4e6f-9bc9-e27d060e7cc7
+car-monit   data-redis-cluster-0   longhorn   2Gi    Bound   pvc-30cbed2c-0fe6-46c9-86ad-2b39b941f945
+car-monit   data-redis-cluster-1   longhorn   2Gi    Bound   pvc-383a0b9e-1591-41b7-ab4f-ce737075d299
+car-monit   data-redis-cluster-2   longhorn   2Gi    Bound   pvc-53c7202c-e4a0-453f-9d38-bcded4ba09bc
+car-monit   data-redis-cluster-3   longhorn   2Gi    Bound   pvc-e1bf6f24-a8fa-4b1d-9de6-7f57daee2031
+car-monit   data-redis-cluster-4   longhorn   2Gi    Bound   pvc-2fbf3654-2fc4-4e42-81ff-54cfc30f53be
+car-monit   data-redis-cluster-5   longhorn   2Gi    Bound   pvc-e4bab5c8-1cdc-4143-82d7-14336a865bea
+car-monit   flink-ha-data          standard   5Gi    Bound   pvc-11d050cb-eed2-4b5d-aaf0-97f5c32bdf63
+car-monit   redis-backup           longhorn   5Gi    Bound   pvc-3030c934-e444-4ef8-9fa5-535bf522c29d
+lakehouse   rustfs-data            longhorn   5Gi    Bound   pvc-b4da6f45-db92-4833-bcc5-b759dea5ff5b

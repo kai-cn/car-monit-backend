@@ -70,3 +70,10 @@
 - `184-rebuild-cnpg-longhorn.sh`（CNPG Longhorn 重建 + 数据恢复）
 - `185-apply-resource-quota.sh`、`186-verify-small-runtime.sh`（终检）
 - 清单：`70-cnpg.yaml`（1 实例/Longhorn/128MB/256Mi-512Mi）、`21c-redis-cluster.yaml`（volumeClaimTemplates longhorn + 32Mi/128Mi 资源）、`179` 扩展模式
+
+## 5. 同日补充推进（证据目录 / 备份 PVC 迁移 / 残留清理）
+
+1. **证据目录**：新增 `evidence/` 与采集脚本 `187-capture-evidence.sh`（节点/Pod/PDB/PVC/配额/Longhorn 卷与副本统计/Redis 6 分片/CNPG 参数与库检查/Flink 作业/Gateway HTTP+HTTPS 200/etcd snapshot save+status）。README.md 为索引；重跑脚本即刷新为最新快照（历史版本看 git log）。etcd 证据仅记录 status 表（size/revision），不提交 .db 大文件；etcd 镜像内无 rm/sha256sum，用内置重定向截断清理。
+2. **备份 PVC → Longhorn**：`car-monit-pg-backup`（168M，diff 校验通过）与 `redis-backup`（20M，diff 校验通过）均已迁移。过程发现 ResourceQuota 会拦截未声明资源的 helper Pod——`178` 脚本已补充 32Mi/128Mi 资源声明；清单 `22/65` 的 PVC 同步改 longhorn。
+3. **残留清理**（`188-cleanup-legacy-pv.sh`）：删除 6 个未被引用的 legacy PVC（`car-monit-es-data/kafka-data/pg18-data/redis-data/data-redis-ha-0/1`）、全部迁移遗留 Released 旧 local-path PV 及节点数据目录；Longhorn 无孤儿卷。磁盘 134G→132G。当前 PVC 全量：业务数据 11 个（ES 3/Kafka 3/Redis 6/CNPG 1）+ RustFS 1 + 备份 2 = longhorn；`flink-ha-data` 为唯一 standard（共享 RWO，待阶段 4 RWX/S3）。
+4. **决策记录（单机模式 vs 高可用清单+1 实例）**：生产符合度上**保留 HA 清单、只缩副本**（degraded HA）优于单机模式——同一 manifests/服务发现/备份恢复路径/PDB/运维脚本，恢复 HA 只需 scale（`179 restore-ha`）；单机模式仅适合功能冒烟。注意 quorum 组件在 1 实例时无真正容错，CNPG 单实例需移除 `postgresql.synchronous`（schema 要求 number>0 且 < instances），恢复 HA 时加回。

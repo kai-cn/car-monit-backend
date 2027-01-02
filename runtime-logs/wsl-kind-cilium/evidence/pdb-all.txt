@@ -1,0 +1,21 @@
+# captured at: 2027-01-02 12:08:10 +0800
+# command: kubectl --context kind-cilium-lab get pdb -A
+NAMESPACE         NAME                                                MIN AVAILABLE   MAX UNAVAILABLE   ALLOWED DISRUPTIONS   AGE
+car-monit         car-monit-api-pdb                                   1               N/A               0                     26h
+car-monit         car-monit-backend-pdb                               1               N/A               0                     26h
+car-monit         car-monit-flink-cdc-pdb                             1               N/A               0                     16h
+car-monit         car-monit-front-pdb                                 1               N/A               0                     26h
+car-monit         car-monit-pg-ha-primary                             1               N/A               0                     23m
+car-monit         es-ha-pdb                                           2               N/A               0                     12h
+car-monit         flink-jobmanager-pdb                                1               N/A               0                     12h
+car-monit         flink-taskmanager-pdb                               1               N/A               0                     12h
+car-monit         kafka-ha-pdb                                        2               N/A               0                     12h
+car-monit         redis-cluster-pdb                                   4               N/A               2                     12h
+lakehouse         lakehouse-api-pdb                                   1               N/A               0                     13h
+lakehouse         lakehouse-iceberg-rest-pdb                          1               N/A               0                     13h
+lakehouse         lakehouse-ingest-pdb                                1               N/A               0                     13h
+longhorn-system   csi-attacher                                        1               N/A               0                     106m
+longhorn-system   csi-provisioner                                     1               N/A               0                     106m
+longhorn-system   instance-manager-0e436f647ce63c63b952ce0ad742a250   1               N/A               0                     170m
+longhorn-system   instance-manager-5f28098d978dc814c90a0d26b4259513   1               N/A               0                     170m
+longhorn-system   instance-manager-a15ce708dbc28c0a15031b21f0da5c93   1               N/A               0                     170m

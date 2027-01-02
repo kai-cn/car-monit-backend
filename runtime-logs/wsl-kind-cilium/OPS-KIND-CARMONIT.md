@@ -204,6 +204,13 @@ kubectl --context $CTX delete namespace car-monit
 - **终检**：`bash runtime-logs/wsl-kind-cilium/186-verify-small-runtime.sh` → `RESULT: PASS`（副本数、Redis ok、CNPG healthy/128MB/longhorn、Gateway 三入口 200、配额、节点内存 ~25%）。
 - **仍未完成**：`flink-ha-data` 共享 RWO PVC 迁移（需 RWX/S3，阶段 4）、备份 PVC 迁移、legacy 未使用 PVC（`car-monit-es-data`、`car-monit-kafka-data`、`pg18-data`、`redis-data`、`redis-ha-*`）清理确认、Longhorn 副本数仍为 1。
 
+## 6.7 证据目录、备份 PVC 迁移与残留清理（2027-01-02）
+
+- **证据目录**：`runtime-logs/wsl-kind-cilium/evidence/`，由 `187-capture-evidence.sh` 生成最新一次集群运行态快照（节点/Pod/PDB/PVC/配额/Longhorn 卷与副本/Redis 分片/CNPG 参数与库检查/Flink 作业/Gateway HTTP+HTTPS/etcd snapshot save+status）。文件头含采集时间；重跑脚本即刷新为最新快照（历史版本看 git log）。etcd 证据只记录 status 表（size/revision），不提交 .db 大文件。
+- **备份 PVC 迁移**：`car-monit-pg-backup`、`redis-backup` 已迁 Longhorn（`178`；pg-backup 因配额拦截中断过一次，已补拷贝并 diff 校验通过；`178` helper Pod 现已内置 32Mi/128Mi 资源声明）。清单 `22-redis-backup.yaml`、`65-pg-backup.yaml` 的 PVC 已同步改 longhorn。
+- **残留清理**：`188-cleanup-legacy-pv.sh` 已删除 6 个 legacy PVC（`car-monit-es-data/kafka-data/pg18-data/redis-data/data-redis-ha-0/1`）、全部迁移遗留的 Released 旧 local-path PV 及其节点数据目录；Longhorn 无孤儿卷（失败迁移卷已随 PVC 自动删除）。磁盘 134G→132G。
+- **决策记录（单机模式 vs 高可用清单+1 实例）**：生产符合度上**保留 HA 清单、只缩副本**（degraded HA）优于单机模式——同一份 manifests/服务发现/备份恢复路径/PDB/运维脚本，升级与回滚路径一致，恢复 HA 只需 scale（`179 restore-ha`）；单机模式仅适合功能冒烟。注意：quorum 组件（Kafka KRaft、Redis Cluster、CNPG 同步复制）在 1 实例时无真正容错，CNPG 单实例必须移除 `postgresql.synchronous`，恢复 HA 时加回。
+
 ## 7. 磁盘清理（D 盘空间回收）
 
 ```bash

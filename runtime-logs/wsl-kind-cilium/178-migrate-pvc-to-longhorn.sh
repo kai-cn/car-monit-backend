@@ -92,6 +92,14 @@ spec:
       image: redis:8.2
       imagePullPolicy: IfNotPresent
       command: ["sh", "-c", "sleep 900"]
+      # NOTE: ResourceQuota（185）要求所有 Pod 显式声明 requests/limits.memory，否则创建被拒绝
+      resources:
+        requests:
+          cpu: "50m"
+          memory: "32Mi"
+        limits:
+          cpu: "200m"
+          memory: "128Mi"
       volumeMounts:
         - name: src
           mountPath: /src

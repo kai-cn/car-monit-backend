@@ -1,0 +1,19 @@
+# captured at: 2027-01-02 12:08:10 +0800
+# command: kubectl --context kind-cilium-lab -n longhorn-system get volumes.longhorn.io -o wide
+NAME                                       DATA ENGINE   STATE      ROBUSTNESS   SCHEDULED   SIZE         NODE                       SWITCHOVER   AGE
+pvc-1d470b16-372b-4040-aefa-88d96c014969   v1            attached   healthy                  8589934592   cilium-lab-worker2                      23m
+pvc-2fbf3654-2fc4-4e42-81ff-54cfc30f53be   v1            attached   healthy                  2147483648   cilium-lab-worker2                      55m
+pvc-3030c934-e444-4ef8-9fa5-535bf522c29d   v1            detached   unknown                  5368709120                                           2m7s
+pvc-30cbed2c-0fe6-46c9-86ad-2b39b941f945   v1            attached   healthy                  2147483648   cilium-lab-control-plane                58m
+pvc-365eb17b-5208-4e6f-9bc9-e27d060e7cc7   v1            detached   unknown                  3221225472                                           108m
+pvc-383a0b9e-1591-41b7-ab4f-ce737075d299   v1            attached   healthy                  2147483648   cilium-lab-worker                       58m
+pvc-45f380c7-c97d-4574-98e6-670a6521f142   v1            detached   unknown                  5368709120                                           3m41s
+pvc-53c7202c-e4a0-453f-9d38-bcded4ba09bc   v1            attached   healthy                  2147483648   cilium-lab-worker2                      57m
+pvc-6702303a-ddbc-462d-95a7-e9e345d87a38   v1            attached   healthy                  3221225472   cilium-lab-worker2                      112m
+pvc-71890314-dbbc-44c8-bc59-edee90a3a036   v1            detached   unknown                  4294967296                                           113m
+pvc-96d3bf3b-6a83-488a-9feb-cb6917f4dc7b   v1            detached   unknown                  4294967296                                           115m
+pvc-b0ae8790-3dc9-490c-be0f-f46d608996aa   v1            detached   unknown                  3221225472                                           110m
+pvc-b4da6f45-db92-4833-bcc5-b759dea5ff5b   v1            attached   healthy                  5368709120   cilium-lab-worker                       87m
+pvc-bc014035-8420-4a69-a9d3-d5a0f5197e07   v1            detached   unknown                  4294967296                                           114m
+pvc-e1bf6f24-a8fa-4b1d-9de6-7f57daee2031   v1            attached   healthy                  2147483648   cilium-lab-worker                       56m
+pvc-e4bab5c8-1cdc-4143-82d7-14336a865bea   v1            attached   healthy                  2147483648   cilium-lab-control-plane                54m
