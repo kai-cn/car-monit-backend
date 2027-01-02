@@ -1,0 +1,14 @@
+# captured at: 2027-01-02 13:20:13
+# command: ls -lht /srv/car-monit/etcd-backups
+total 44M
+-rw-r--r-- 1 root root 123 Jan  2 13:19 etcd-snap-20270102-131900.sha256
+-rw-r--r-- 1 root root 44M Jan  2 13:19 etcd-snap-20270102-131900.db
+-rw-r--r-- 1 root root 302 Jan  2 13:19 etcd-snap-20270102-131900.status
+# latest status:
+Deprecated: Use `etcdutl snapshot status` instead.
+
++----------+----------+------------+------------+
+|   HASH   | REVISION | TOTAL KEYS | TOTAL SIZE |
++----------+----------+------------+------------+
+| 9179311a |   449343 |       3829 |      46 MB |
++----------+----------+------------+------------+

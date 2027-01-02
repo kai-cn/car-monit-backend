@@ -211,6 +211,17 @@ kubectl --context $CTX delete namespace car-monit
 - **残留清理**：`188-cleanup-legacy-pv.sh` 已删除 6 个 legacy PVC（`car-monit-es-data/kafka-data/pg18-data/redis-data/data-redis-ha-0/1`）、全部迁移遗留的 Released 旧 local-path PV 及其节点数据目录；Longhorn 无孤儿卷（失败迁移卷已随 PVC 自动删除）。磁盘 134G→132G。
 - **决策记录（单机模式 vs 高可用清单+1 实例）**：生产符合度上**保留 HA 清单、只缩副本**（degraded HA）优于单机模式——同一份 manifests/服务发现/备份恢复路径/PDB/运维脚本，升级与回滚路径一致，恢复 HA 只需 scale（`179 restore-ha`）；单机模式仅适合功能冒烟。注意：quorum 组件（Kafka KRaft、Redis Cluster、CNPG 同步复制）在 1 实例时无真正容错，CNPG 单实例必须移除 `postgresql.synchronous`，恢复 HA 时加回。
 
+## 6.8 WSL 磁盘垃圾回收与控制面 etcd 备份自动化（2027-01-02）
+
+- **磁盘垃圾回收**（`189-wsl-disk-gc.sh`，证据 `evidence/docker-gc.txt`）：删除 14 个废弃容器（k3d-v3 全套、mongo-rv、sys-edge-*、user-nginx、front-new-nginx-ha*、gauss3.0、3 个一次性容器）→ 清理未使用镜像/构建缓存/网络/匿名卷 → `dnf clean all`、journal 收缩到 200M、/tmp 与 `/srv/car-monit/logs` 过期清理。**根分区 132G→119G（释放约 13G）**。基线栈（kafka4.4/es9/cmt-pg18/og7/mysql8.0/redis-single/cmt-mosquitto/mysql97）与 kind/registry 运行容器保留。可选：如需回收 Windows 侧 vhdx，需 `wsl --shutdown` 后对 `%LOCALAPPDATA%\wsl\...ext4.vhdx` 执行 `Optimize-VHD`（会停集群，谨慎）。
+- **控制面 DR（etcd 快照自动化）**：kind 单控制面无法在线增加 etcd 成员，控制面"高可用"落地为**数据面 DR 保护**：
+  - `/usr/local/bin/car-monit-etcd-backup.sh`：etcd Pod 内 `snapshot save` → 经节点容器导出 `/srv/car-monit/etcd-backups/etcd-snap-<STAMP>.db`（首备 44M）+ `.status` + `.sha256`，保留最近 7 份；
+  - systemd `car-monit-etcd-backup.timer`（每日 03:00，Persistent，已 enable）；
+  - 恢复手册 `191-etcd-restore-runbook.sh`（只打印步骤：停 apiserver 静态 Pod → 清空 member → `etcdutl snapshot restore` → 恢复静态 Pod → 校验），**手册不自动执行**；
+  - 证据：`evidence/etcd-backup.txt`（备份清单 + 最新 status）。
+- **控制面真 HA**：需 3 Server 的 K3s 生产阶段（kind 无法在线加控制面节点）；本阶段以 etcd 快照备份 + 恢复手册作为 DR 底线。
+- **仍未完成**：`flink-ha-data` 共享 PVC（RWX/S3，阶段 4）、Longhorn `defaultReplicaCount=1`、Longhorn Backup/监控告警（monitoring 缩 0）。
+
 ## 7. 磁盘清理（D 盘空间回收）
 
 ```bash
