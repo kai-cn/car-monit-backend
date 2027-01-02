@@ -1,4 +1,4 @@
-# captured at: 2027-01-02 16:25:46 +0800
+# captured at: 2027-01-02 17:29:29 +0800
 # command: kubectl --context kind-cilium-lab -n car-monit get resourcequota car-monit-quota -o custom-columns=NAME:.metadata.name,REQ:.status.hard.requests\.memory,USED:.status.used.requests\.memory,LIM:.status.hard.limits\.memory,USED_LIM:.status.used.limits\.memory,PVC:.status.used.persistentvolumeclaims
 NAME              REQ   USED     LIM    USED_LIM   PVC
-car-monit-quota   8Gi   2784Mi   12Gi   5316Mi     17
+car-monit-quota   8Gi   3680Mi   12Gi   6340Mi     17

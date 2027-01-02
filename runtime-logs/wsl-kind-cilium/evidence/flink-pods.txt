@@ -1,5 +1,7 @@
-# captured at: 2027-01-02 16:25:46 +0800
+# captured at: 2027-01-02 17:29:29 +0800
 # command: kubectl --context kind-cilium-lab -n car-monit get pods -l app=car-monit-flink-ha -o wide
-NAME                                 READY   STATUS    RESTARTS      AGE     IP            NODE                NOMINATED NODE   READINESS GATES
-flink-jobmanager-7d55ccf5d5-s8xm7    1/1     Running   1 (64m ago)   5h18m   10.42.2.5     cilium-lab-worker   <none>           <none>
-flink-taskmanager-5fddb9b458-g5bq4   1/1     Running   3 (64m ago)   5h18m   10.42.2.140   cilium-lab-worker   <none>           <none>
+NAME                                 READY   STATUS    RESTARTS   AGE     IP            NODE                       NOMINATED NODE   READINESS GATES
+flink-jobmanager-5745dd6c94-cjr2d    1/1     Running   0          4m12s   10.42.2.204   cilium-lab-worker          <none>           <none>
+flink-jobmanager-5745dd6c94-qg4lm    1/1     Running   0          4m47s   10.42.1.107   cilium-lab-worker2         <none>           <none>
+flink-taskmanager-65fdf8c4f9-8k6k5   1/1     Running   0          4m41s   10.42.2.252   cilium-lab-worker          <none>           <none>
+flink-taskmanager-65fdf8c4f9-hrd4g   1/1     Running   0          4m41s   10.42.0.216   cilium-lab-control-plane   <none>           <none>

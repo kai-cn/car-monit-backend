@@ -1,3 +1,3 @@
-# captured at: 2027-01-02 16:25:46 +0800
+# captured at: 2027-01-02 17:29:29 +0800
 # command: bash -c "kubectl --context kind-cilium-lab" -n car-monit get secret car-monit-gateway-tls -o jsonpath='{.data.ca\.crt}' | base64 -d > /tmp/ev-ca.crt && curl -sS -m 8 -o /dev/null -w 'https_front=%{http_code}\n' --cacert /tmp/ev-ca.crt --resolve car-monit.local:30443:127.0.0.1 https://car-monit.local:30443/
 --context: -c: line 1: unexpected EOF while looking for matching `"'

@@ -1,14 +1,14 @@
 <!--
 @description car-monit WSL Kind 集群证据目录索引：由 187-capture-evidence.sh 生成的最新一次运行态快照（文件头含采集时间）
 @author Tencent Hunyuan Hy
-@date 2027-01-02 16:25:54
+@date 2027-01-02 17:29:36
 @usage 查看本目录文件；重跑 bash 187-capture-evidence.sh 可刷新为最新快照
 @dependencies 187-capture-evidence.sh
 -->
 
 # evidence/ 证据目录
 
-采集时间：2027-01-02 16:25:46 +0800（每次运行覆盖为最新快照，历史版本见 git log）
+采集时间：2027-01-02 17:29:29 +0800（每次运行覆盖为最新快照，历史版本见 git log）
 
 | 文件 | 内容 |
 | :--- | :--- |

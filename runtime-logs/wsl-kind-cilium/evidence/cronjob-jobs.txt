@@ -1,3 +1,3 @@
-# captured at: 2027-01-02 16:25:46 +0800
+# captured at: 2027-01-02 17:29:29 +0800
 # command: bash -c "kubectl --context kind-cilium-lab" -n car-monit get cronjob -o custom-columns='NAME:.metadata.name,TTL:.spec.jobTemplate.spec.ttlSecondsAfterFinished' && "kubectl --context kind-cilium-lab" -n car-monit get jobs -o custom-columns='NAME:.metadata.name,TTL:.spec.ttlSecondsAfterFinished,COMPLETED:.status.succeeded'
 --context: -c: line 1: unexpected EOF while looking for matching `"'

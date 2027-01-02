@@ -1,4 +1,4 @@
-# captured at: 2027-01-02 16:25:46 +0800
+# captured at: 2027-01-02 17:29:29 +0800
 # command: bash -c curl -sS -m 8 -o /tmp/ev_front.out -w 'front=%{http_code}\n' -H 'Host: car-monit.local' http://127.0.0.1:30080/ ; curl -sS -m 8 -o /tmp/ev_api.out -w 'api=%{http_code}\n' -H 'Host: api.car-monit.local' http://127.0.0.1:30080/base/gantry/listAll ; curl -sS -m 8 -o /tmp/ev_be.out -w 'backend=%{http_code}\n' -H 'Host: backend.car-monit.local' http://127.0.0.1:30080/captchaImage
 front=200
 api=200

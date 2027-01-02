@@ -234,6 +234,18 @@ kubectl --context $CTX delete namespace car-monit
   4. WSL 重启后 Longhorn 变通层需重跑 177、清 Unknown Pod、Redis meet 修复（`195-recover-post-restart.sh`）。
 - **当前运行形态（`186` RESULT: PASS）**：Redis 6 + CNPG 1(128MB/Longhorn) + Kafka 单节点(`car-monit-kafka` 1) + Flink JM/TM 各 1 + Lakehouse 1×4 + API/Backend/Front 1；ES/CDC/Search-sync 0；Gateway 200；内存 7.4G/12G。
 
+## 6.10 Flink HA/checkpoint 迁 RustFS S3（v2.0 阶段 4，2027-01-02 已实施）
+
+- **背景**：Flink 2.2.1 fat jar（`car-monit/flink-tools:kind-ha`）不含 S3 filesystem/AWS SDK，原 `flink-ha-data`(local-path RWO) + `nodeSelector: cilium-lab-worker` 使 JM/TM 无法跨节点打散；Longhorn RWX 在本 WSL 环境 CSI NFS NodeStage 超时不可用。改用 RustFS S3 共享 HA 元数据与 checkpoint。
+- **实测前置**：RustFS S3 endpoint `http://rustfs.lakehouse.svc.cluster.local:9000`（path-style、AK/SK 从 `lakehouse/lakehouse-s3`），经 SigV4 验证创建 `flink-ha` bucket 并读写通过；Maven Central `flink-s3-fs-hadoop-2.2.1.jar`（31M，含 `META-INF/services/org.apache.flink.core.fs.FileSystemFactory` → `S3FileSystemFactory`）可下载。
+- **落地方式**（脚本 `196-migrate-flink-to-rustfs-s3.sh`，清单 `k8s/40a-flink-ha.yaml` 已同步）：
+  1. S3 插件 jar 分发到 3 节点 `/opt/flink-s3/`，经 hostPath `/s3-plugin` 挂载，启动脚本 `-cp` 追加该 jar（Flink fat jar 通过 SPI 识别 `s3://`；不重建镜像）；
+  2. `flink-ha-config`：`high-availability.storageDir=s3://flink-ha/ha`、`state.checkpoints.directory=s3://flink-ha/checkpoints`、`state.savepoints.directory=s3://flink-ha/savepoints`，新增 `s3.endpoint` / `s3.path-style-access: true`；
+  3. 同步 `lakehouse-s3` → `car-monit/flink-s3` Secret，JM/TM 注入 `AWS_ACCESS_KEY_ID`/`AWS_SECRET_ACCESS_KEY`/`AWS_REGION=us-east-1`；
+  4. 移除 JM/TM `nodeSelector` 与 `flink-ha-data` 挂载，恢复 JM/TM 各 2 副本。
+- **验收证据**：JM 日志 `FlinkS3FileSystem - Created Flink S3 FS`、`FileSystemJobResultStore - Created highly available job result storage directory at s3://flink-ha/ha/job-result-store/car-monit-flink`；S3 `LIST /flink-ha` 含 `ha/job-result-store/car-monit-flink/`；JM/TM 2+2 分布 worker/worker2/control-plane 跨 3 节点，PDB ALLOWED=1。
+- **注意**：Kafka 单节点形态仍用 `144-kafka-mode.sh single`；Flink 恢复 HA 全量仍走 `179 restore-ha`（ES/CDC/Search-sync 批次不变）。
+
 ## 7. 磁盘清理（D 盘空间回收）
 
 ```bash

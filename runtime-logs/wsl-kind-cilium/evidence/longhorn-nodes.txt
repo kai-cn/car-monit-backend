@@ -1,6 +1,6 @@
-# captured at: 2027-01-02 16:25:46 +0800
+# captured at: 2027-01-02 17:29:29 +0800
 # command: kubectl --context kind-cilium-lab -n longhorn-system get nodes.longhorn.io -o wide
 NAME                       READY   ALLOWSCHEDULING   SCHEDULABLE   AGE
-cilium-lab-control-plane   True    true              True          7h8m
-cilium-lab-worker          True    true              True          7h8m
-cilium-lab-worker2         True    true              True          7h8m
+cilium-lab-control-plane   True    true              True          8h
+cilium-lab-worker          True    true              True          8h
+cilium-lab-worker2         True    true              True          8h
