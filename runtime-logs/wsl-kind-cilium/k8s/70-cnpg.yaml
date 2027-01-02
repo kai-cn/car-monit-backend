@@ -1,8 +1,8 @@
-# @description PG 高可用：CNPG 集群 car-monit-pg-ha（1 主 + 2 副本，PG18，自动故障转移）——3 实例跨 3 节点打散（第 3 实例经 toleration 调度到 control-plane）
+# @description PG 高可用：CNPG 集群 car-monit-pg-ha（小核心常驻形态：1 实例，PG18，Longhorn 存储，shared_buffers 128MB）
 # @author Tencent Hunyuan Hy
-# @date 2027-01-02 01:15:00
-# @usage 先由 74-pg-ha.sh 安装 CNPG operator、注入 Superuser Secret（car-monit-pg-ha-superuser）并给 worker 打节点标签，再 apply 本文件
-# @dependencies CNPG operator v1.31.0 已安装；secret car-monit-pg-ha-superuser 由脚本从 /srv/env/wsl-prod.env 注入（本文件不再包含 Secret 资源，避免重新 apply 时用占位密码覆盖已注入的真实 Secret）
+# @date 2027-01-02 20:00:00
+# @usage kubectl apply -f 70-cnpg.yaml（重建集群后按 184-rebuild-cnpg-longhorn.sh 恢复 traffic 数据）
+# @dependencies CNPG operator v1.31.0 已安装；secret car-monit-pg-ha-superuser 已注入；Longhorn StorageClass 已就绪
 apiVersion: postgresql.cnpg.io/v1
 kind: Cluster
 metadata:
@@ -12,31 +12,26 @@ metadata:
     app: car-monit-pg-ha
 spec:
   imageName: ghcr.io/cloudnative-pg/postgresql:18-bookworm
-  # NOTE: Kind 仅 control-plane + 2 worker 三个节点；10GB 环境 control-plane 带 NoSchedule 污点，
-  # 配合 required 反亲和新增第 3 副本必须给 CNPG 单独加 toleration（不改节点全局污点，不影响其他工作负载调度）
-  instances: 3
+  # NOTE: 小核心常驻形态（12GB 内存约束）运行 1 实例；恢复 3 实例 HA 时需：
+  #       1) instances 改回 3；2) 加回 postgresql.synchronous（number=1）；3) shared_buffers 调回 512MB 且 resources.memory >= 512Mi
+  instances: 1
   primaryUpdateStrategy: unsupervised
   # NOTE: CNPG 1.31 默认关闭超级用户远程访问（reconcileSuperuserPassword 会把 postgres 口令置 NULL，切主后应用用 postgres 账号会 28P01 认证失败）；
   #       开启后 operator 按 superuserSecret 持续同步 postgres 口令，初始化与切主后均可密码登录
   enableSuperuserAccess: true
   postgresql:
-    # 同步复制：1 个副本确认即提交；副本不可用时降级异步避免阻塞（dataDurability=preferred）
-    synchronous:
-      method: any
-      number: 1
-      dataDurability: preferred
     parameters:
       # NOTE: shared_preload_libraries 为 CNPG 托管固定参数，不可显式设置
       wal_level: logical
       max_wal_senders: "10"
       max_replication_slots: "10"
       max_connections: "150"
-      shared_buffers: 512MB
+      # NOTE: 单实例小形态调小 shared_buffers 以满足 request=256Mi；恢复 3 实例 HA 时需改回 512MB
+      shared_buffers: 128MB
       work_mem: 16MB
       maintenance_work_mem: 256MB
       effective_cache_size: 2GB
       max_wal_size: 2GB
-      # NOTE: synchronous_commit 由 CNPG 按 synchronous 配置托管，勿手动设为 off，否则提交不再等待同步副本确认
   bootstrap:
     initdb:
       database: traffic
@@ -46,19 +41,11 @@ spec:
     name: car-monit-pg-ha-superuser
   storage:
     size: 8Gi
+    storageClass: longhorn
   resources:
     requests:
-      # NOTE: CNPG 校验要求 requests.memory >= shared_buffers(512MB)，手册 256Mi 无法通过校验，采用最小可行 512Mi
       cpu: "200m"
-      memory: "512Mi"
+      memory: "256Mi"
     limits:
       cpu: "1500m"
-      memory: "1024Mi"
-  affinity:
-    enablePodAntiAffinity: true
-    topologyKey: kubernetes.io/hostname
-    podAntiAffinityType: required
-    tolerations:
-      - key: node-role.kubernetes.io/control-plane
-        operator: Exists
-        effect: NoSchedule
+      memory: "512Mi"

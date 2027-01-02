@@ -32,6 +32,42 @@ scale_lake() {
 }
 
 case "${1:-}" in
+  batch-small)
+    echo ">>> 小核心常驻形态：Redis 6 + CNPG 1 + API/Backend/Front 1 + Kafka 1 + Flink JM/TM 各 1 + Lakehouse(api/rest/ingest=1,rustfs=1)；ES/CDC/Search-sync=0"
+    scale_es 0; scale_cdc 0; scale_search 0
+    "${KUBECTL[@]}" -n "$LNS" scale deployment lakehouse-api lakehouse-iceberg-rest lakehouse-ingest --replicas=1
+    "${KUBECTL[@]}" -n "$LNS" scale deployment rustfs --replicas=1
+    "${KUBECTL[@]}" -n "$NS" scale statefulset kafka-ha --replicas=1
+    "${KUBECTL[@]}" -n "$NS" scale deployment flink-jobmanager flink-taskmanager --replicas=1
+    "${KUBECTL[@]}" -n "$NS" patch cluster car-monit-pg-ha --type=json \
+      -p '[{"op":"remove","path":"/spec/postgresql/synchronous"}]'
+    "${KUBECTL[@]}" -n "$NS" patch cluster car-monit-pg-ha --type=merge -p '{
+      "spec":{
+        "instances":1,
+        "postgresql":{"parameters":{"shared_buffers":"128MB"}},
+        "resources":{"requests":{"memory":"256Mi"},"limits":{"memory":"512Mi"}},
+        "storage":{"storageClass":"longhorn"}
+      }
+    }'
+    ;;
+  restore-ha)
+    echo ">>> 恢复 HA 形态：CNPG 3 实例(同步复制) + Kafka 3 + Flink 2/2 + Lakehouse 2（ES/CDC/Search-sync 保持 0）"
+    "${KUBECTL[@]}" -n "$NS" patch cluster car-monit-pg-ha --type=merge -p '{
+      "spec":{
+        "instances":3,
+        "postgresql":{
+          "parameters":{"shared_buffers":"512MB"},
+          "synchronous":{"method":"any","number":1,"dataDurability":"preferred"}
+        },
+        "resources":{"requests":{"memory":"512Mi"},"limits":{"memory":"1024Mi"}}
+      }
+    }'
+    "${KUBECTL[@]}" -n "$NS" scale statefulset kafka-ha --replicas=3
+    "${KUBECTL[@]}" -n "$NS" scale deployment flink-jobmanager flink-taskmanager --replicas=2
+    "${KUBECTL[@]}" -n "$LNS" scale deployment lakehouse-api lakehouse-iceberg-rest lakehouse-ingest --replicas=2
+    "${KUBECTL[@]}" -n "$LNS" scale deployment rustfs --replicas=1
+    scale_es 0; scale_cdc 0; scale_search 0
+    ;;
   batch-es)
     echo ">>> 批次 A：ES 3 副本全量运行，其余验证对象缩容"
     scale_es 3; scale_kafka 0; scale_flink 0; scale_cdc 0; scale_search 0; scale_lake 0 0

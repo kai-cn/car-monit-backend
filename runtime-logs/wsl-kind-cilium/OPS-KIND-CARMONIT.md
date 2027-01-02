@@ -195,6 +195,15 @@ kubectl --context $CTX delete namespace car-monit
 - **资源修正**：`180-apply-resource-recommendations.sh` 已应用并同步 k8s 清单（ES 768/1200、Kafka 448/768、Redis 32/128、Flink JM 384/512、TM 512/512、API 384/512、Backend 448/768、CDC 128/256、Search-sync 384/512、Front 32/64、Lakehouse 256/512）。**CNPG 例外**：`shared_buffers=512MB` 要求 request≥512Mi，采用 512Mi/1024Mi（手册 256/512 被 operator 拒绝）；CNPG 3/3 Healthy。
 - **未完成/残留**：Flink JM/TM 跨节点需 RWX 或 S3，Longhorn RWX 在当前环境 CSI NFS NodeStage 超时（测试已清理），待阶段 4 RustFS S3；Redis Cluster 6 PVC、CNPG 3 PVC、flink-ha-data、备份/legacy PVC 仍为 local-path；未设置 ResourceQuota（全量 requests 约 10.2Gi > 手册 8Gi，按需批次下会阻塞）。WSL 重启后 systemd 自动执行 177，仍需按 6.3 清理 Unknown Pod/修复 Redis。
 
+## 6.6 小核心常驻形态与 Redis/CNPG 迁移 Longhorn（2027-01-02，详见 HA-OPTIMIZATION-SMALL-RUNTIME-REPORT.md）
+
+- **运行形态**：Redis Cluster 6 + CNPG 1（`shared_buffers=128MB`，256Mi/512Mi，Longhorn 存储）+ API/Backend/Front 1 + Kafka 1 + Flink JM/TM 各 1 + Lakehouse(api/iceberg-rest/ingest=1, rustfs=1)；ES/CDC/Search-sync=0。切换：`/usr/local/bin/car-monit-batch.sh batch-small`；恢复 HA：`restore-ha`（CNPG 3 实例同步复制、Kafka 3、Flink 2/2、Lakehouse 2）。
+- **Redis Cluster → Longhorn**：`182-migrate-redis-longhorn.sh`（临时缩 API/Backend + sts 0 → `178` 逐 PVC 迁移 → sts 模板改 longhorn → 扩回 6 → `136` 修复 meet → 恢复）。6/6 `cluster_state:ok`，Pod 2/2/2 跨 3 节点。
+- **CNPG → Longhorn（重要教训）**：**严禁直接删除/更换 CNPG PVC**（即使暂停 operator 并补全标签/ownerRef），CNPG 会进入 unrecoverable 并拒绝重建主实例（上游 issue #9423 同类问题）。正确做法：`184-rebuild-cnpg-longhorn.sh`（删 Cluster → apply 新清单（1 实例/Longhorn/128MB）→ 从 `car-monit-pg-backup` 最新 dump `pg_restore` 恢复 → 重启 API/Backend）。当前 `traffic` 库恢复自 2027-01-02 02:30 备份。
+- **ResourceQuota**：`car-monit-quota` requests.memory=8Gi / limits.memory=12Gi / PVC≤40（当前用量 2656Mi/4416Mi/22）。脚本 `185-apply-resource-quota.sh`。
+- **终检**：`bash runtime-logs/wsl-kind-cilium/186-verify-small-runtime.sh` → `RESULT: PASS`（副本数、Redis ok、CNPG healthy/128MB/longhorn、Gateway 三入口 200、配额、节点内存 ~25%）。
+- **仍未完成**：`flink-ha-data` 共享 RWO PVC 迁移（需 RWX/S3，阶段 4）、备份 PVC 迁移、legacy 未使用 PVC（`car-monit-es-data`、`car-monit-kafka-data`、`pg18-data`、`redis-data`、`redis-ha-*`）清理确认、Longhorn 副本数仍为 1。
+
 ## 7. 磁盘清理（D 盘空间回收）
 
 ```bash
