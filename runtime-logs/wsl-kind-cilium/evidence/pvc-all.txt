@@ -1,6 +1,7 @@
-# captured at: 2027-01-02 12:08:10 +0800
+# captured at: 2027-01-02 16:25:46 +0800
 # command: kubectl --context kind-cilium-lab get pvc -A -o custom-columns=NS:.metadata.namespace,NAME:.metadata.name,SC:.spec.storageClassName,SIZE:.spec.resources.requests.storage,PHASE:.status.phase,VOL:.spec.volumeName
 NS          NAME                   SC         SIZE   PHASE   VOL
+car-monit   car-monit-kafka-data   standard   5Gi    Bound   pvc-4eea48ff-8b42-4284-8ccd-a2a8124a5554
 car-monit   car-monit-pg-backup    longhorn   5Gi    Bound   pvc-45f380c7-c97d-4574-98e6-670a6521f142
 car-monit   car-monit-pg-ha-1      longhorn   8Gi    Bound   pvc-1d470b16-372b-4040-aefa-88d96c014969
 car-monit   data-es-ha-0           longhorn   4Gi    Bound   pvc-96d3bf3b-6a83-488a-9feb-cb6917f4dc7b

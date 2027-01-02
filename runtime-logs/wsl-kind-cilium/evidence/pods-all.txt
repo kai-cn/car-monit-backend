@@ -1,57 +1,57 @@
-# captured at: 2027-01-02 12:08:10 +0800
+# captured at: 2027-01-02 16:25:46 +0800
 # command: kubectl --context kind-cilium-lab get pods -A -o wide
-NAMESPACE            NAME                                                READY   STATUS             RESTARTS       AGE    IP            NODE                       NOMINATED NODE   READINESS GATES
-car-monit            car-monit-api-5dc7bd8978-dck57                      1/1     Running            0              21m    10.42.2.192   cilium-lab-worker          <none>           <none>
-car-monit            car-monit-backend-569d5cf46c-hdr5j                  1/1     Running            0              21m    10.42.1.77    cilium-lab-worker2         <none>           <none>
-car-monit            car-monit-front-77559dfc98-xn7jk                    1/1     Running            0              84m    10.42.1.43    cilium-lab-worker2         <none>           <none>
-car-monit            car-monit-pg-ha-1                                   1/1     Running            0              23m    10.42.1.201   cilium-lab-worker2         <none>           <none>
-car-monit            flink-jobmanager-7d55ccf5d5-s8xm7                   1/1     Running            0              60m    10.42.2.13    cilium-lab-worker          <none>           <none>
-car-monit            flink-taskmanager-5fddb9b458-g5bq4                  1/1     Running            2 (55m ago)    60m    10.42.2.179   cilium-lab-worker          <none>           <none>
-car-monit            kafka-ha-0                                          0/1     CrashLoopBackOff   15 (8s ago)    60m    10.42.1.177   cilium-lab-worker2         <none>           <none>
-car-monit            redis-cluster-0                                     1/1     Running            0              54m    10.42.0.23    cilium-lab-control-plane   <none>           <none>
-car-monit            redis-cluster-1                                     1/1     Running            0              54m    10.42.2.172   cilium-lab-worker          <none>           <none>
-car-monit            redis-cluster-2                                     1/1     Running            0              54m    10.42.1.146   cilium-lab-worker2         <none>           <none>
-car-monit            redis-cluster-3                                     1/1     Running            0              54m    10.42.2.219   cilium-lab-worker          <none>           <none>
-car-monit            redis-cluster-4                                     1/1     Running            0              54m    10.42.1.125   cilium-lab-worker2         <none>           <none>
-car-monit            redis-cluster-5                                     1/1     Running            0              54m    10.42.0.213   cilium-lab-control-plane   <none>           <none>
-cert-manager         cert-manager-767f578ff-vj52c                        1/1     Running            4 (92m ago)    12h    10.42.2.44    cilium-lab-worker          <none>           <none>
-cert-manager         cert-manager-cainjector-c7fdb4dbf-ftjpd             1/1     Running            4 (92m ago)    12h    10.42.1.30    cilium-lab-worker2         <none>           <none>
-cert-manager         cert-manager-webhook-768bf9d966-wd79x               1/1     Running            1 (92m ago)    4h8m   10.42.1.57    cilium-lab-worker2         <none>           <none>
-cnpg-system          cnpg-controller-manager-9df7c9b6f-txgbt             1/1     Running            0              45m    10.42.1.84    cilium-lab-worker2         <none>           <none>
-kube-system          cilium-4w9dt                                        1/1     Running            4 (92m ago)    11h    172.19.0.2    cilium-lab-worker2         <none>           <none>
-kube-system          cilium-envoy-6qs7p                                  1/1     Running            10 (92m ago)   36h    172.19.0.4    cilium-lab-control-plane   <none>           <none>
-kube-system          cilium-envoy-q2hnl                                  1/1     Running            11 (92m ago)   36h    172.19.0.2    cilium-lab-worker2         <none>           <none>
-kube-system          cilium-envoy-qzk6j                                  1/1     Running            10 (92m ago)   36h    172.19.0.3    cilium-lab-worker          <none>           <none>
-kube-system          cilium-j4r8r                                        1/1     Running            4 (92m ago)    11h    172.19.0.4    cilium-lab-control-plane   <none>           <none>
-kube-system          cilium-operator-6cff8f9b5c-nl85j                    1/1     Running            4 (92m ago)    12h    172.19.0.4    cilium-lab-control-plane   <none>           <none>
-kube-system          cilium-zg9vk                                        1/1     Running            4 (92m ago)    11h    172.19.0.3    cilium-lab-worker          <none>           <none>
-kube-system          coredns-668d6bf9bc-bcqjf                            1/1     Running            5 (92m ago)    14h    10.42.1.21    cilium-lab-worker2         <none>           <none>
-kube-system          coredns-668d6bf9bc-cvcwc                            1/1     Running            6 (92m ago)    25h    10.42.0.249   cilium-lab-control-plane   <none>           <none>
-kube-system          etcd-cilium-lab-control-plane                       1/1     Running            8 (92m ago)    26h    172.19.0.4    cilium-lab-control-plane   <none>           <none>
-kube-system          kube-apiserver-cilium-lab-control-plane             1/1     Running            8 (92m ago)    26h    172.19.0.4    cilium-lab-control-plane   <none>           <none>
-kube-system          kube-controller-manager-cilium-lab-control-plane    1/1     Running            11 (92m ago)   36h    172.19.0.4    cilium-lab-control-plane   <none>           <none>
-kube-system          kube-scheduler-cilium-lab-control-plane             1/1     Running            11 (92m ago)   36h    172.19.0.4    cilium-lab-control-plane   <none>           <none>
-kube-system          metrics-server-75b4fc7df9-6hzbb                     1/1     Running            4 (92m ago)    14h    10.42.1.81    cilium-lab-worker2         <none>           <none>
-lakehouse            lakehouse-api-6444f9454d-qbjxg                      1/1     Running            0              84m    10.42.1.159   cilium-lab-worker2         <none>           <none>
-lakehouse            lakehouse-iceberg-rest-7c9fd98f68-qx8mj             1/1     Running            0              85m    10.42.2.31    cilium-lab-worker          <none>           <none>
-lakehouse            lakehouse-ingest-5d898bc4cc-9xx8w                   1/1     Running            0              84m    10.42.2.72    cilium-lab-worker          <none>           <none>
-lakehouse            rustfs-6677b746db-hbl9n                             1/1     Running            0              85m    10.42.2.109   cilium-lab-worker          <none>           <none>
-local-path-storage   local-path-provisioner-6849cd74f9-pnmqk             1/1     Running            6 (92m ago)    23h    10.42.0.85    cilium-lab-control-plane   <none>           <none>
-longhorn-system      csi-attacher-5f6bd658bc-xx9qb                       1/1     Running            1 (92m ago)    170m   10.42.2.126   cilium-lab-worker          <none>           <none>
-longhorn-system      csi-provisioner-6f98568b88-slgh9                    1/1     Running            1 (92m ago)    170m   10.42.2.132   cilium-lab-worker          <none>           <none>
-longhorn-system      csi-resizer-77bcfd585c-5t8br                        1/1     Running            1 (92m ago)    170m   10.42.1.219   cilium-lab-worker2         <none>           <none>
-longhorn-system      csi-snapshotter-f95db7fd7-tsn9n                     1/1     Running            1 (92m ago)    170m   10.42.1.51    cilium-lab-worker2         <none>           <none>
-longhorn-system      engine-image-ei-5830480e-qtcrx                      1/1     Running            2 (92m ago)    170m   10.42.1.94    cilium-lab-worker2         <none>           <none>
-longhorn-system      engine-image-ei-5830480e-r2x7p                      1/1     Running            1 (92m ago)    170m   10.42.0.238   cilium-lab-control-plane   <none>           <none>
-longhorn-system      engine-image-ei-5830480e-znrt2                      1/1     Running            2 (92m ago)    170m   10.42.2.20    cilium-lab-worker          <none>           <none>
-longhorn-system      instance-manager-0e436f647ce63c63b952ce0ad742a250   1/1     Running            0              91m    10.42.1.131   cilium-lab-worker2         <none>           <none>
-longhorn-system      instance-manager-5f28098d978dc814c90a0d26b4259513   1/1     Running            0              91m    10.42.0.19    cilium-lab-control-plane   <none>           <none>
-longhorn-system      instance-manager-a15ce708dbc28c0a15031b21f0da5c93   1/1     Running            0              91m    10.42.2.147   cilium-lab-worker          <none>           <none>
-longhorn-system      longhorn-csi-plugin-br6kb                           3/3     Running            3 (92m ago)    170m   10.42.0.195   cilium-lab-control-plane   <none>           <none>
-longhorn-system      longhorn-csi-plugin-nt4dj                           3/3     Running            3 (92m ago)    170m   10.42.1.214   cilium-lab-worker2         <none>           <none>
-longhorn-system      longhorn-csi-plugin-zs4sk                           3/3     Running            3 (92m ago)    170m   10.42.2.7     cilium-lab-worker          <none>           <none>
-longhorn-system      longhorn-driver-deployer-7594945bc7-rnt25           1/1     Running            1 (92m ago)    170m   10.42.2.40    cilium-lab-worker          <none>           <none>
-longhorn-system      longhorn-manager-b26gd                              2/2     Running            3 (92m ago)    170m   10.42.2.59    cilium-lab-worker          <none>           <none>
-longhorn-system      longhorn-manager-b8zlh                              2/2     Running            3 (92m ago)    170m   10.42.1.1     cilium-lab-worker2         <none>           <none>
-longhorn-system      longhorn-manager-kkwhh                              2/2     Running            2 (92m ago)    170m   10.42.0.14    cilium-lab-control-plane   <none>           <none>
-longhorn-system      longhorn-ui-5f784847c-kdfm7                         1/1     Running            2 (92m ago)    170m   10.42.2.212   cilium-lab-worker          <none>           <none>
+NAMESPACE            NAME                                                READY   STATUS    RESTARTS       AGE     IP            NODE                       NOMINATED NODE   READINESS GATES
+car-monit            car-monit-api-64884c474d-6wz69                      1/1     Running   0              59m     10.42.1.193   cilium-lab-worker2         <none>           <none>
+car-monit            car-monit-backend-7cf5bcf484-6crqh                  1/1     Running   0              39m     10.42.1.106   cilium-lab-worker2         <none>           <none>
+car-monit            car-monit-front-77559dfc98-xn7jk                    1/1     Running   2 (63m ago)    5h41m   10.42.1.76    cilium-lab-worker2         <none>           <none>
+car-monit            car-monit-kafka-8556c4bf74-ngzx9                    1/1     Running   0              65s     10.42.2.192   cilium-lab-worker          <none>           <none>
+car-monit            car-monit-pg-ha-1                                   1/1     Running   0              62m     10.42.0.245   cilium-lab-control-plane   <none>           <none>
+car-monit            flink-jobmanager-7d55ccf5d5-s8xm7                   1/1     Running   1 (64m ago)    5h18m   10.42.2.5     cilium-lab-worker          <none>           <none>
+car-monit            flink-taskmanager-5fddb9b458-g5bq4                  1/1     Running   3 (64m ago)    5h18m   10.42.2.140   cilium-lab-worker          <none>           <none>
+car-monit            redis-cluster-0                                     1/1     Running   0              46m     10.42.1.177   cilium-lab-worker2         <none>           <none>
+car-monit            redis-cluster-1                                     1/1     Running   0              46m     10.42.0.133   cilium-lab-control-plane   <none>           <none>
+car-monit            redis-cluster-2                                     1/1     Running   0              46m     10.42.2.127   cilium-lab-worker          <none>           <none>
+car-monit            redis-cluster-3                                     1/1     Running   0              46m     10.42.2.73    cilium-lab-worker          <none>           <none>
+car-monit            redis-cluster-4                                     1/1     Running   0              46m     10.42.0.138   cilium-lab-control-plane   <none>           <none>
+car-monit            redis-cluster-5                                     1/1     Running   0              46m     10.42.1.232   cilium-lab-worker2         <none>           <none>
+cert-manager         cert-manager-767f578ff-vj52c                        1/1     Running   5 (64m ago)    16h     10.42.2.210   cilium-lab-worker          <none>           <none>
+cert-manager         cert-manager-cainjector-c7fdb4dbf-ftjpd             1/1     Running   5 (64m ago)    16h     10.42.1.123   cilium-lab-worker2         <none>           <none>
+cert-manager         cert-manager-webhook-768bf9d966-wd79x               1/1     Running   2 (64m ago)    8h      10.42.1.128   cilium-lab-worker2         <none>           <none>
+cnpg-system          cnpg-controller-manager-9df7c9b6f-txgbt             1/1     Running   1 (64m ago)    5h2m    10.42.1.99    cilium-lab-worker2         <none>           <none>
+kube-system          cilium-4w9dt                                        1/1     Running   5 (64m ago)    16h     172.19.0.2    cilium-lab-worker2         <none>           <none>
+kube-system          cilium-envoy-6qs7p                                  1/1     Running   11 (64m ago)   40h     172.19.0.4    cilium-lab-control-plane   <none>           <none>
+kube-system          cilium-envoy-q2hnl                                  1/1     Running   12 (64m ago)   40h     172.19.0.2    cilium-lab-worker2         <none>           <none>
+kube-system          cilium-envoy-qzk6j                                  1/1     Running   11 (64m ago)   40h     172.19.0.3    cilium-lab-worker          <none>           <none>
+kube-system          cilium-j4r8r                                        1/1     Running   5 (64m ago)    16h     172.19.0.4    cilium-lab-control-plane   <none>           <none>
+kube-system          cilium-operator-6cff8f9b5c-nl85j                    1/1     Running   5 (64m ago)    16h     172.19.0.4    cilium-lab-control-plane   <none>           <none>
+kube-system          cilium-zg9vk                                        1/1     Running   5 (64m ago)    16h     172.19.0.3    cilium-lab-worker          <none>           <none>
+kube-system          coredns-668d6bf9bc-bcqjf                            1/1     Running   6 (64m ago)    19h     10.42.1.82    cilium-lab-worker2         <none>           <none>
+kube-system          coredns-668d6bf9bc-cvcwc                            1/1     Running   7 (64m ago)    29h     10.42.0.11    cilium-lab-control-plane   <none>           <none>
+kube-system          etcd-cilium-lab-control-plane                       1/1     Running   9 (64m ago)    31h     172.19.0.4    cilium-lab-control-plane   <none>           <none>
+kube-system          kube-apiserver-cilium-lab-control-plane             1/1     Running   9 (64m ago)    31h     172.19.0.4    cilium-lab-control-plane   <none>           <none>
+kube-system          kube-controller-manager-cilium-lab-control-plane    1/1     Running   12 (64m ago)   40h     172.19.0.4    cilium-lab-control-plane   <none>           <none>
+kube-system          kube-scheduler-cilium-lab-control-plane             1/1     Running   12 (64m ago)   40h     172.19.0.4    cilium-lab-control-plane   <none>           <none>
+kube-system          metrics-server-75b4fc7df9-6hzbb                     1/1     Running   5 (64m ago)    18h     10.42.1.251   cilium-lab-worker2         <none>           <none>
+lakehouse            lakehouse-api-7ccb8449bc-bthzv                      1/1     Running   0              22m     10.42.1.221   cilium-lab-worker2         <none>           <none>
+lakehouse            lakehouse-iceberg-rest-5658c9dd7b-ldvdv             1/1     Running   0              22m     10.42.1.167   cilium-lab-worker2         <none>           <none>
+lakehouse            lakehouse-ingest-6bc9d5b65b-zz5d6                   1/1     Running   0              22m     10.42.2.111   cilium-lab-worker          <none>           <none>
+lakehouse            rustfs-6677b746db-dpvwl                             1/1     Running   0              62m     10.42.2.72    cilium-lab-worker          <none>           <none>
+local-path-storage   local-path-provisioner-6849cd74f9-pnmqk             1/1     Running   7 (64m ago)    27h     10.42.0.241   cilium-lab-control-plane   <none>           <none>
+longhorn-system      csi-attacher-5f6bd658bc-xx9qb                       1/1     Running   3 (63m ago)    7h7m    10.42.2.51    cilium-lab-worker          <none>           <none>
+longhorn-system      csi-provisioner-6f98568b88-slgh9                    1/1     Running   3 (63m ago)    7h7m    10.42.2.67    cilium-lab-worker          <none>           <none>
+longhorn-system      csi-resizer-77bcfd585c-5t8br                        1/1     Running   3 (63m ago)    7h7m    10.42.1.238   cilium-lab-worker2         <none>           <none>
+longhorn-system      csi-snapshotter-f95db7fd7-tsn9n                     1/1     Running   2 (64m ago)    7h7m    10.42.1.170   cilium-lab-worker2         <none>           <none>
+longhorn-system      engine-image-ei-5830480e-qtcrx                      1/1     Running   3 (64m ago)    7h8m    10.42.1.60    cilium-lab-worker2         <none>           <none>
+longhorn-system      engine-image-ei-5830480e-r2x7p                      1/1     Running   2 (64m ago)    7h8m    10.42.0.226   cilium-lab-control-plane   <none>           <none>
+longhorn-system      engine-image-ei-5830480e-znrt2                      1/1     Running   3 (64m ago)    7h8m    10.42.2.57    cilium-lab-worker          <none>           <none>
+longhorn-system      instance-manager-0e436f647ce63c63b952ce0ad742a250   1/1     Running   0              63m     10.42.1.217   cilium-lab-worker2         <none>           <none>
+longhorn-system      instance-manager-5f28098d978dc814c90a0d26b4259513   1/1     Running   0              63m     10.42.0.227   cilium-lab-control-plane   <none>           <none>
+longhorn-system      instance-manager-a15ce708dbc28c0a15031b21f0da5c93   1/1     Running   0              63m     10.42.2.68    cilium-lab-worker          <none>           <none>
+longhorn-system      longhorn-csi-plugin-br6kb                           3/3     Running   8 (63m ago)    7h7m    10.42.0.198   cilium-lab-control-plane   <none>           <none>
+longhorn-system      longhorn-csi-plugin-nt4dj                           3/3     Running   8 (63m ago)    7h7m    10.42.1.31    cilium-lab-worker2         <none>           <none>
+longhorn-system      longhorn-csi-plugin-zs4sk                           3/3     Running   8 (63m ago)    7h7m    10.42.2.218   cilium-lab-worker          <none>           <none>
+longhorn-system      longhorn-driver-deployer-7594945bc7-rnt25           1/1     Running   2 (64m ago)    7h8m    10.42.2.38    cilium-lab-worker          <none>           <none>
+longhorn-system      longhorn-manager-b26gd                              2/2     Running   5 (64m ago)    7h8m    10.42.2.85    cilium-lab-worker          <none>           <none>
+longhorn-system      longhorn-manager-b8zlh                              2/2     Running   6 (63m ago)    7h8m    10.42.1.97    cilium-lab-worker2         <none>           <none>
+longhorn-system      longhorn-manager-kkwhh                              2/2     Running   4 (64m ago)    7h8m    10.42.0.137   cilium-lab-control-plane   <none>           <none>
+longhorn-system      longhorn-ui-5f784847c-kdfm7                         1/1     Running   4 (63m ago)    7h8m    10.42.2.24    cilium-lab-worker          <none>           <none>

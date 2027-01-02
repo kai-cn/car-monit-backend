@@ -7,12 +7,13 @@
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-CTX="${CTX:-kind-cilium-lab}"
+CLUSTER_NAME="${CLUSTER_NAME:-cilium-lab}"
+CTX="${CTX:-kind-${CLUSTER_NAME}}"
 CHART_VERSION="${LONGHORN_CHART_VERSION:-1.12.2}"
 NS=longhorn-system
 export KUBECONFIG="${KUBECONFIG:-${HOME}/.kube/config}"
 if ! kubectl config get-contexts "$CTX" >/dev/null 2>&1; then
-  for conf in /root/.kube/kind-cilium-lab.conf /home/dev/.kube/config; do
+  for conf in /root/.kube/config /root/.kube/kind-${CLUSTER_NAME}.conf /home/dev/.kube/config; do
     if [ -f "$conf" ] && KUBECONFIG="$conf" kubectl config get-contexts "$CTX" >/dev/null 2>&1; then
       export KUBECONFIG="$conf"
       break
@@ -30,7 +31,7 @@ if [ -f "$SCRIPT_DIR/177-setup-wsl-iscsi-hybrid.sh" ]; then
 fi
 # NOTE: Kind 默认给 control-plane 打 NoSchedule 污点；Longhorn 需在 3 节点均部署 instance-manager/磁盘，且阶段 2 要求 3 副本跨 3 节点打散，
 # 因此移除该污点（可回滚：kubectl taint nodes cilium-lab-control-plane node-role.kubernetes.io/control-plane:NoSchedule）
-"${KUBECTL[@]}" taint nodes cilium-lab-control-plane node-role.kubernetes.io/control-plane:NoSchedule- 2>/dev/null || true
+"${KUBECTL[@]}" taint nodes "${CLUSTER_NAME}-control-plane" node-role.kubernetes.io/control-plane:NoSchedule- 2>/dev/null || true
 
 echo ">>> [2/6] 添加/更新 Longhorn Helm 仓库"
 helm repo add longhorn https://charts.longhorn.io --force-update >/dev/null
@@ -70,7 +71,7 @@ if [ "${#MISSING[@]}" -ne 0 ]; then
   echo "ERROR: 以下镜像拉取失败，终止部署：${MISSING[*]}" >&2
   exit 1
 fi
-kind load docker-image --name cilium-lab "${IMAGES[@]}"
+kind load docker-image --name "$CLUSTER_NAME" "${IMAGES[@]}"
 
 echo ">>> [4/6] Helm 安装/升级 Longhorn ${CHART_VERSION}"
 "${KUBECTL[@]}" create namespace "$NS" --dry-run=client -o yaml | "${KUBECTL[@]}" apply -f - >/dev/null

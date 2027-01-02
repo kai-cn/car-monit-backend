@@ -1,0 +1,119 @@
+# @description Kind 高可用集群配置（3 control-plane + 3 worker）：禁用默认 CNI 与 kube-proxy，由 Cilium 接管；etcd 3 成员、API Server 3 副本（kubeadm 自带 HA）
+# @author Tencent Hunyuan Hy
+# @date 2027-01-02 22:40:00
+# @usage 先在 WSL 放置 /srv/car-monit/kind/certs.d/docker.io/hosts.toml，再执行 193-redeploy-kind-ha.sh（或手工：kind create cluster --name cilium-ha --image kindest/node:v1.32.2 --config kind-config-ha.yaml）
+# @dependencies kind v0.27.0+、WSL 内 Docker、sch_ingress/cls_bpf/act_bpf 模块已加载；内存预算：较现网（1CP+2W）新增约 1.5~2GiB（2 个控制面 etcd/apiserver/c-m/c-s + 1 个 worker kubelet）
+kind: Cluster
+apiVersion: kind.x-k8s.io/v1alpha4
+name: cilium-ha
+# NOTE: containerd 2.0.3 需 config_path + hosts.toml 方式指定 docker.io 镜像源（同现网 cilium-lab）
+containerdConfigPatches:
+  - |-
+    [plugins."io.containerd.cri.v1.images".registry]
+      config_path = "/etc/containerd/certs.d"
+nodes:
+  # 3 个 control-plane：etcd 3 成员 quorum，任一失联集群仍可写（2/3）；API Server 由 kubeadm 各起一份
+  - role: control-plane
+    extraMounts:
+      - hostPath: /srv/car-monit/kind/certs.d
+        containerPath: /etc/containerd/certs.d
+    # NOTE: 30080/30443 端口映射落在首个控制面（与现网入口习惯一致）；Gateway NodePort 在全部节点可访问
+    extraPortMappings:
+      - containerPort: 30080
+        hostPort: 30080
+        listenAddress: "0.0.0.0"
+      - containerPort: 30443
+        hostPort: 30443
+        listenAddress: "0.0.0.0"
+    kubeadmConfigPatches:
+      - |
+        kind: KubeletConfiguration
+        apiVersion: kubelet.config.k8s.io/v1beta1
+        kubeReserved:
+          cpu: "100m"
+          memory: "256Mi"
+        systemReserved:
+          cpu: "100m"
+          memory: "256Mi"
+        evictionHard:
+          memory.available: "300Mi"
+  - role: control-plane
+    extraMounts:
+      - hostPath: /srv/car-monit/kind/certs.d
+        containerPath: /etc/containerd/certs.d
+    kubeadmConfigPatches:
+      - |
+        kind: KubeletConfiguration
+        apiVersion: kubelet.config.k8s.io/v1beta1
+        kubeReserved:
+          cpu: "100m"
+          memory: "256Mi"
+        systemReserved:
+          cpu: "100m"
+          memory: "256Mi"
+        evictionHard:
+          memory.available: "300Mi"
+  - role: control-plane
+    extraMounts:
+      - hostPath: /srv/car-monit/kind/certs.d
+        containerPath: /etc/containerd/certs.d
+    kubeadmConfigPatches:
+      - |
+        kind: KubeletConfiguration
+        apiVersion: kubelet.config.k8s.io/v1beta1
+        kubeReserved:
+          cpu: "100m"
+          memory: "256Mi"
+        systemReserved:
+          cpu: "100m"
+          memory: "256Mi"
+        evictionHard:
+          memory.available: "300Mi"
+  - role: worker
+    extraMounts:
+      - hostPath: /srv/car-monit/kind/certs.d
+        containerPath: /etc/containerd/certs.d
+    kubeadmConfigPatches:
+      - |
+        kind: KubeletConfiguration
+        apiVersion: kubelet.config.k8s.io/v1beta1
+        kubeReserved:
+          cpu: "100m"
+          memory: "128Mi"
+        systemReserved:
+          cpu: "100m"
+          memory: "128Mi"
+  - role: worker
+    extraMounts:
+      - hostPath: /srv/car-monit/kind/certs.d
+        containerPath: /etc/containerd/certs.d
+    kubeadmConfigPatches:
+      - |
+        kind: KubeletConfiguration
+        apiVersion: kubelet.config.k8s.io/v1beta1
+        kubeReserved:
+          cpu: "100m"
+          memory: "128Mi"
+        systemReserved:
+          cpu: "100m"
+          memory: "128Mi"
+  - role: worker
+    extraMounts:
+      - hostPath: /srv/car-monit/kind/certs.d
+        containerPath: /etc/containerd/certs.d
+    kubeadmConfigPatches:
+      - |
+        kind: KubeletConfiguration
+        apiVersion: kubelet.config.k8s.io/v1beta1
+        kubeReserved:
+          cpu: "100m"
+          memory: "128Mi"
+        systemReserved:
+          cpu: "100m"
+          memory: "128Mi"
+networking:
+  disableDefaultCNI: true
+  kubeProxyMode: "none"
+  # 与现网一致：Cilium clusterPool 10.42.0.0/16、Service 10.43.0.0/16
+  podSubnet: "10.42.0.0/16"
+  serviceSubnet: "10.43.0.0/16"

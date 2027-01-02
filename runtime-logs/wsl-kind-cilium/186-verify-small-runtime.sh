@@ -37,7 +37,8 @@ check_replicas() {
   fi
 }
 check_replicas statefulset es-ha 0
-check_replicas statefulset kafka-ha 1
+check_replicas deployment car-monit-kafka 1
+check_replicas statefulset kafka-ha 0
 check_replicas statefulset redis-cluster 6
 check_replicas deployment flink-jobmanager 1
 check_replicas deployment flink-taskmanager 1

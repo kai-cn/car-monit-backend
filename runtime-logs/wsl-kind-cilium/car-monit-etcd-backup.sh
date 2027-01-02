@@ -5,16 +5,19 @@
 # @usage 由 systemd timer（car-monit-etcd-backup.timer）每日 03:00 调用；也可手动 bash car-monit-etcd-backup.sh
 # @dependencies kubectl（root kubeconfig 或 dev）、docker；etcd 静态 Pod 数据目录为 hostPath /var/lib/etcd
 set -euo pipefail
-export KUBECONFIG="${KUBECONFIG:-/root/.kube/kind-cilium-lab.conf}"
-if ! kubectl config get-contexts kind-cilium-lab >/dev/null 2>&1; then
-  for conf in /home/dev/.kube/config; do
-    if [ -f "$conf" ] && KUBECONFIG="$conf" kubectl config get-contexts kind-cilium-lab >/dev/null 2>&1; then
+CLUSTER_NAME="${CLUSTER_NAME:-cilium-lab}"
+CTX="kind-${CLUSTER_NAME}"
+export KUBECONFIG="${KUBECONFIG:-${HOME}/.kube/config}"
+if ! kubectl config get-contexts "$CTX" >/dev/null 2>&1; then
+  for conf in /root/.kube/kind-${CLUSTER_NAME}.conf /home/dev/.kube/config; do
+    if [ -f "$conf" ] && KUBECONFIG="$conf" kubectl config get-contexts "$CTX" >/dev/null 2>&1; then
       export KUBECONFIG="$conf"
       break
     fi
   done
 fi
-NODE=cilium-lab-control-plane
+KUBECTL=(kubectl --context "$CTX")
+NODE="${CLUSTER_NAME}-control-plane"
 POD=etcd-$NODE
 STAMP=$(date +%Y%m%d-%H%M%S)
 OUT_DIR=/srv/car-monit/etcd-backups
@@ -25,8 +28,8 @@ ETCDCTL="ETCDCTL_API=3 etcdctl --endpoints=https://127.0.0.1:2379 --cacert=/etc/
 
 mkdir -p "$OUT_DIR"
 echo "[$(date '+%Y-%m-%d %H:%M:%S')] etcd snapshot save -> $SNAP_IN_POD"
-kubectl -n kube-system exec "$POD" -c etcd -- sh -c "$ETCDCTL snapshot save $SNAP_IN_POD"
-kubectl -n kube-system exec "$POD" -c etcd -- sh -c "$ETCDCTL snapshot status $SNAP_IN_POD -w table" \
+"${KUBECTL[@]}" -n kube-system exec "$POD" -c etcd -- sh -c "$ETCDCTL snapshot save $SNAP_IN_POD"
+"${KUBECTL[@]}" -n kube-system exec "$POD" -c etcd -- sh -c "$ETCDCTL snapshot status $SNAP_IN_POD -w table" \
   > "$OUT_DIR/etcd-snap-$STAMP.status" 2>&1
 # NOTE: etcd 镜像无 tar/sha256sum，经节点容器 cat 导出后在 WSL 侧计算哈希
 docker exec "$NODE" cat "$SNAP_IN_POD" > "$OUT_DIR/etcd-snap-$STAMP.db"

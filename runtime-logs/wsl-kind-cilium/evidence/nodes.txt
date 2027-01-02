@@ -1,6 +1,6 @@
-# captured at: 2027-01-02 12:08:10 +0800
+# captured at: 2027-01-02 16:25:46 +0800
 # command: kubectl --context kind-cilium-lab get nodes -o wide
 NAME                       STATUS   ROLES           AGE   VERSION   INTERNAL-IP   EXTERNAL-IP   OS-IMAGE                         KERNEL-VERSION                      CONTAINER-RUNTIME
-cilium-lab-control-plane   Ready    control-plane   36h   v1.32.2   172.19.0.4    <none>        Debian GNU/Linux 12 (bookworm)   6.18.58.1-microsoft-standard-WSL2   containerd://2.0.3
-cilium-lab-worker          Ready    <none>          36h   v1.32.2   172.19.0.3    <none>        Debian GNU/Linux 12 (bookworm)   6.18.58.1-microsoft-standard-WSL2   containerd://2.0.3
-cilium-lab-worker2         Ready    <none>          36h   v1.32.2   172.19.0.2    <none>        Debian GNU/Linux 12 (bookworm)   6.18.58.1-microsoft-standard-WSL2   containerd://2.0.3
+cilium-lab-control-plane   Ready    control-plane   40h   v1.32.2   172.19.0.4    <none>        Debian GNU/Linux 12 (bookworm)   6.18.58.1-microsoft-standard-WSL2   containerd://2.0.3
+cilium-lab-worker          Ready    <none>          40h   v1.32.2   172.19.0.3    <none>        Debian GNU/Linux 12 (bookworm)   6.18.58.1-microsoft-standard-WSL2   containerd://2.0.3
+cilium-lab-worker2         Ready    <none>          40h   v1.32.2   172.19.0.2    <none>        Debian GNU/Linux 12 (bookworm)   6.18.58.1-microsoft-standard-WSL2   containerd://2.0.3

@@ -222,6 +222,18 @@ kubectl --context $CTX delete namespace car-monit
 - **控制面真 HA**：需 3 Server 的 K3s 生产阶段（kind 无法在线加控制面节点）；本阶段以 etcd 快照备份 + 恢复手册作为 DR 底线。
 - **仍未完成**：`flink-ha-data` 共享 PVC（RWX/S3，阶段 4）、Longhorn `defaultReplicaCount=1`、Longhorn Backup/监控告警（monitoring 缩 0）。
 
+## 6.9 Kind 3master + 3worker 高可用部署方案（2027-01-03）
+
+- **产物**：`kind-config-ha.yaml`（3 control-plane + 3 worker，禁用默认 CNI/kube-proxy，Cilium 1.20.6 接管；podSubnet 10.42.0.0/16、serviceSubnet 10.43.0.0/16，30080/30443 映射至首控制面）、`192-export-cluster-data.sh`（重建前导出 PG 37M custom dump + globals + Redis 6 RDB/nodes.conf + Kafka/ES 清单 + live YAML 到 `/srv/car-monit/migrate/latest`，**已实机执行成功**）、`193-redeploy-kind-ha.sh`（重建流水线，默认 dry-run，`EXECUTE=1` 才删除旧集群）。
+- **已参数化 CLUSTER_NAME 的脚本**：`175-install-longhorn.sh`、`177-setup-wsl-iscsi-hybrid.sh`、`144-kafka-mode.sh`、`car-monit-etcd-backup.sh`、`179/186/190/193` 均支持 `CTX`/`CLUSTER_NAME` 环境变量，可服务 `cilium-lab` 或 `cilium-ha`。
+- **为什么未在当前会话执行重建**：当前 `cilium-lab` 承载全部已验收数据与组件，12GB 内存下 6 节点 + 业务常驻内存吃紧（`193` dry-run 提示 available>=2600Mi），且 `193` 含删除旧集群的破坏性步骤；方案已完成配置、导出、脚本语法与 dry-run 验证，执行需维护窗口。执行命令：`EXECUTE=1 bash 193-redeploy-kind-ha.sh`。
+- **实测回写进流水线的 4 个坑**：
+  1. `ResourceQuota` 会连 `initContainer`（pvc-chown 等）一起统计，未声明资源会被拒 → 必须先建 `LimitRange` 默认值（`194`）；
+  2. `traffic` dump 不含 `iceberg` 库/角色 → 需按 `lakehouse-catalog-db` Secret（键 `username`/`password`）重建 iceberg 角色与库，否则 `iceberg-rest` 报密码认证失败；
+  3. Kafka 3-voter KRaft StatefulSet 不能直接缩到 1（UnknownHostException kafka-ha-1/2 崩溃）→ 单副本必须用独立单 voter 部署 `22-kafka.yaml`（`144-kafka-mode.sh single`，本机已实机落地 `car-monit-kafka` 1/1 Running）；
+  4. WSL 重启后 Longhorn 变通层需重跑 177、清 Unknown Pod、Redis meet 修复（`195-recover-post-restart.sh`）。
+- **当前运行形态（`186` RESULT: PASS）**：Redis 6 + CNPG 1(128MB/Longhorn) + Kafka 单节点(`car-monit-kafka` 1) + Flink JM/TM 各 1 + Lakehouse 1×4 + API/Backend/Front 1；ES/CDC/Search-sync 0；Gateway 200；内存 7.4G/12G。
+
 ## 7. 磁盘清理（D 盘空间回收）
 
 ```bash

@@ -7,10 +7,11 @@
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-CTX="${CTX:-kind-cilium-lab}"
+CLUSTER_NAME="${CLUSTER_NAME:-cilium-lab}"
+CTX="${CTX:-kind-${CLUSTER_NAME}}"
 export KUBECONFIG="${KUBECONFIG:-${HOME}/.kube/config}"
 if ! kubectl config get-contexts "$CTX" >/dev/null 2>&1; then
-  for conf in /root/.kube/kind-cilium-lab.conf /home/dev/.kube/config; do
+  for conf in /root/.kube/config /root/.kube/kind-${CLUSTER_NAME}.conf /home/dev/.kube/config; do
     if [ -f "$conf" ] && KUBECONFIG="$conf" kubectl config get-contexts "$CTX" >/dev/null 2>&1; then
       export KUBECONFIG="$conf"
       break
@@ -18,7 +19,7 @@ if ! kubectl config get-contexts "$CTX" >/dev/null 2>&1; then
   done
 fi
 KUBECTL=(kubectl --context "$CTX")
-PRIMARY=cilium-lab-control-plane
+PRIMARY="${CLUSTER_NAME}-control-plane"
 HOST_NETNS=$(readlink /proc/1/ns/net)
 WATCHER="$SCRIPT_DIR/wsl-iscsi-watcher.sh"
 WATCHER_LOG=/var/log/car-monit-wsl-iscsi-watcher.log
@@ -52,9 +53,10 @@ stop_node_iscsid_systemd() {
 
 log "1/5 加载 iscsi_tcp 并等待 kind 节点就绪"
 modprobe iscsi_tcp 2>/dev/null || true
-mapfile -t NODES < <(kind get nodes --name cilium-lab 2>/dev/null)
+mapfile -t NODES < <(kind get nodes --name "$CLUSTER_NAME" 2>/dev/null)
 if [ "${#NODES[@]}" -lt 2 ]; then
-  NODES=(cilium-lab-control-plane cilium-lab-worker cilium-lab-worker2)
+  NODES=("${CLUSTER_NAME}-control-plane" "${CLUSTER_NAME}-control-plane2" "${CLUSTER_NAME}-control-plane3" \
+    "${CLUSTER_NAME}-worker" "${CLUSTER_NAME}-worker2" "${CLUSTER_NAME}-worker3")
 fi
 log "nodes=${NODES[*]} host_netns=$HOST_NETNS"
 
@@ -161,7 +163,8 @@ Wants=docker.service
 [Service]
 Type=oneshot
 RemainAfterExit=yes
-ExecStartPre=/bin/bash -c 'for i in \$(seq 1 60); do docker ps --format "{{.Names}}" | grep -q cilium-lab-control-plane && exit 0; sleep 2; done; exit 1'
+Environment=CLUSTER_NAME=${CLUSTER_NAME}
+ExecStartPre=/bin/bash -c 'for i in \$(seq 1 60); do docker ps --format "{{.Names}}" | grep -q ${CLUSTER_NAME}-control-plane && exit 0; sleep 2; done; exit 1'
 ExecStart=/bin/bash ${SCRIPT_DIR}/177-setup-wsl-iscsi-hybrid.sh
 TimeoutStartSec=180
 [Install]

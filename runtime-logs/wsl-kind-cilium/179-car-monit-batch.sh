@@ -37,7 +37,9 @@ case "${1:-}" in
     scale_es 0; scale_cdc 0; scale_search 0
     "${KUBECTL[@]}" -n "$LNS" scale deployment lakehouse-api lakehouse-iceberg-rest lakehouse-ingest --replicas=1
     "${KUBECTL[@]}" -n "$LNS" scale deployment rustfs --replicas=1
-    "${KUBECTL[@]}" -n "$NS" scale statefulset kafka-ha --replicas=1
+    # NOTE: 单副本 Kafka 必须用独立的单 voter 部署（22-kafka.yaml / 144 single），
+    # 不能把 3-voter KRaft StatefulSet 直接缩到 1（会 UnknownHostException kafka-ha-1/2 崩溃）
+    bash "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/144-kafka-mode.sh" single
     "${KUBECTL[@]}" -n "$NS" scale deployment flink-jobmanager flink-taskmanager --replicas=1
     "${KUBECTL[@]}" -n "$NS" patch cluster car-monit-pg-ha --type=json \
       -p '[{"op":"remove","path":"/spec/postgresql/synchronous"}]'
@@ -62,7 +64,7 @@ case "${1:-}" in
         "resources":{"requests":{"memory":"512Mi"},"limits":{"memory":"1024Mi"}}
       }
     }'
-    "${KUBECTL[@]}" -n "$NS" scale statefulset kafka-ha --replicas=3
+    bash "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/144-kafka-mode.sh" ha
     "${KUBECTL[@]}" -n "$NS" scale deployment flink-jobmanager flink-taskmanager --replicas=2
     "${KUBECTL[@]}" -n "$LNS" scale deployment lakehouse-api lakehouse-iceberg-rest lakehouse-ingest --replicas=2
     "${KUBECTL[@]}" -n "$LNS" scale deployment rustfs --replicas=1
